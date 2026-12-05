@@ -65,8 +65,13 @@ def band_t1(days: int) -> str:
     return "5 or fewer: widening the source comes before the page"
 
 
+def reliable(agreements: int) -> bool:
+    """Threshold T3: are Claude's labels good enough for T1 and question 2?"""
+    return agreements >= 12
+
+
 def band_t3(agreements: int) -> str:
-    if agreements >= 12:
+    if reliable(agreements):
         return "12 or more: Claude's labels are used for T1 and for question 2"
     return (
         "11 or fewer: the rule is not clear enough; T1 and question 2 are not reliable"
@@ -180,12 +185,20 @@ def crosscheck_part(rows: list[dict], hits: list[dict]) -> list[str]:
 
 
 def labels_part(
-    labelling: list[dict], labels: list[dict], filing_days: int
+    labelling: list[dict], labels: list[dict], filing_days: int, is_reliable: bool
 ) -> list[str]:
     by_accession = {row["accession"]: row for row in labelling}
-    lines = [
-        "## Labels (question 2)",
-        "",
+    lines = ["## Labels (question 2)", ""]
+    if not is_reliable:
+        lines += [
+            (
+                "Not reliable: Q and Claude gave the same label to 11 or fewer of "
+                "Q's 15 filings (threshold T3). The shares below and the band of T1 "
+                "are reported as not reliable."
+            ),
+            "",
+        ]
+    lines += [
         (
             "| Group | Labelled | yes | borderline | no | Share yes | 95 % interval | "
             "Share yes or borderline | 95 % interval |"
@@ -228,12 +241,17 @@ def days_with(labels: list[dict], by_accession: dict, wanted: set[str]) -> int:
     )
 
 
+def agreements(labels: list[dict], q_labels: list[dict]) -> int:
+    """How many of Q's filings got the same label from Q and from Claude."""
+    claude = {row["accession"]: row["label"] for row in labels}
+    return sum(claude[row["accession"]] == row["label"] for row in q_labels)
+
+
 def agreement_part(labels: list[dict], q_labels: list[dict] | None) -> list[str]:
     lines = ["## Agreement with Q (threshold T3)", ""]
     if q_labels is None:
         return lines + ["Q's labels are not in yet."]
-    claude = {row["accession"]: row["label"] for row in labels}
-    same = sum(claude[row["accession"]] == row["label"] for row in q_labels)
+    same = agreements(labels, q_labels)
     low, high = wilson_interval(same, len(q_labels))
     return lines + [
         (
@@ -266,8 +284,10 @@ def build_report() -> str:
         filing_days = len(
             {row["filed"] for row in filings_of(hits, GROUP_SEARCH).values()}
         )
+        # Until Q's labels are in, nothing is known about T3 yet
+        is_reliable = q_labels is None or reliable(agreements(labels, q_labels))
         parts += [
-            labels_part(labelling, labels, filing_days),
+            labels_part(labelling, labels, filing_days, is_reliable),
             agreement_part(labels, q_labels),
         ]
     return "\n\n".join("\n".join(part) for part in parts) + "\n"

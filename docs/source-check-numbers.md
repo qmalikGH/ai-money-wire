@@ -46,6 +46,8 @@ Share missed: 0 of 41 (0.0 %), not more than one in ten: the count for the month
 
 ## Labels (question 2)
 
+Not reliable: Q and Claude gave the same label to 11 or fewer of Q's 15 filings (threshold T3). The shares below and the band of T1 are reported as not reliable.
+
 | Group | Labelled | yes | borderline | no | Share yes | 95 % interval | Share yes or borderline | 95 % interval |
 |---|---|---|---|---|---|---|---|---|
 | A | 71 | 5 | 12 | 54 | 7.0 % | 3.0 % to 15.4 % | 23.9 % | 15.5 % to 35.0 % |
@@ -57,4 +59,5 @@ Filing days with at least one 'yes' or 'borderline' in group A: 13 of 19.
 
 ## Agreement with Q (threshold T3)
 
-Q's labels are not in yet.
+Same label from Q and Claude: 11 of 15 (95 % interval 48.0 % to 89.1 %).
+Threshold T3: 11 or fewer: the rule is not clear enough; T1 and question 2 are not reliable.

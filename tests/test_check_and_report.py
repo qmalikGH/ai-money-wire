@@ -101,6 +101,27 @@ def test_bands_of_t3(agreements, start):
     assert report.band_t3(agreements).startswith(start)
 
 
+def test_agreements_count_the_same_labels():
+    labels = [label("a", "yes"), label("b", "no", ""), label("c", "borderline")]
+    q_labels = [
+        {"accession": "a", "label": "yes"},
+        {"accession": "b", "label": "borderline"},
+        {"accession": "c", "label": "borderline"},
+    ]
+    assert report.agreements(labels, q_labels) == 2
+
+
+@pytest.mark.parametrize("agreements, marked", [(11, True), (12, False)])
+def test_labels_are_marked_not_reliable_below_12_agreements(agreements, marked):
+    labelling = [
+        {"accession": "a", "group": "A", "filed": "2026-11-02"},
+        {"accession": "b", "group": "B", "filed": "2026-11-03"},
+    ]
+    labels = [label("a"), label("b", "no", "")]
+    part = report.labels_part(labelling, labels, 19, report.reliable(agreements))
+    assert ("not reliable" in "\n".join(part).lower()) == marked
+
+
 def test_the_numbers_file_matches_the_data_files():
     # Fails if a data file changed and the report was not run again.
     assert report.NUMBERS_PATH.read_text() == report.build_report()
