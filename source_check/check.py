@@ -22,6 +22,7 @@ from source_check.coverage import (
     DAYS_BEFORE,
     EIGHT_K_FORMS,
     OTHER_FORMS,
+    PROSPECTUS_FORMS,
 )
 from source_check.crosscheck import CROSSCHECK_PATH
 from source_check.ledger import LEDGER_PATH, parties, read_ledger
@@ -240,7 +241,8 @@ def outcome_problems(
             f"{name}: outcome 2 needs an 8-K without item 1.01 within 30 days"
         )
     if outcome == "3" and not (
-        row["form"] in OTHER_FORMS and -DAYS_BEFORE <= days <= DAYS_AFTER_OTHER
+        row["form"] in OTHER_FORMS + PROSPECTUS_FORMS
+        and -DAYS_BEFORE <= days <= DAYS_AFTER_OTHER
     ):
         problems.append(f"{name}: outcome 3 needs another form within 120 days after")
     if row["party_not_named"] not in ("yes", "no"):

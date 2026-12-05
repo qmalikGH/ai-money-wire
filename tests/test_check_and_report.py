@@ -162,6 +162,7 @@ def outcome(number, form="8-K", items="1.01,9.01", filed="2026-06-20", **rest):
         outcome("1"),
         outcome("2", items="7.01,9.01"),
         outcome("3", form="10-Q", items="", filed="2026-10-13"),
+        outcome("3", form="424B4", items="", filed="2026-10-13"),  # a prospectus
         outcome("4", accession="", form="", items="", filed="", quote=""),
     ],
 )
@@ -177,6 +178,7 @@ def test_outcomes_that_keep_the_rules(row):
         outcome("2"),  # has item 1.01, so it is outcome 1
         outcome("3", form="10-Q", items="", filed="2026-10-14"),  # 121 days after
         outcome("3"),  # an 8-K is not another form
+        outcome("3", form="424B5", items=""),  # a prospectus for debt
         outcome("1", accession="a2"),  # not a filing searched for the deal
         outcome("1", quote=""),  # no quote
         outcome("1", party_not_named=""),  # not marked

@@ -4,14 +4,14 @@ Written by `python -m source_check.report` from the files in `source_check/data/
 
 ## Access
 
-Requests from cloud sessions: 813, in 11 runs.
+Requests from cloud sessions: 822, in 12 runs.
 
 | Host | Status | Requests |
 |---|---|---|
 | data.sec.gov | 200 | 43 |
 | efts.sec.gov | 200 | 36 |
 | efts.sec.gov | 500 | 1 |
-| www.sec.gov | 200 | 733 |
+| www.sec.gov | 200 | 742 |
 
 The scheduled runs of the probe on GitHub are counted in step 3.
 
@@ -93,7 +93,7 @@ Where the reporting filing carries the deal, for outcomes 1 to 3:
 | 3 | 10-Q | - | 7 |
 | 3 | 6-K | - | 2 |
 
-Deals with outcome 4 where no party filed any of the forms searched in the window: 4 of 22.
+Deals with outcome 4 where no party filed any of the forms searched in the window: 0 of 22.
 Deals whose ledger entry cites a document at sec.gov: 27. Their outcomes: 1: 5, 2: 10, 3: 1, 4: 11, 5: 0.
 Windows still open on the day the ledger was read: the 30 days for an 8-K for 4 deals, the 120 days for other forms for 23 deals. Of the latter, 10 have outcome 4 so far.
 

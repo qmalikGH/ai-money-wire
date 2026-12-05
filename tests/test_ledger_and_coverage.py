@@ -70,12 +70,26 @@ ANNOUNCED = date(2026, 6, 15)
         ("10-Q", "2026-10-14", False),  # 121 days after
         ("6-K", "2026-05-16", True),  # 30 days before
         ("10-K", "2026-05-15", False),  # 31 days before
-        ("S-1", "2026-06-15", False),  # a form that is not searched
+        ("S-1", "2026-06-15", True),  # a prospectus of an offering of shares
+        ("424B4", "2026-10-14", False),  # 121 days after
+        ("424B5", "2026-06-15", False),  # a prospectus for debt is not searched
+        ("FWP", "2026-06-15", False),  # nor a free writing prospectus
     ],
 )
 def test_windows_of_the_candidates(form, filed, expected):
     filing = {"form": form, "filed": filed}
     assert coverage.is_candidate(filing, ANNOUNCED) == expected
+
+
+def test_only_the_last_prospectus_is_a_candidate():
+    filings = [
+        {"form": "S-1", "filed": "2026-06-01", "accession": "s1"},
+        {"form": "10-Q", "filed": "2026-06-02", "accession": "q"},
+        {"form": "424B4", "filed": "2026-06-20", "accession": "final"},
+        {"form": "S-1/A", "filed": "2026-06-10", "accession": "amended"},
+    ]
+    kept = coverage.last_prospectus_only(filings)
+    assert [f["accession"] for f in kept] == ["q", "final"]
 
 
 def test_filings_are_read_column_by_column():

@@ -15,11 +15,17 @@ windows, counted from the ledger's date of the deal ("announced"):
 - 10-Q, 10-K, 6-K, 20-F and 40-F: from 30 days before to 120 days after
   (outcome 3). The spec sets only the end of this window. Its start is the same
   as for an 8-K, so that a ledger date a few days late does not hide a filing.
+- the prospectuses of a public offering of shares, S-1, S-1/A, F-1, F-1/A and
+  424B4, in the same window as the forms above (outcome 3). Q decided on
+  2026-12-05 that they count as "another form". Of these, only the one a party
+  filed last in the window is a candidate, because a later prospectus of an
+  offering replaces the earlier ones. Prospectuses for debt (424B2, 424B3,
+  424B5) and free writing prospectuses (FWP) are not searched.
 
 Every candidate is fetched once. Forms that carry their content in exhibits
 (8-K, 8-K/A, 6-K, 40-F) are fetched as the complete submission. The long
-reports (10-Q, 10-K, 20-F) are fetched as their main document only, which also
-lists the exhibits. The plain text of each candidate goes to
+reports (10-Q, 10-K, 20-F) and the prospectuses are fetched as their main
+document only, which also lists the exhibits. The plain text of each candidate goes to
 source_check/cache/text/coverage/<accession>.txt, for reading.
 
 Writes data/coverage_searched.csv: one row per deal, party and candidate. A
@@ -50,6 +56,7 @@ TEXT_FOLDER = CACHE_FOLDER / "text" / "coverage"
 
 EIGHT_K_FORMS = ("8-K", "8-K/A")
 OTHER_FORMS = ("10-Q", "10-K", "6-K", "20-F", "40-F")
+PROSPECTUS_FORMS = ("S-1", "S-1/A", "F-1", "F-1/A", "424B4")
 WHOLE_SUBMISSION_FORMS = ("8-K", "8-K/A", "6-K", "40-F")
 DAYS_BEFORE = 30
 DAYS_AFTER_8K = 30
@@ -73,7 +80,7 @@ def window(form: str, announced: date) -> tuple[date, date] | None:
     """The first and last filing day of a candidate of this form, or None."""
     if form in EIGHT_K_FORMS:
         return announced - timedelta(DAYS_BEFORE), announced + timedelta(DAYS_AFTER_8K)
-    if form in OTHER_FORMS:
+    if form in OTHER_FORMS or form in PROSPECTUS_FORMS:
         return (
             announced - timedelta(DAYS_BEFORE),
             announced + timedelta(DAYS_AFTER_OTHER),
@@ -86,6 +93,15 @@ def is_candidate(filing: dict, announced: date) -> bool:
     return (
         days is not None and days[0] <= date.fromisoformat(filing["filed"]) <= days[1]
     )
+
+
+def last_prospectus_only(filings: list[dict]) -> list[dict]:
+    """The filings without the prospectuses, and the prospectus filed last."""
+    others = [f for f in filings if f["form"] not in PROSPECTUS_FORMS]
+    prospectuses = [f for f in filings if f["form"] in PROSPECTUS_FORMS]
+    if not prospectuses:
+        return others
+    return others + [max(prospectuses, key=lambda f: (f["filed"], f["accession"]))]
 
 
 def submissions_address(cik: str) -> str:
@@ -171,7 +187,9 @@ def searched_rows(
         announced = date.fromisoformat(deal["announced"])
         for party in parties(deal):
             cik = ciks[party]
-            found = [f for f in filings.get(cik, []) if is_candidate(f, announced)]
+            found = last_prospectus_only(
+                [f for f in filings.get(cik, []) if is_candidate(f, announced)]
+            )
             base = {
                 "deal": deal["id"],
                 "announced": deal["announced"],

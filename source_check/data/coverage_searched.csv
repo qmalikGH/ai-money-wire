@@ -11,25 +11,31 @@ apld-hyperscaler-lease-150mw-2026-11,2026-11-23,Applied Digital,1144879,00014931
 apld-hyperscaler-lease-150mw-2026-11,2026-11-23,Applied Digital,1144879,0001144879-26-000069,8-K,2026-11-27,"7.01,9.01",4,apld-20261125.htm
 apld-hyperscaler-lease-150mw-2026-11,2026-11-23,Undisclosed hyperscaler (Applied Digital),none,,,,,,
 anthropic-total-commitments-2026-09,2026-11-19,Various compute providers,none,,,,,,
+anthropic-total-commitments-2026-09,2026-11-19,Anthropic,2130357,0001628280-26-074944,424B4,2026-11-19,,0,anthropicpbc-424b4.htm
 anthropic-total-commitments-2026-09,2026-11-19,Anthropic,2130357,0001628280-26-075973,8-K,2026-11-25,"1.01,3.02,3.03,5.03,7.01,8.01,9.01",6,ant-20261119.htm
 riot-anthropic-corsicana-lease-2026-11,2026-11-04,Riot Platforms,1167419,0001104659-26-114374,8-K,2026-10-07,"5.05,9.01",-28,riot-20261001x8k.htm
 riot-anthropic-corsicana-lease-2026-11,2026-11-04,Riot Platforms,1167419,0001104659-26-115855,8-K,2026-10-14,1.01,-21,riot-20261007x8k.htm
 riot-anthropic-corsicana-lease-2026-11,2026-11-04,Riot Platforms,1167419,0001104659-26-122368,8-K,2026-11-04,"1.02,2.02,9.01",0,riot-20261029x8k.htm
 riot-anthropic-corsicana-lease-2026-11,2026-11-04,Riot Platforms,1167419,0001104659-26-122417,10-Q,2026-11-04,,0,riot-20260930x10q.htm
+riot-anthropic-corsicana-lease-2026-11,2026-11-04,Anthropic,2130357,0001628280-26-074944,424B4,2026-11-19,,15,anthropicpbc-424b4.htm
 riot-anthropic-corsicana-lease-2026-11,2026-11-04,Anthropic,2130357,0001628280-26-075973,8-K,2026-11-25,"1.01,3.02,3.03,5.03,7.01,8.01,9.01",21,ant-20261119.htm
 anthropic-broadcom-tpu-leases-2026,2026-10-26,Broadcom,1730168,0001193125-26-434271,8-K,2026-10-27,2.03,1,d148323d8k.htm
+anthropic-broadcom-tpu-leases-2026,2026-10-26,Anthropic,2130357,0001628280-26-074944,424B4,2026-11-19,,24,anthropicpbc-424b4.htm
 anthropic-broadcom-tpu-leases-2026,2026-10-26,Anthropic,2130357,0001628280-26-075973,8-K,2026-11-25,"1.01,3.02,3.03,5.03,7.01,8.01,9.01",30,ant-20261119.htm
 anthropic-google-csp-hosting-2026-03,2026-10-26,Google,1652044,0001652044-26-000080,8-K,2026-10-28,"2.02,9.01",2,goog-20261028.htm
 anthropic-google-csp-hosting-2026-03,2026-10-26,Google,1652044,0001652044-26-000084,10-Q,2026-10-29,,3,goog-20260930.htm
 anthropic-google-csp-hosting-2026-03,2026-10-26,Google,1652044,0001193125-26-449835,8-K,2026-11-05,"8.01,9.01",10,d174184d8k.htm
 anthropic-google-csp-hosting-2026-03,2026-10-26,Google,1652044,0001193125-26-475973,8-K,2026-11-24,"8.01,9.01",29,d91615d8k.htm
+anthropic-google-csp-hosting-2026-03,2026-10-26,Anthropic,2130357,0001628280-26-074944,424B4,2026-11-19,,24,anthropicpbc-424b4.htm
 anthropic-google-csp-hosting-2026-03,2026-10-26,Anthropic,2130357,0001628280-26-075973,8-K,2026-11-25,"1.01,3.02,3.03,5.03,7.01,8.01,9.01",30,ant-20261119.htm
 anthropic-lambda-cloud-2026-05,2026-10-26,Lambda,none,,,,,,
+anthropic-lambda-cloud-2026-05,2026-10-26,Anthropic,2130357,0001628280-26-074944,424B4,2026-11-19,,24,anthropicpbc-424b4.htm
 anthropic-lambda-cloud-2026-05,2026-10-26,Anthropic,2130357,0001628280-26-075973,8-K,2026-11-25,"1.01,3.02,3.03,5.03,7.01,8.01,9.01",30,ant-20261119.htm
 spacex-anthropic-compute-arrangements-2026-10,2026-10-26,SpaceX,1181412,0001628280-26-066482,8-K,2026-10-20,"2.02,9.01",-6,spcx-20261020.htm
 spacex-anthropic-compute-arrangements-2026-10,2026-10-26,SpaceX,1181412,0001628280-26-066880,10-Q,2026-10-22,,-4,spcx-20260930.htm
 spacex-anthropic-compute-arrangements-2026-10,2026-10-26,SpaceX,1181412,0001104659-26-118614,8-K,2026-10-26,8.01,0,tm2628247d1_8k.htm
 spacex-anthropic-compute-arrangements-2026-10,2026-10-26,SpaceX,1181412,0001628280-26-071689,8-K,2026-11-06,5.02,11,spcx-20261104.htm
+spacex-anthropic-compute-arrangements-2026-10,2026-10-26,Anthropic,2130357,0001628280-26-074944,424B4,2026-11-19,,24,anthropicpbc-424b4.htm
 spacex-anthropic-compute-arrangements-2026-10,2026-10-26,Anthropic,2130357,0001628280-26-075973,8-K,2026-11-25,"1.01,3.02,3.03,5.03,7.01,8.01,9.01",30,ant-20261119.htm
 atlas-energy-frontier-ai-lab-2026-09,2026-09-25,Atlas Energy Solutions,1984060,0001193125-26-401172,8-K,2026-09-24,"1.01,8.01",-1,aesi-20260918.htm
 atlas-energy-frontier-ai-lab-2026-09,2026-09-25,Atlas Energy Solutions,1984060,0001193125-26-401582,8-K,2026-09-25,"7.01,8.01,9.01",0,aesi-20260925.htm
@@ -39,7 +45,7 @@ atlas-energy-frontier-ai-lab-2026-09,2026-09-25,Undisclosed frontier AI lab (Atl
 akamai-anthropic-cloud-2026-09,2026-09-24,Akamai,1086222,0001193125-26-401048,8-K,2026-09-24,"1.01,3.02,5.03,7.01,9.01",0,d288154d8k.htm
 akamai-anthropic-cloud-2026-09,2026-09-24,Akamai,1086222,0001086222-26-000089,8-K,2026-09-25,"5.05,9.01",1,akam-20260922.htm
 akamai-anthropic-cloud-2026-09,2026-09-24,Akamai,1086222,0001086222-26-000100,10-Q,2026-11-06,,43,akam-20260930.htm
-akamai-anthropic-cloud-2026-09,2026-09-24,Anthropic,2130357,,,,,,
+akamai-anthropic-cloud-2026-09,2026-09-24,Anthropic,2130357,0001628280-26-074944,424B4,2026-11-19,,56,anthropicpbc-424b4.htm
 oracle-total-rpo-2026-09,2026-09-10,Oracle,1341439,0001193125-26-387905,8-K,2026-09-10,"2.02,8.01,9.01",0,orcl-20260910.htm
 oracle-total-rpo-2026-09,2026-09-10,Oracle,1341439,0001193125-26-389274,10-Q,2026-09-11,,1,orcl-20260831.htm
 oracle-total-rpo-2026-09,2026-09-10,Oracle,1341439,0001193125-26-389753,8-K,2026-09-14,"8.01,9.01",4,d20034d8k.htm
@@ -49,13 +55,13 @@ qualcomm-amazon-custom-silicon-2026-09,2026-09-08,Qualcomm,804328,0000804328-26-
 qualcomm-amazon-custom-silicon-2026-09,2026-09-08,Amazon,1018724,0001018724-26-000036,8-K,2026-09-09,5.02,1,amzn-20260908.htm
 qualcomm-amazon-custom-silicon-2026-09,2026-09-08,Amazon,1018724,0001104659-26-107526,8-K,2026-09-14,"8.01,9.01",6,tm2624614d5_8k.htm
 qualcomm-amazon-custom-silicon-2026-09,2026-09-08,Amazon,1018724,0001018724-26-000040,10-Q,2026-10-30,,52,amzn-20260930.htm
-sb-energy-contracted-backlog-2026-09,2026-09-02,SB Energy,2133037,,,,,,
+sb-energy-contracted-backlog-2026-09,2026-09-02,SB Energy,2133037,0001628280-26-075026,S-1/A,2026-11-19,,78,sbenergy-sx1a3.htm
 sb-energy-contracted-backlog-2026-09,2026-09-02,OpenAI,none,,,,,,
 sb-energy-contracted-backlog-2026-09,2026-09-02,SoftBank,1065521,,,,,,
 anthropic-lambda-cloud-2026-08,2026-08-31,Lambda,none,,,,,,
-anthropic-lambda-cloud-2026-08,2026-08-31,Anthropic,2130357,,,,,,
-nscale-anthropic-monarch-lease-2026-08,2026-08-26,Nscale,2110365,,,,,,
-nscale-anthropic-monarch-lease-2026-08,2026-08-26,Anthropic,2130357,,,,,,
+anthropic-lambda-cloud-2026-08,2026-08-31,Anthropic,2130357,0001628280-26-074944,424B4,2026-11-19,,80,anthropicpbc-424b4.htm
+nscale-anthropic-monarch-lease-2026-08,2026-08-26,Nscale,2110365,0001193125-26-458722,S-1/A,2026-11-12,,78,ck0002110365-20261112.htm
+nscale-anthropic-monarch-lease-2026-08,2026-08-26,Anthropic,2130357,0001628280-26-074944,424B4,2026-11-19,,85,anthropicpbc-424b4.htm
 hive-buzzhpc-gpu-cloud-2026-08,2026-08-19,HIVE Digital Technologies,1720424,0001062993-26-004434,10-Q,2026-08-14,,-5,form10q.htm
 hive-buzzhpc-gpu-cloud-2026-08,2026-08-19,HIVE Digital Technologies,1720424,0001062993-26-004447,8-K,2026-08-17,"2.02,9.01",-2,form8k.htm
 hive-buzzhpc-gpu-cloud-2026-08,2026-08-19,HIVE Digital Technologies,1720424,0001062993-26-004522,8-K,2026-08-19,"7.01,8.01,9.01",0,form8k.htm
@@ -135,7 +141,7 @@ riot-anthropic-rockdale-lease-2026-08,2026-08-10,Riot Platforms,1167419,00011046
 riot-anthropic-rockdale-lease-2026-08,2026-08-10,Riot Platforms,1167419,0001104659-26-093448,10-Q,2026-08-10,,0,riot-20260630x10q.htm
 riot-anthropic-rockdale-lease-2026-08,2026-08-10,Riot Platforms,1167419,0001104659-26-097330,8-K,2026-08-14,"1.01,2.03",4,riot-20260810x8k.htm
 riot-anthropic-rockdale-lease-2026-08,2026-08-10,Riot Platforms,1167419,0001104659-26-122417,10-Q,2026-11-04,,86,riot-20260930x10q.htm
-riot-anthropic-rockdale-lease-2026-08,2026-08-10,Anthropic,2130357,,,,,,
+riot-anthropic-rockdale-lease-2026-08,2026-08-10,Anthropic,2130357,0001628280-26-074944,424B4,2026-11-19,,101,anthropicpbc-424b4.htm
 bitdeer-volta-tydal-lease-2026-08,2026-08-04,Bitdeer Technologies,1899123,0001213900-26-075191,6-K,2026-07-06,,-29,ea0297089-6k_bitdeer.htm
 bitdeer-volta-tydal-lease-2026-08,2026-08-04,Bitdeer Technologies,1899123,0001213900-26-079816,6-K,2026-07-21,,-14,ea0298527-6k_bitdeer.htm
 bitdeer-volta-tydal-lease-2026-08,2026-08-04,Bitdeer Technologies,1899123,0001213900-26-084288,6-K,2026-08-03,,-1,ea0299664-6k_bitdeer.htm
@@ -162,13 +168,14 @@ sharonai-cloud-agreement-2026-08,2026-08-04,Sharon AI,2068385,0001493152-26-0363
 sharonai-cloud-agreement-2026-08,2026-08-04,Sharon AI,2068385,0001493152-26-036430,8-K/A,2026-08-07,"2.02,7.01,9.01",3,form8-ka.htm
 sharonai-cloud-agreement-2026-08,2026-08-04,Sharon AI,2068385,0001493152-26-036489,8-K,2026-08-07,9.01,3,form8-k.htm
 sharonai-cloud-agreement-2026-08,2026-08-04,Sharon AI,2068385,0001493152-26-039364,8-K,2026-08-20,"7.01,9.01",16,form8-k.htm
+sharonai-cloud-agreement-2026-08,2026-08-04,Sharon AI,2068385,0001493152-26-039475,S-1/A,2026-08-20,,16,forms-1a.htm
 sharonai-cloud-agreement-2026-08,2026-08-04,Sharon AI,2068385,0001493152-26-040152,8-K,2026-08-26,"1.01,9.01",22,form8-k.htm
 sharonai-cloud-agreement-2026-08,2026-08-04,Sharon AI,2068385,0001493152-26-040426,8-K,2026-08-27,"1.01,5.02,7.01,9.01",23,form8-k.htm
 sharonai-cloud-agreement-2026-08,2026-08-04,Sharon AI,2068385,0001493152-26-040627,8-K,2026-08-28,"5.02,5.07,9.01",24,form8-k.htm
 sharonai-cloud-agreement-2026-08,2026-08-04,Sharon AI,2068385,0001493152-26-052382,10-Q,2026-11-16,,104,form10-q.htm
 sharonai-cloud-agreement-2026-08,2026-08-04,Undisclosed global AI platform (Sharon AI),none,,,,,,
 volta-anthropic-tydal-compute-2026-08,2026-08-04,Volta Infra,none,,,,,,
-volta-anthropic-tydal-compute-2026-08,2026-08-04,Anthropic,2130357,,,,,,
+volta-anthropic-tydal-compute-2026-08,2026-08-04,Anthropic,2130357,0001628280-26-074944,424B4,2026-11-19,,107,anthropicpbc-424b4.htm
 core-scientific-amd-2026-07,2026-07-28,Core Scientific,1839341,0001839341-26-000012,8-K,2026-07-28,"3.02,7.01,9.01",0,core-20260727.htm
 core-scientific-amd-2026-07,2026-07-28,Core Scientific,1839341,0001839341-26-000013,8-K,2026-07-28,"2.02,7.01,9.01",0,core-20260728.htm
 core-scientific-amd-2026-07,2026-07-28,Core Scientific,1839341,0001839341-26-000014,10-Q,2026-07-28,,0,core-20260630.htm
@@ -196,7 +203,7 @@ nvidia-openai-backstop-talks-2026-07,2026-07-27,Nvidia,1045810,0001045810-26-000
 nvidia-openai-backstop-talks-2026-07,2026-07-27,Nvidia,1045810,0001045810-26-000069,8-K,2026-08-17,"1.01,2.03,7.01",21,nvda-20260817.htm
 nvidia-openai-backstop-talks-2026-07,2026-07-27,Nvidia,1045810,0001045810-26-000073,8-K,2026-08-26,"2.02,9.01",30,nvda-20260826.htm
 nvidia-openai-backstop-talks-2026-07,2026-07-27,Nvidia,1045810,0001045810-26-000075,10-Q,2026-08-26,,30,nvda-20260726.htm
-amd-anthropic-equity-2026-07,2026-07-22,Anthropic,2130357,,,,,,
+amd-anthropic-equity-2026-07,2026-07-22,Anthropic,2130357,0001628280-26-074944,424B4,2026-11-19,,120,anthropicpbc-424b4.htm
 amd-anthropic-equity-2026-07,2026-07-22,AMD,2488,0000002488-26-000115,8-K,2026-07-01,5.02,-21,amd-20260626.htm
 amd-anthropic-equity-2026-07,2026-07-22,AMD,2488,0000002488-26-000121,8-K,2026-08-04,"2.02,7.01,9.01",13,amd-20260804.htm
 amd-anthropic-equity-2026-07,2026-07-22,AMD,2488,0000002488-26-000123,10-Q,2026-08-05,,14,amd-20260627.htm
@@ -209,7 +216,7 @@ amd-anthropic-gpu-deployment-2026-07,2026-07-22,AMD,2488,0000002488-26-000123,10
 amd-anthropic-gpu-deployment-2026-07,2026-07-22,AMD,2488,0001193125-26-354029,8-K,2026-08-17,"1.01,2.03,9.01",26,d142696d8k.htm
 amd-anthropic-gpu-deployment-2026-07,2026-07-22,AMD,2488,0000002488-26-000163,8-K,2026-08-19,"5.02,9.01",28,amd-20260817.htm
 amd-anthropic-gpu-deployment-2026-07,2026-07-22,AMD,2488,0000002488-26-000191,10-Q,2026-11-04,,105,amd-20260926.htm
-amd-anthropic-gpu-deployment-2026-07,2026-07-22,Anthropic,2130357,,,,,,
+amd-anthropic-gpu-deployment-2026-07,2026-07-22,Anthropic,2130357,0001628280-26-074944,424B4,2026-11-19,,120,anthropicpbc-424b4.htm
 smci-record-orders-fq4-2026,2026-07-22,Super Micro Computer,1375365,0001375365-26-000019,8-K,2026-07-21,"2.02,9.01",-1,smci-20260721.htm
 smci-record-orders-fq4-2026,2026-07-22,Super Micro Computer,1375365,0001375365-26-000020,8-K,2026-08-05,"8.01,9.01",14,smci-20260805.htm
 smci-record-orders-fq4-2026,2026-07-22,Super Micro Computer,1375365,0001375365-26-000021,8-K,2026-08-11,"2.02,9.01",20,smci-20260811.htm
@@ -240,7 +247,8 @@ terawulf-anthropic-lease-2026-07,2026-07-06,TeraWulf,1083301,0001083301-26-00011
 terawulf-anthropic-lease-2026-07,2026-07-06,TeraWulf,1083301,0001104659-26-080583,8-K,2026-07-06,"8.01,9.01",0,tm2619468d1_8k.htm
 terawulf-anthropic-lease-2026-07,2026-07-06,TeraWulf,1083301,0001083301-26-000162,8-K,2026-08-05,"2.02,7.01,9.01",30,wulf-20260805.htm
 terawulf-anthropic-lease-2026-07,2026-07-06,TeraWulf,1083301,0001083301-26-000166,10-Q,2026-08-05,,30,wulf-20260630.htm
-terawulf-anthropic-lease-2026-07,2026-07-06,Anthropic,2130357,,,,,,
+terawulf-anthropic-lease-2026-07,2026-07-06,Anthropic,2130357,0001628280-26-068676,S-1/A,2026-11-02,,119,anthropicpbc-sx1ax1.htm
+spacex-reflection-colossus2-2026-06,2026-06-22,SpaceX,1181412,0001628280-26-042639,424B4,2026-06-12,,-10,spaceexplorationtechnologi.htm
 spacex-reflection-colossus2-2026-06,2026-06-22,SpaceX,1181412,0001628280-26-043288,8-K,2026-06-15,"3.02,3.03,5.02,5.03,7.01,8.01,9.01",-7,spaceexplorationtechnologi.htm
 spacex-reflection-colossus2-2026-06,2026-06-22,SpaceX,1181412,0001628280-26-043411,8-K,2026-06-16,"1.01,3.02,9.01",-6,spaceexplorationtechnologi.htm
 spacex-reflection-colossus2-2026-06,2026-06-22,SpaceX,1181412,0001628280-26-043865,8-K,2026-06-17,5.02,-5,spaceexplorationtechnologi.htm
@@ -258,6 +266,7 @@ hive-buzzhpc-bell-cohere-2026-06,2026-06-18,HIVE Digital Technologies,1720424,00
 hive-buzzhpc-bell-cohere-2026-06,2026-06-18,HIVE Digital Technologies,1720424,0001062993-26-003439,8-K,2026-07-01,"1.01,2.03,3.02,8.01,9.01",13,form8k.htm
 hive-buzzhpc-bell-cohere-2026-06,2026-06-18,HIVE Digital Technologies,1720424,0001062993-26-004434,10-Q,2026-08-14,,57,form10q.htm
 hive-buzzhpc-bell-cohere-2026-06,2026-06-18,Cohere,none,,,,,,
+spacex-google-colossus2-2026-06,2026-06-05,SpaceX,1181412,0001628280-26-042639,424B4,2026-06-12,,7,spaceexplorationtechnologi.htm
 spacex-google-colossus2-2026-06,2026-06-05,SpaceX,1181412,0001628280-26-043288,8-K,2026-06-15,"3.02,3.03,5.02,5.03,7.01,8.01,9.01",10,spaceexplorationtechnologi.htm
 spacex-google-colossus2-2026-06,2026-06-05,SpaceX,1181412,0001628280-26-043411,8-K,2026-06-16,"1.01,3.02,9.01",11,spaceexplorationtechnologi.htm
 spacex-google-colossus2-2026-06,2026-06-05,SpaceX,1181412,0001628280-26-043865,8-K,2026-06-17,5.02,12,spaceexplorationtechnologi.htm
@@ -280,6 +289,7 @@ digi-power-x-cerebras-colocation-2026-05,2026-05-08,Digi Power X,1854368,0001213
 digi-power-x-cerebras-colocation-2026-05,2026-05-08,Digi Power X,1854368,0001213900-26-057139,8-K,2026-05-15,"2.02,9.01",7,ea0290789-8k_digi.htm
 digi-power-x-cerebras-colocation-2026-05,2026-05-08,Digi Power X,1854368,0001213900-26-064447,8-K,2026-06-03,"7.01,9.01",26,ea0293400-8k_digi.htm
 digi-power-x-cerebras-colocation-2026-05,2026-05-08,Digi Power X,1854368,0001213900-26-089940,10-Q,2026-08-14,,98,ea0301731-10q_digipower.htm
+digi-power-x-cerebras-colocation-2026-05,2026-05-08,Cerebras,2021728,0001628280-26-035214,424B4,2026-05-14,,6,cerebras-424b4.htm
 digi-power-x-cerebras-colocation-2026-05,2026-05-08,Cerebras,2021728,0001628280-26-035605,8-K,2026-05-15,"5.03,8.01,9.01",7,closing8-k.htm
 digi-power-x-cerebras-colocation-2026-05,2026-05-08,Cerebras,2021728,0001628280-26-044981,10-Q,2026-06-24,,47,cbrs-20260331.htm
 digi-power-x-cerebras-colocation-2026-05,2026-05-08,Cerebras,2021728,0001628280-26-056357,10-Q,2026-08-12,,96,cbrs-20260630.htm
@@ -306,6 +316,7 @@ hut8-beacon-point-phase1-2026-05,2026-05-06,Hut 8,1964789,0001104659-26-070393,8
 hut8-beacon-point-phase1-2026-05,2026-05-06,Hut 8,1964789,0001104659-26-070744,8-K,2026-06-05,"8.01,9.01",30,tm2616926d1_8k.htm
 hut8-beacon-point-phase1-2026-05,2026-05-06,Hut 8,1964789,0001104659-26-090025,10-Q,2026-08-04,,90,hut-20260630x10q.htm
 hut8-beacon-point-phase1-2026-05,2026-05-06,Undisclosed investment-grade tenant (Hut 8),none,,,,,,
+spacex-anthropic-colossus1-2026-05,2026-05-06,SpaceX,1181412,0001628280-26-042639,424B4,2026-06-12,,37,spaceexplorationtechnologi.htm
 spacex-anthropic-colossus1-2026-05,2026-05-06,SpaceX,1181412,0001628280-26-052535,10-Q,2026-08-04,,90,spcx-20260630.htm
 spacex-anthropic-colossus1-2026-05,2026-05-06,Anthropic,2130357,,,,,,
 amazon-anthropic-investment-2026-04,2026-04-20,Anthropic,2130357,,,,,,
@@ -458,7 +469,10 @@ coreweave-openai-expansion-2025-05,2025-05-14,CoreWeave,1769628,0001769628-25-00
 coreweave-openai-expansion-2025-05,2025-05-14,CoreWeave,1769628,0001769628-25-000041,10-Q,2025-08-13,,91,crwv-20250630.htm
 coreweave-openai-expansion-2025-05,2025-05-14,OpenAI,none,,,,,,
 galaxy-coreweave-helios-2025-03,2025-03-28,Galaxy Digital,1859392,0001859392-25-000005,10-Q,2025-05-13,,46,glxy-20250331.htm
+galaxy-coreweave-helios-2025-03,2025-03-28,Galaxy Digital,1859392,0001628280-25-028640,424B4,2025-05-30,,63,galaxydigitalinc-capitalra.htm
+galaxy-coreweave-helios-2025-03,2025-03-28,CoreWeave,1769628,0001193125-25-067651,424B4,2025-03-31,,3,d899798d424b4.htm
 galaxy-coreweave-helios-2025-03,2025-03-28,CoreWeave,1769628,0001769628-25-000014,10-Q,2025-05-15,,48,crwv-20250331.htm
+coreweave-openai-initial-2025-03,2025-03-10,CoreWeave,1769628,0001193125-25-067651,424B4,2025-03-31,,21,d899798d424b4.htm
 coreweave-openai-initial-2025-03,2025-03-10,CoreWeave,1769628,0001769628-25-000014,10-Q,2025-05-15,,66,crwv-20250331.htm
 coreweave-openai-initial-2025-03,2025-03-10,OpenAI,none,,,,,,
 stargate-framework-2025-01,2025-01-21,Oracle,1341439,0001193125-25-005333,8-K,2025-01-13,5.02,-8,d902043d8k.htm
