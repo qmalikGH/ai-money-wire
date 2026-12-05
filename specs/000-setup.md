@@ -1,6 +1,6 @@
 # 000 Setup
 
-Status: approved
+Status: done
 
 ## Goal
 
