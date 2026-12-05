@@ -107,6 +107,7 @@ All of these are Q's to make. The second column says where the facts for the dec
 | Web hosting | Spec of "Page v0" |
 | Name of the project and the page | Before "Page v0". The working title is close to the names of personal-finance products |
 | When the repository becomes public | Before "Page v0". To check first: no contact detail in any file or commit, including the e-mail address GitHub writes into commits made in the browser |
+| Which legal notices the page needs (who publishes it, privacy notice) | Before "Page v0". Depends on the country Q publishes from. Q checks |
 
 ## What we know so far
 
