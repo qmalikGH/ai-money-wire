@@ -10,7 +10,7 @@ Status of this file: draft, not yet approved by Q.
 
 1. **Thin slice first, then widen.** Before more kinds of filings are added, one kind travels the whole way: from the SEC, through a collector and the language model, into storage, onto a public page. This proves that all parts connect while each part is still small.
 2. **Riskiest question first.** If something could make the idea fail, we find out before code depends on it. Here there are two such questions: do the filings we plan to read contain the deals at all, and may a scheduled run on GitHub fetch them. Package 001 measures both.
-3. **One package, one small change, about 20 minutes to read.** A package that grows beyond that gets split.
+3. **One package, one small change.** Each pull request says in which order to read its files.
 4. **Measure before publishing.** A number goes on the page only after it was checked against reference values that a person has labelled. What a number has to reach is written down before it is measured, so a result can fail.
 5. **A filing is not a deal.** One deal can show up in several filings, and one filing can report several deals. The data keeps the two apart from the first table on, so merging them later needs no rebuild.
 

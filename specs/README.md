@@ -91,7 +91,7 @@ Why: Q wants to understand every part. Naming the new ideas first makes the pull
 - [ ] Every new dependency, service or tool is under "Decisions needed", with a reason and an alternative.
 - [ ] "Open questions" is empty, or every question has an answer.
 - [ ] I understand every term, or it is listed under "New concepts".
-- [ ] The pull request for this package will be readable in about 20 minutes.
+- [ ] The pull request for this package will come with a reading order.
 
 ## Template
 

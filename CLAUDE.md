@@ -8,19 +8,19 @@ The owner, Q, is building this as a portfolio project. Claude writes the specs, 
 
 1. Every change starts from a spec in `specs/`. If there is no spec, or the spec is unclear, ask before doing anything.
 2. Plan first. Name the files you will touch, the approach, and how the result will be checked. Wait for approval before editing.
-3. One work package = one branch = one small change. If the diff grows beyond what a person can read in about 20 minutes, stop and propose a split.
+3. One work package = one branch = one small change.
 4. Build only what the spec asks for. Put other ideas in the summary of the change, not in the code.
 5. Prefer the simplest solution that meets the acceptance criteria. Readability beats cleverness: Q must be able to follow every line when he reviews it.
 6. Ask before adding a dependency, a service or a tool. Give the reason and one alternative.
 7. Every package ends with a check Q can run himself (a test or a command), and you show its output.
-8. Never commit secrets or contact details. Keys and the SEC contact string live in `.env` locally and in GitHub Secrets. Keep `.env.example` up to date.
+8. Never commit secrets or contact details. Keys and the SEC contact string live in `.env` locally, in GitHub Secrets, and in the settings of the cloud environment. Keep `.env.example` up to date.
 
 ## Who does what
 
 - Claude drafts specs, writes code and tests, runs the checks, and reports the results, including the ones that failed.
 - Q approves specs, reviews changes, and makes every choice listed under "Decisions needed" in a spec. Nothing listed there gets decided by writing code.
 - Q labels filings for the test set himself, or labels a sample without seeing Claude's labels. A published accuracy number needs reference values that a person has checked. Otherwise a language model would be grading a language model.
-- Every change comes with a short summary: what was built, how it was checked, and open questions.
+- Every change comes with a short summary: what was built, how it was checked, open questions, and the order in which to read the files.
 
 ## Git
 
