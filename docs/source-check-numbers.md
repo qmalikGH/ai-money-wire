@@ -4,14 +4,14 @@ Written by `python -m source_check.report` from the files in `source_check/data/
 
 ## Access
 
-Requests from cloud sessions: 456, in 9 runs.
+Requests from cloud sessions: 813, in 11 runs.
 
 | Host | Status | Requests |
 |---|---|---|
-| data.sec.gov | 200 | 1 |
+| data.sec.gov | 200 | 43 |
 | efts.sec.gov | 200 | 36 |
 | efts.sec.gov | 500 | 1 |
-| www.sec.gov | 200 | 418 |
+| www.sec.gov | 200 | 733 |
 
 The scheduled runs of the probe on GitHub are counted in step 3.
 

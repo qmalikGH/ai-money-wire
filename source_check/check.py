@@ -11,11 +11,21 @@ import csv
 import re
 import sys
 from collections import Counter, defaultdict
-from datetime import datetime
+from datetime import date, datetime
 from itertools import pairwise
 from pathlib import Path
 
+from source_check.coverage import (
+    COVERAGE_SEARCHED_PATH,
+    DAYS_AFTER_8K,
+    DAYS_AFTER_OTHER,
+    DAYS_BEFORE,
+    EIGHT_K_FORMS,
+    OTHER_FORMS,
+)
 from source_check.crosscheck import CROSSCHECK_PATH
+from source_check.ledger import LEDGER_PATH, parties, read_ledger
+from source_check.parties import LEDGER_PARTIES_PATH, NO_CIK
 from source_check.sample import (
     GROUP_SEARCH,
     LABELLING_SET_PATH,
@@ -29,6 +39,7 @@ from source_check.sec_client import LOG_PATH, MAX_REQUESTS_PER_RUN, PACKAGE_FOLD
 DATA_FOLDER = PACKAGE_FOLDER / "data"
 LABELS_CLAUDE_PATH = DATA_FOLDER / "labels_claude.csv"
 LABELS_Q_PATH = DATA_FOLDER / "labels_q.csv"
+COVERAGE_PATH = DATA_FOLDER / "coverage.csv"
 
 LABELS = {"yes", "borderline", "no"}
 OTHER_PARTY = {"named", "described", "absent"}
@@ -36,6 +47,7 @@ AMOUNT = {"exact", "up to", "none"}
 # "none": the filing reports no agreement, so there is no status to record
 STATUS = {"definitive", "not binding", "change", "none"}
 MAX_QUOTE_WORDS = 30
+OUTCOMES = {"1", "2", "3", "4", "5"}
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[a-z]{2,}", re.IGNORECASE)
 PHONE = re.compile(r"\(?\b\d{3}\)?[ .-]\d{3}[ .-]\d{4}\b")
@@ -148,6 +160,97 @@ def sample_drawn_again(hits: list[dict], labelling: list[dict]) -> tuple[bool, s
     return same, f"{len(labelling)} filings, the same when drawn again: {same}"
 
 
+# Coverage of the ledger (criterion 16)
+
+
+def parties_mapped(deals: list[dict], mapping: list[dict]) -> tuple[bool, str]:
+    """Every party has one row with a CIK or "none", and a reason."""
+    expected = {party for deal in deals for party in parties(deal)}
+    rows = Counter(row["party"] for row in mapping)
+    problems = []
+    if set(rows) != expected or max(rows.values()) > 1:
+        missing = sorted(expected - set(rows))
+        extra = sorted(set(rows) - expected)
+        problems.append(f"missing {missing}, not a party {extra}")
+    for row in mapping:
+        if not (row["cik"] == NO_CIK or row["cik"].isdigit()) or not row["reason"]:
+            problems.append(
+                f"{row['party']}: CIK '{row['cik']}', reason '{row['reason']}'"
+            )
+    with_cik = sum(row["cik"] != NO_CIK for row in mapping)
+    detail = f"{len(mapping)} parties, {with_cik} with a CIK"
+    return not problems, detail if not problems else detail + ". " + "; ".join(problems)
+
+
+def coverage_complete(
+    deals: list[dict],
+    ciks: dict[str, str],
+    searched: list[dict],
+    coverage: list[dict],
+) -> tuple[bool, str]:
+    expected = Counter(deal["id"] for deal in deals)
+    decided = Counter(row["deal"] for row in coverage)
+    problems = []
+    if decided != expected:
+        missing = sorted(set(expected) - set(decided))
+        extra = sorted(set(decided) - set(expected))
+        twice = sorted(deal for deal, count in decided.items() if count > 1)
+        problems.append(f"missing {missing}, not in the ledger {extra}, twice {twice}")
+    by_id = {deal["id"]: deal for deal in deals}
+    candidates = {(r["deal"], r["accession"]) for r in searched if r["accession"]}
+    for row in coverage:
+        if row["deal"] in by_id:
+            problems.extend(outcome_problems(row, by_id[row["deal"]], ciks, candidates))
+    count = Counter(row["outcome"] for row in coverage)
+    detail = f"{len(coverage)} of {len(deals)} deals with one outcome. " + ", ".join(
+        f"outcome {outcome}: {count[outcome]}" for outcome in sorted(OUTCOMES)
+    )
+    return not problems, detail if not problems else detail + ". " + "; ".join(problems)
+
+
+def outcome_problems(
+    row: dict, deal: dict, ciks: dict[str, str], candidates: set[tuple[str, str]]
+) -> list[str]:
+    """The rules of one outcome. Each must hold for its row."""
+    name, outcome = row["deal"], row["outcome"]
+    any_cik = any(ciks[party] != NO_CIK for party in parties(deal))
+    if outcome not in OUTCOMES:
+        return [f"{name}: outcome '{outcome}'"]
+    if outcome == "5":
+        return [f"{name}: outcome 5, but a party has a CIK"] if any_cik else []
+    if outcome == "4":
+        return [] if any_cik else [f"{name}: outcome 4, but no party has a CIK"]
+
+    problems = []
+    if (name, row["accession"]) not in candidates:
+        problems.append(f"{name}: {row['accession']} is not a filing searched for it")
+    days = (
+        date.fromisoformat(row["filed"]) - date.fromisoformat(deal["announced"])
+    ).days
+    is_8k = row["form"] in EIGHT_K_FORMS
+    has_101 = "1.01" in row["items"].split(",")
+    if outcome == "1" and not (
+        is_8k and has_101 and -DAYS_BEFORE <= days <= DAYS_AFTER_8K
+    ):
+        problems.append(f"{name}: outcome 1 needs an 8-K with item 1.01 within 30 days")
+    if outcome == "2" and not (
+        is_8k and not has_101 and -DAYS_BEFORE <= days <= DAYS_AFTER_8K
+    ):
+        problems.append(
+            f"{name}: outcome 2 needs an 8-K without item 1.01 within 30 days"
+        )
+    if outcome == "3" and not (
+        row["form"] in OTHER_FORMS and -DAYS_BEFORE <= days <= DAYS_AFTER_OTHER
+    ):
+        problems.append(f"{name}: outcome 3 needs another form within 120 days after")
+    if row["party_not_named"] not in ("yes", "no"):
+        problems.append(f"{name}: party_not_named '{row['party_not_named']}'")
+    words = len(row["quote"].split())
+    if not 0 < words <= MAX_QUOTE_WORDS:
+        problems.append(f"{name}: quote of {words} words")
+    return problems
+
+
 # Personal data (criterion 12)
 
 
@@ -181,6 +284,16 @@ def main() -> int:
     if LABELS_Q_PATH.exists():
         q_labels = read_csv(LABELS_Q_PATH)
         results.append(("labels of Q complete", q_labels_complete(labelling, q_labels)))
+    if COVERAGE_PATH.exists():
+        deals = read_ledger(LEDGER_PATH)
+        mapping = read_csv(LEDGER_PARTIES_PATH)
+        mapped = parties_mapped(deals, mapping)
+        results.append(("every party of the ledger is mapped", mapped))
+        if mapped[0]:
+            ciks = {row["party"]: row["cik"] for row in mapping}
+            searched = read_csv(COVERAGE_SEARCHED_PATH)
+            coverage = coverage_complete(deals, ciks, searched, read_csv(COVERAGE_PATH))
+            results.append(("every deal has one outcome", coverage))
     results.append(
         ("no contact details in the data files", contact_details(DATA_FOLDER))
     )

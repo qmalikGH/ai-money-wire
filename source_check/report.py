@@ -10,14 +10,26 @@ again without new data changes nothing (criterion 21).
 import math
 import statistics
 from collections import Counter
+from datetime import date, timedelta
 from pathlib import Path
 
-from source_check.check import LABELS_CLAUDE_PATH, LABELS_Q_PATH, read_csv
+from source_check.check import (
+    COVERAGE_PATH,
+    LABELS_CLAUDE_PATH,
+    LABELS_Q_PATH,
+    read_csv,
+)
+from source_check.coverage import (
+    COVERAGE_SEARCHED_PATH,
+    DAYS_AFTER_8K,
+    DAYS_AFTER_OTHER,
+)
 from source_check.crosscheck import (
     CROSSCHECK_PATH,
     ITEM_101_SEARCHES,
     found_by_search,
 )
+from source_check.ledger import LEDGER_PATH, LEDGER_SOURCE_PATH, read_ledger
 from source_check.length import (
     CUTS,
     GROUP_A,
@@ -90,6 +102,20 @@ def band_t1(days: int) -> str:
 def reliable(agreements: int) -> bool:
     """Threshold T3: are Claude's labels good enough for T1 and question 2?"""
     return agreements >= 12
+
+
+def band_t2(share: float) -> str:
+    if share >= 0.70:
+        return "70 % or more: item 1.01 is the right first net"
+    if share >= 0.40:
+        return (
+            "40 % to under 70 %: item 1.01 stays the first net, the page states the "
+            "gap, and Phase 3 follows directly after Phase 1"
+        )
+    return (
+        "under 40 %: item 1.01 is the wrong first net, and Phase 1 starts from the "
+        "form and item with the largest share"
+    )
 
 
 def band_t3(agreements: int) -> str:
@@ -455,6 +481,106 @@ def cost_table(
     return lines
 
 
+OUTCOME_NAMES = {
+    "1": "1: an 8-K with item 1.01 reports the deal",
+    "2": "2: an 8-K without item 1.01 reports it",
+    "3": "3: another form reports it",
+    "4": "4: a party files with the SEC, no filing found",
+    "5": "5: no party files with the SEC",
+}
+
+
+def coverage_part(
+    deals: list[dict], source: dict, searched: list[dict], coverage: list[dict]
+) -> list[str]:
+    read_day = date.fromisoformat(source["read_at"][:10])
+    count = Counter(row["outcome"] for row in coverage)
+    total = len(coverage)
+    lines = [
+        "## Coverage of the ledger (question 3)",
+        "",
+        (
+            f"Ledger: {source['address']}, read on {read_day}. The file states the "
+            f"licence {source['licence']} and the update day {source['updated']}. "
+            f"Deals: {source['deals']}, announced from "
+            f"{min(d['announced'] for d in deals)} to "
+            f"{max(d['announced'] for d in deals)}."
+        ),
+        "",
+        "| Outcome | Deals | Share |",
+        "|---|---|---|",
+    ]
+    for outcome, name in OUTCOME_NAMES.items():
+        lines.append(
+            f"| {name} | {count[outcome]} | {percent(count[outcome] / total)} |"
+        )
+
+    share = count["1"] / total
+    up_to_4 = sum(count[outcome] for outcome in "1234")
+    reported = [row for row in coverage if row["outcome"] in ("1", "2", "3")]
+    lines += [
+        "",
+        f"Threshold T2, outcome 1 of all deals: {percent(share)}. Band: {band_t2(share)}.",
+        (
+            f"Outcome 1 among the deals with outcome 1 to 4: {count['1']} of {up_to_4} "
+            f"({percent(count['1'] / up_to_4)})."
+        ),
+        (
+            f'Deals with outcome 1 to 3 marked "party not named": '
+            f"{sum(row['party_not_named'] == 'yes' for row in reported)} of "
+            f"{len(reported)}."
+        ),
+        "",
+        "Where the reporting filing carries the deal, for outcomes 1 to 3:",
+        "",
+        "| Outcome | Form | Item under which the deal stands | Deals |",
+        "|---|---|---|---|",
+    ]
+    places = Counter(
+        (row["outcome"], row["form"], row["item_of_the_deal"] or "-")
+        for row in reported
+    )
+    for (outcome, form, item), number in sorted(places.items()):
+        lines.append(f"| {outcome} | {form} | {item} | {number} |")
+
+    with_candidates = {row["deal"] for row in searched if row["accession"]}
+    outcome_4 = [row["deal"] for row in coverage if row["outcome"] == "4"]
+    by_id = {deal["id"]: deal for deal in deals}
+    cited_sec = [deal for deal in deals if deal["sources"]]
+    cited_count = Counter(
+        row["outcome"] for row in coverage if by_id[row["deal"]]["sources"]
+    )
+    open_8k = [d for d in deals if is_open(d, DAYS_AFTER_8K, read_day)]
+    open_other = [d for d in deals if is_open(d, DAYS_AFTER_OTHER, read_day)]
+    outcome_by_deal = {row["deal"]: row["outcome"] for row in coverage}
+    lines += [
+        "",
+        (
+            f"Deals with outcome 4 where no party filed any of the forms searched in "
+            f"the window: {sum(deal not in with_candidates for deal in outcome_4)} of "
+            f"{len(outcome_4)}."
+        ),
+        (
+            f"Deals whose ledger entry cites a document at sec.gov: {len(cited_sec)}. "
+            "Their outcomes: "
+            + ", ".join(f"{o}: {cited_count[o]}" for o in sorted(OUTCOME_NAMES))
+            + "."
+        ),
+        (
+            f"Windows still open on the day the ledger was read: the 30 days for an "
+            f"8-K for {len(open_8k)} deals, the 120 days for other forms for "
+            f"{len(open_other)} deals. Of the latter, "
+            f"{sum(outcome_by_deal[d['id']] == '4' for d in open_other)} have "
+            "outcome 4 so far."
+        ),
+    ]
+    return lines
+
+
+def is_open(deal: dict, days_after: int, read_day: date) -> bool:
+    return date.fromisoformat(deal["announced"]) + timedelta(days_after) > read_day
+
+
 def build_report() -> str:
     hits = read_hits()
     parts = [
@@ -483,6 +609,15 @@ def build_report() -> str:
             labels_part(labelling, labels, filing_days, is_reliable),
             agreement_part(labels, q_labels),
         ]
+    if COVERAGE_PATH.exists():
+        parts.append(
+            coverage_part(
+                read_ledger(LEDGER_PATH),
+                read_csv(LEDGER_SOURCE_PATH)[0],
+                read_csv(COVERAGE_SEARCHED_PATH),
+                read_csv(COVERAGE_PATH),
+            )
+        )
     if LENGTHS_PATH.exists():
         parts.append(
             length_part(
