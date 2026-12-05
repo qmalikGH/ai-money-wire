@@ -8,3 +8,6 @@ target-version = "py313"
 [tool.pytest.ini_options]
 # Look for tests only in the tests/ folder.
 testpaths = ["tests"]
+# Let the tests import the project's code from the repository root,
+# for example source_check.
+pythonpath = ["."]

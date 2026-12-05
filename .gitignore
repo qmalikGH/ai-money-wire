@@ -1,6 +1,9 @@
 # Secret keys and the SEC contact string (see .env.example)
 .env
 
+# Files fetched from the SEC. Never committed (see "Personal data" in CLAUDE.md)
+source_check/cache/
+
 # Python environment and tool caches
 .venv/
 __pycache__/
