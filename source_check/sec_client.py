@@ -1,0 +1,221 @@
+"""The only place in this project that sends requests to the SEC.
+
+Every request goes through SecClient, which keeps the rules under
+"Talking to the SEC" in CLAUDE.md:
+
+- No request without a contact string. It comes from the environment
+  variable SEC_USER_AGENT and is never printed or written to a file.
+- At least one second between two requests, across all SEC hosts.
+- Only the three SEC hosts, only over https. A redirect is not followed.
+- Nothing is fetched twice. An answer with status 200 is kept in the cache,
+  and an address that failed is not asked for again in the same run.
+- At most 1,500 requests in one run.
+- On a refusal (status 403 or 429): a pause of ten minutes, then half speed.
+  On a second refusal the run ends.
+
+Every request gets one row in the request log, source_check/data/requests.csv.
+"""
+
+import csv
+import hashlib
+import http.client
+import os
+import time
+import urllib.error
+import urllib.request
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from urllib.parse import urlsplit
+
+PACKAGE_FOLDER = Path(__file__).parent
+LOG_PATH = PACKAGE_FOLDER / "data" / "requests.csv"
+CACHE_FOLDER = PACKAGE_FOLDER / "cache"
+
+ALLOWED_HOSTS = ("www.sec.gov", "efts.sec.gov", "data.sec.gov")
+MIN_GAP_SECONDS = 1.0
+MAX_REQUESTS_PER_RUN = 1500
+REFUSAL_STATUSES = (403, 429)
+PAUSE_AFTER_REFUSAL_SECONDS = 10 * 60
+TIMEOUT_SECONDS = 30
+
+LOG_COLUMNS = ["run", "sent_at", "host", "address", "status", "bytes", "sha256"]
+
+
+class ContactStringMissing(Exception):
+    """SEC_USER_AGENT is empty, or does not look like a name and an e-mail address."""
+
+
+class RunEnded(Exception):
+    """The run may send no more requests."""
+
+
+@dataclass
+class Response:
+    # None if no answer came at all: no connection, a timeout, a broken answer
+    status: int | None
+    # Only for status 200
+    body: bytes | None
+    from_cache: bool = False
+
+
+def read_contact_string(environ=os.environ) -> str:
+    """The contact string from SEC_USER_AGENT. The messages never contain it."""
+    value = environ.get("SEC_USER_AGENT", "").strip()
+    if not value:
+        raise ContactStringMissing(
+            "SEC_USER_AGENT is not set. It needs a name and an e-mail address, "
+            "see .env.example. No request was sent."
+        )
+    if "@" not in value or " " not in value:
+        raise ContactStringMissing(
+            "SEC_USER_AGENT does not look like a name and an e-mail address, "
+            "see .env.example. No request was sent."
+        )
+    return value
+
+
+def check_address(address: str) -> None:
+    parts = urlsplit(address)
+    if parts.scheme != "https" or parts.hostname not in ALLOWED_HOSTS:
+        raise ValueError(f"Not an SEC address this project may fetch: {address}")
+
+
+class _DoNotFollowRedirects(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        # Returning nothing makes urllib report the redirect as an HTTP error,
+        # with its status (for example 301), instead of following it.
+        return None
+
+
+_OPENER = urllib.request.build_opener(_DoNotFollowRedirects)
+
+
+def send_request(address: str, contact_string: str) -> tuple[int | None, bytes | None]:
+    """Send one GET request. Returns the status and, for status 200, the body."""
+    request = urllib.request.Request(address, headers={"User-Agent": contact_string})
+    try:
+        with _OPENER.open(request, timeout=TIMEOUT_SECONDS) as answer:
+            body = answer.read()
+            return answer.status, body if answer.status == 200 else None
+    except urllib.error.HTTPError as error:
+        return error.code, None
+    except (OSError, http.client.HTTPException):
+        return None, None
+
+
+class SystemClock:
+    """The real clock. The tests use a fake one, so they never wait."""
+
+    def monotonic(self) -> float:
+        return time.monotonic()
+
+    def sleep(self, seconds: float) -> None:
+        time.sleep(seconds)
+
+    def utc_now(self) -> datetime:
+        return datetime.now(UTC)
+
+
+class SecClient:
+    """One client per run of a program. All its requests count as one run."""
+
+    def __init__(
+        self,
+        program: str,
+        contact_string: str,
+        log_path: Path = LOG_PATH,
+        cache_folder: Path = CACHE_FOLDER,
+        max_requests: int = MAX_REQUESTS_PER_RUN,
+        send=send_request,
+        clock=None,
+    ):
+        self.contact_string = contact_string
+        self.log_path = Path(log_path)
+        self.cache_folder = Path(cache_folder)
+        self.max_requests = max_requests
+        self.send = send
+        self.clock = clock or SystemClock()
+
+        # The run's name in the request log, for example probe-20261205T193000Z
+        self.run = f"{program}-{self.clock.utc_now():%Y%m%dT%H%M%SZ}"
+        self.requests_sent = 0
+        self.refusals = 0
+        self.asked_for = set()
+        self.gap_seconds = MIN_GAP_SECONDS
+        # The time on the monotonic clock before which no request may be sent
+        self.next_request_at = None
+
+    def fetch(self, address: str) -> Response:
+        """The answer for one address: from the cache, or else from the SEC."""
+        check_address(address)
+
+        cache_path = self._cache_path(address)
+        if cache_path.exists():
+            return Response(status=200, body=cache_path.read_bytes(), from_cache=True)
+
+        if address in self.asked_for:
+            raise ValueError(
+                f"Already requested in this run, without success: {address}"
+            )
+        if self.refusals >= 2:
+            raise RunEnded("The SEC refused two requests. The run ends.")
+        if self.requests_sent >= self.max_requests:
+            raise RunEnded(f"This run has sent its {self.max_requests} requests.")
+
+        self._wait_for_turn()
+        sent_at = self.clock.utc_now()
+        status, body = self.send(address, self.contact_string)
+        self.next_request_at = self.clock.monotonic() + self.gap_seconds
+        self.requests_sent += 1
+        self.asked_for.add(address)
+
+        if status == 200:
+            self._store(cache_path, body)
+        self._log(sent_at, address, status, body)
+
+        if status in REFUSAL_STATUSES:
+            self.refusals += 1
+            # Half speed from now on, and a pause before the next request
+            self.gap_seconds = 2 * MIN_GAP_SECONDS
+            self.next_request_at = self.clock.monotonic() + PAUSE_AFTER_REFUSAL_SECONDS
+
+        return Response(status=status, body=body)
+
+    def _wait_for_turn(self) -> None:
+        if self.next_request_at is None:
+            return
+        seconds_left = self.next_request_at - self.clock.monotonic()
+        if seconds_left > 0:
+            self.clock.sleep(seconds_left)
+
+    def _cache_path(self, address: str) -> Path:
+        # The file name is a fingerprint of the address, so any address fits.
+        name = hashlib.sha256(address.encode()).hexdigest()
+        return self.cache_folder / name
+
+    def _store(self, cache_path: Path, body: bytes) -> None:
+        # Write to a side file first, so an interrupted run leaves no half file.
+        self.cache_folder.mkdir(parents=True, exist_ok=True)
+        part_path = cache_path.with_suffix(".part")
+        part_path.write_bytes(body)
+        part_path.replace(cache_path)
+
+    def _log(self, sent_at: datetime, address: str, status, body) -> None:
+        is_new_file = not self.log_path.exists()
+        self.log_path.parent.mkdir(parents=True, exist_ok=True)
+        with self.log_path.open("a", newline="") as file:
+            writer = csv.writer(file, lineterminator="\n")
+            if is_new_file:
+                writer.writerow(LOG_COLUMNS)
+            writer.writerow(
+                [
+                    self.run,
+                    sent_at.isoformat(timespec="milliseconds"),
+                    urlsplit(address).hostname,
+                    address,
+                    "no answer" if status is None else status,
+                    "" if body is None else len(body),
+                    "" if body is None else hashlib.sha256(body).hexdigest(),
+                ]
+            )
