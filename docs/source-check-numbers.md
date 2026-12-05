@@ -43,3 +43,18 @@ Day: 2026-11-06, drawn with the seed 20261205. 8-K and 8-K/A filings that day in
 Missed by the search: none.
 Found by the search, but no item 1.01 on the index page: none.
 Share missed: 0 of 41 (0.0 %), not more than one in ten: the count for the month stands.
+
+## Labels (question 2)
+
+| Group | Labelled | yes | borderline | no | Share yes | 95 % interval | Share yes or borderline | 95 % interval |
+|---|---|---|---|---|---|---|---|---|
+| A | 71 | 5 | 12 | 54 | 7.0 % | 3.0 % to 15.4 % | 23.9 % | 15.5 % to 35.0 % |
+| B | 40 | 1 | 2 | 37 | 2.5 % | 0.4 % to 12.9 % | 7.5 % | 2.6 % to 19.9 % |
+
+Filing days with at least one 'yes' in group A: 5 of 19.
+Threshold T1: 5 or fewer: widening the source comes before the page.
+Filing days with at least one 'yes' or 'borderline' in group A: 13 of 19.
+
+## Agreement with Q (threshold T3)
+
+Q's labels are not in yet.
