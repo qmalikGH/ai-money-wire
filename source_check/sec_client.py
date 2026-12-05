@@ -81,6 +81,13 @@ def check_address(address: str) -> None:
         raise ValueError(f"Not an SEC address this project may fetch: {address}")
 
 
+def path_in_cache(address: str, cache_folder: Path = CACHE_FOLDER) -> Path:
+    """Where the answer for an address is kept. Programs that only read use it too."""
+    # The file name is a fingerprint of the address, so any address fits.
+    name = hashlib.sha256(address.encode()).hexdigest()
+    return Path(cache_folder) / name
+
+
 class _DoNotFollowRedirects(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):
         # Returning nothing makes urllib report the redirect as an HTTP error,
@@ -150,7 +157,7 @@ class SecClient:
         """The answer for one address: from the cache, or else from the SEC."""
         check_address(address)
 
-        cache_path = self._cache_path(address)
+        cache_path = path_in_cache(address, self.cache_folder)
         if cache_path.exists():
             return Response(status=200, body=cache_path.read_bytes(), from_cache=True)
 
@@ -188,11 +195,6 @@ class SecClient:
         seconds_left = self.next_request_at - self.clock.monotonic()
         if seconds_left > 0:
             self.clock.sleep(seconds_left)
-
-    def _cache_path(self, address: str) -> Path:
-        # The file name is a fingerprint of the address, so any address fits.
-        name = hashlib.sha256(address.encode()).hexdigest()
-        return self.cache_folder / name
 
     def _store(self, cache_path: Path, body: bytes) -> None:
         # Write to a side file first, so an interrupted run leaves no half file.
