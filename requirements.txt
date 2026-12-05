@@ -1,0 +1,4 @@
+# Tools this project needs. Each has one exact version,
+# so every machine and the GitHub workflow install the same thing.
+pytest==9.2.0
+ruff==0.17.6

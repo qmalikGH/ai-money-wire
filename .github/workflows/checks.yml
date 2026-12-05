@@ -1,0 +1,30 @@
+# Runs on every push, on every branch, on a fresh machine at GitHub.
+# It uses the same three commands as the "Commands" section in CLAUDE.md.
+#
+# The code must run on Python 3.13 and newer. Cloud sessions check it
+# on 3.13. This workflow checks it on 3.14.
+name: Checks
+
+on:
+  push:
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Install Python 3.14
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Setup
+        run: python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt
+
+      - name: Test
+        run: .venv/bin/pytest
+
+      - name: Lint
+        run: .venv/bin/ruff check . && .venv/bin/ruff format --check .

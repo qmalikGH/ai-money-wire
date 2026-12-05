@@ -1,6 +1,6 @@
 # Specs
 
-One file per work package, named `NNN-short-name.md`. The number matches the branch `pkg/NNN-short-name`.
+One file per work package, named `NNN-short-name.md`. The number stands at the start of every commit message of the package.
 
 ## What a spec is
 

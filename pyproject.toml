@@ -1,0 +1,10 @@
+# Settings for the tools listed in requirements.txt.
+
+[tool.ruff]
+# Check and format the code as Python 3.13 code.
+# 3.13 is the oldest version the project runs on.
+target-version = "py313"
+
+[tool.pytest.ini_options]
+# Look for tests only in the tests/ folder.
+testpaths = ["tests"]
