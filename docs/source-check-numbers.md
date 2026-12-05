@@ -1,0 +1,45 @@
+# Source check: the numbers
+
+Written by `python -m source_check.report` from the files in `source_check/data/`. Not edited by hand.
+
+## Access
+
+Requests from cloud sessions: 306, in 7 runs.
+
+| Host | Status | Requests |
+|---|---|---|
+| data.sec.gov | 200 | 1 |
+| efts.sec.gov | 200 | 36 |
+| efts.sec.gov | 500 | 1 |
+| www.sec.gov | 200 | 268 |
+
+The scheduled runs of the probe on GitHub are counted in step 3.
+
+## Counts (question 1)
+
+Full-text search, form 8-K, filed from 2026-11-01 to 2026-11-30.
+
+| Variant | Documents | Filings | Group A | Group B | Group C | Group D |
+|---|---|---|---|---|---|---|
+| Reported | 754 | 637 | 71 | 153 | 395 | 18 |
+| Phrase in quotes, with 8-K/A | 754 | 637 | 71 | 153 | 395 | 18 |
+| Phrase in quotes, without 8-K/A | 742 | 628 | 71 | 149 | 393 | 15 |
+| Without quotes, with 8-K/A | 754 | 637 | 71 | 153 | 395 | 18 |
+| Without quotes, without 8-K/A | 742 | 628 | 71 | 149 | 393 | 15 |
+
+The groups are made from the variant "Phrase in quotes, with 8-K/A".
+
+All 8-K filings with item 1.01, filed in November 2026: 779. The search for "Entry into a Material Definitive Agreement" found 764 of them, the search for "Item 1.01" found 777.
+
+## Cross-check of one day (criterion 10)
+
+Day: 2026-11-06, drawn with the seed 20261205. 8-K and 8-K/A filings that day in the daily index: 266.
+
+| Filings with item 1.01 | Count |
+|---|---|
+| On their own index pages | 41 |
+| Found by the search | 41 |
+
+Missed by the search: none.
+Found by the search, but no item 1.01 on the index page: none.
+Share missed: 0 of 41 (0.0 %), not more than one in ten: the count for the month stands.
