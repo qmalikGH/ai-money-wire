@@ -4,8 +4,6 @@ A pipeline that reads companies' mandatory SEC filings on every filing day, uses
 
 The owner, Q, is building this as a portfolio project. Claude writes the specs, the code and the tests. Q's part is the review: he approves every spec, reads every change and makes every decision. Work in a way that makes that review easy.
 
-Status of this file: draft, not yet approved by Q.
-
 ## How we work
 
 1. Every change starts from a spec in `specs/`. If there is no spec, or the spec is unclear, ask before doing anything.

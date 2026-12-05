@@ -1,6 +1,6 @@
 # 001 Source check
 
-Status: draft
+Status: approved
 
 ## Goal
 
@@ -165,11 +165,13 @@ Three facts are recorded for every labelled filing. They are not part of the lab
 | The rule above | As written | It can be applied from the text alone, and each of the three conditions can be shown with a quote | Q changes any part of it before approving |
 | Minimum size | None. The amount is recorded | Item 1.01 already asks that the agreement is material for the company. Many filings name no amount, so a minimum could not be applied to them. Deals below the ledger's minimum are what this project adds | At least 100 million dollars, as in the ledger. Easier to compare with the ledger, but filings without an amount fall out |
 
+Decided by Q on 2026-12-05: the rule as written, and no minimum size.
+
 ### How things are measured
 
 **The search.** The phrase "artificial intelligence", form 8-K, filed from 2026-11-01 to 2026-11-30. The idea paper does not say whether the phrase was in quotes or whether changed filings (8-K/A) were included. Both variants are measured and reported. The variant closest to the reported 637 filings defines the groups.
 
-**The sources.** Question 1 uses the full-text search, because the reported numbers come from it. The count of all 8-K filings with item 1.01 also comes from the search: the SEC's official index does not carry item codes, and reading every 8-K of the month one by one would fetch far more than is needed. One day is checked against the official daily index and the filings' own index pages (criterion 10). Company numbers and lists of a company's filings come from the JSON service at `data.sec.gov`.
+**The sources.** Question 1 uses the full-text search, because the reported numbers come from it. The count of all 8-K filings with item 1.01 also comes from the search, by looking for the heading of the item: the SEC's official index does not carry item codes, and reading every 8-K of the month one by one would fetch far more than is needed. One day is checked against the official daily index and the filings' own index pages (criterion 10). If the search misses more than one in ten of that day's filings with item 1.01, the count for the month is reported as a lower bound. Company numbers and lists of a company's filings come from the SEC's JSON files and its service at `data.sec.gov`.
 
 **The groups.** Every filing found belongs to one group:
 
@@ -206,6 +208,8 @@ The share for threshold T2 is outcome 1 divided by all deals. The share among th
 
 **Fetched files.** They are kept in the folder `source_check/cache`, which git ignores, and are deleted when the package is done. The request log keeps the address and the checksum of each file, so anyone can fetch it again and compare.
 
+Decided by Q on 2026-12-05: as written.
+
 ### Thresholds
 
 | | Measured number | Band | What follows |
@@ -224,7 +228,9 @@ The share for threshold T2 is outcome 1 divided by all deals. The share among th
 
 For T1, only "yes" counts. The number of days with at least one "yes" or "borderline" is reported next to it.
 
-T1 and T2 are in the plan Q approved on 2026-12-05. T3 and T4 are new in this draft.
+T1 and T2 are in the plan Q approved on 2026-12-05. T3 and T4 were new in the draft of this spec.
+
+Decided by Q on 2026-12-05: all four thresholds as written.
 
 ### Other decisions
 
@@ -236,9 +242,13 @@ T1 and T2 are in the plan Q approved on 2026-12-05. T3 and T4 are new in this dr
 | Copy of the ledger | A copy of the day it was read, in `source_check/data/`, with name, link and licence, if the site states the licence CC BY 4.0 on that day. Otherwise only the numbers | Without the copy, the numbers of question 3 cannot be recomputed once the ledger changes | Only the numbers and the day. No data of others in the repository, but question 3 can then not be recomputed |
 | How the package is cut | One spec, three steps, each reviewed and brought to `main` on its own | The whole is too much to read in 20 minutes. The five questions belong together, and the probe has to be on `main` before the rest is done | Three packages, 001 to 003, each with its own spec. Closer to rule 3 in `CLAUDE.md`, but two more specs to approve before the first number exists |
 
+Decided by Q on 2026-12-05: the recommended choice in every row.
+
 ## Open questions
 
 1. Are 15 filings the right size for Q's sample? With 15, the agreement is a rough number: 12 of 15 is 80 %, and the 95 % interval around it reaches from about 55 % to 93 %. With 30 filings it would be narrower and take Q about an hour. Proposal: 15 now. The package "Labelled set" in Phase 1 adds more labels from Q.
+
+   Answered by Q on 2026-12-05: as proposed, 15 filings.
 
 ## New concepts
 
