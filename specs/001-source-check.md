@@ -62,6 +62,7 @@ Q's part:
 - Labelling filings of forms 6-K and 10-Q, or texts from company newsrooms
 - Any of the open decisions in the roadmap. This package delivers the numbers. Q decides in the specs that follow
 - Storing the full text of filings in the repository. The repository holds addresses, checksums, labels and short quotes
+- Names or contact details of people in any data file (see "Personal data" in `CLAUDE.md`)
 
 ## Acceptance criteria
 
@@ -81,7 +82,7 @@ Step 2, counts and labels:
 9. The numbers file gives the measured counts next to the reported 754, 637 and 71, the measured sizes of the four groups next to the reported 71, 153, 395 and 18, and the number of all 8-K filings with item 1.01.
 10. For one filing day, the list of 8-K filings with item 1.01 was compared with the item codes on each filing's own index page. Both counts are in the numbers file, and every difference is listed by accession number.
 11. Every filing of group A and 40 filings of group B have a label and the three recorded facts. Drawing the sample again gives the same 40 filings.
-12. Every label "yes" or "borderline" has a quote of at most 30 words. The quote check found each quote word for word in the filing.
+12. Every label "yes" or "borderline" has a quote of at most 30 words. The quote check found each quote word for word in the filing. No quote names a person, and no data file contains an e-mail address or a telephone number.
 13. Q's 15 labels are in the repository, in a commit that is newer than the commit with Claude's labels. The numbers file gives the agreement as "x of 15" and names the band of threshold T3.
 14. The numbers file gives the share of "yes" in group A and in group B, each with a 95 % interval, and the number of filing days with at least one "yes" in group A. It names the band of threshold T1.
 
@@ -96,6 +97,7 @@ Step 3, coverage, length, results:
 21. Running the report program again changes no file.
 22. The section "What we know so far" in `docs/roadmap.md` gives the measured values next to the reported ones.
 23. The test command and the lint command from `CLAUDE.md` pass. There are tests for the gap between two requests, the cache, the stop after a refusal, the missing contact string, and the quote check.
+24. No fetched filing is in the repository. Git ignores the folder with the fetched files.
 
 ## How to check
 
@@ -119,6 +121,7 @@ Four commands. The first three need no network and no contact string, so Q can r
 | 10 | Run the check command | The line "cross-check of one day" ends in `ok` and gives both counts |
 | 11 | Run the check command | The lines "labels complete" and "sample can be drawn again" end in `ok` |
 | 12, 16 | Read the output of the quotes command that Claude shows. Then pick three rows yourself, open the link of each, and search the page for the quote | The output says how many quotes were checked and that all were found. The three quotes are on their pages |
+| 12 | Run the check command. Then read down the column with the quotes in the labels file | The line "no contact details in the data files" ends in `ok`. No quote names a person |
 | 13 | Run `git log --format="%h %ad %an %s" --date=iso -- source_check/data/labels_claude.csv source_check/data/labels_q.csv` | The commit with Q's labels is newer than the commit with Claude's labels |
 | 15 | Open `docs/source-check.md`, part "Coverage" | Address, day, licence and number of deals are named |
 | 16 | Run the check command | The line "every deal has one outcome" ends in `ok` |
@@ -127,6 +130,7 @@ Four commands. The first three need no network and no contact string, so Q can r
 | 21 | Run the report command, then `git status --short` | No output |
 | 22 | Open `docs/roadmap.md`, section "What we know so far" | The measured values stand next to the reported ones |
 | 23 | Run `.venv/bin/pytest -v` and the lint command | No failed test, no findings. The list of tests shows the five named in the criterion |
+| 24 | Run `git ls-files source_check` and `git check-ignore source_check/cache` | Programs and data files only, no fetched filing. The second command prints the folder name |
 
 ## Decisions needed
 
@@ -165,6 +169,8 @@ Three facts are recorded for every labelled filing. They are not part of the lab
 
 **The search.** The phrase "artificial intelligence", form 8-K, filed from 2026-11-01 to 2026-11-30. The idea paper does not say whether the phrase was in quotes or whether changed filings (8-K/A) were included. Both variants are measured and reported. The variant closest to the reported 637 filings defines the groups.
 
+**The sources.** Question 1 uses the full-text search, because the reported numbers come from it. The count of all 8-K filings with item 1.01 also comes from the search: the SEC's official index does not carry item codes, and reading every 8-K of the month one by one would fetch far more than is needed. One day is checked against the official daily index and the filings' own index pages (criterion 10). Company numbers and lists of a company's filings come from the JSON service at `data.sec.gov`.
+
 **The groups.** Every filing found belongs to one group:
 
 - Group A: it carries item 1.01 (reported: 71)
@@ -178,7 +184,7 @@ Three facts are recorded for every labelled filing. They are not part of the lab
 
 **Q's labels.** Claude commits its labels first. Q labels his 15 without opening that file. That Q did not look rests on his word, and `docs/source-check.md` says so.
 
-**Quotes.** A quote counts as found when it is in the text of the filing or of one of its exhibits word for word. Only the kind and the number of spaces and line breaks may differ.
+**Quotes.** A quote counts as found when it is in the text of the filing or of one of its exhibits word for word. Only the kind and the number of spaces and line breaks may differ. A quote is cut so that it names no person and holds no contact detail.
 
 **Coverage of the ledger.** The ledger is read once, and all its deals on that day count. Each deal gets the first outcome that fits:
 
@@ -196,7 +202,9 @@ The share for threshold T2 is outcome 1 divided by all deals. The share among th
 
 **Tokens and cost.** No model is called. Tokens are estimated as characters divided by 4.0, by 3.3 and by 2.8. The cost is computed for each cut at the highest estimate, with 300 and with 2,000 tokens of output per filing, for two volumes: the size of group A, and all 8-K filings with item 1.01 of the month.
 
-**Requests.** At most 1,500 in one run from a cloud session, and at most 150 from the probe in total. The rules under "Talking to the SEC" in `CLAUDE.md` apply.
+**Requests.** At most 1,500 in one run from a cloud session, and at most 150 from the probe in total. The rules under "Talking to the SEC" in `CLAUDE.md` apply. The probe and a cloud session can fetch at the same time: one request per second from the session and three per hour from the probe, against the SEC's limit of ten per second.
+
+**Fetched files.** They are kept in the folder `source_check/cache`, which git ignores, and are deleted when the package is done. The request log keeps the address and the checksum of each file, so anyone can fetch it again and compare.
 
 ### Thresholds
 

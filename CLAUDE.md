@@ -41,10 +41,22 @@ Status of this file: draft, not yet approved by Q.
 
 ## Talking to the SEC
 
-- Send the contact string from the environment variable `SEC_USER_AGENT` with every request. It is never written to a file or a log.
-- At most one request per second, counted across all SEC hosts together. The SEC allows ten.
-- Cache what was fetched. Never fetch the same document twice in one run.
-- On a 403 or 429 from the SEC: stop, wait ten minutes, continue at half speed. On a second one, end the run.
+The SEC's rules for automated access, as Q listed them on 2026-12-05, and how this project keeps each of them.
+
+- **Say who is asking.** Every request carries the contact string from the environment variable `SEC_USER_AGENT` in its `User-Agent` header: a name and an e-mail address. A program that finds the variable empty sends nothing. The string is never written to a file or a log.
+- **Stay far below the limit.** The SEC allows ten requests per second in total, across all machines of one user. Each of our programs sends at most one request per second, counted across all SEC hosts. At most two of our programs fetch at the same time, for example a scheduled run and a cloud session.
+- **Fetch only what is needed.** A program fetches the filings a spec names and nothing else. It works through a list and does not follow links. What was fetched is cached, and nothing is fetched twice in one run.
+- **Structured sources first.** Where the SEC's index files or the JSON service at `data.sec.gov` hold the answer, use them and do not read pages. The full-text search is not a documented interface. Use it only where a spec names it.
+- **On a refusal, back off.** On a 403 or 429 from the SEC: stop, wait ten minutes, continue at half speed. On a second one, end the run.
+
+## Personal data
+
+Filings are public, but they contain names of people, and some contain contact details. On 2026-12-05 Q asked that storing and keeping data follows privacy law such as the GDPR. This project does that by keeping personal data out:
+
+- The project stores and publishes facts about companies, not about people.
+- No name and no contact detail of a person goes into a stored field, a quote, a log or the page. If a party to a deal is a private person, the data says "an individual".
+- The full text of a filing is never committed and never published. Fetched files live in a cache outside git and are deleted when the package that needed them is done.
+- If a later package needs personal data after all, its spec says which data, why, where it is stored and when it is deleted. Q decides.
 
 ## Stack
 
