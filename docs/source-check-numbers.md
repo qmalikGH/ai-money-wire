@@ -62,6 +62,41 @@ Filing days with at least one 'yes' or 'borderline' in group A: 13 of 19.
 Same label from Q and Claude: 11 of 15 (95 % interval 48.0 % to 89.1 %).
 Threshold T3: 11 or fewer: the rule is not clear enough; T1 and question 2 are not reliable.
 
+## Coverage of the ledger (question 3)
+
+Ledger: https://www.regardsofwallstreet.com/data/ai-deals.csv, read on 2026-12-05. The file states the licence CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/) and the update day 2026-12-04. Deals: 65, announced from 2024-11-22 to 2026-12-01.
+
+| Outcome | Deals | Share |
+|---|---|---|
+| 1: an 8-K with item 1.01 reports the deal | 11 | 16.9 % |
+| 2: an 8-K without item 1.01 reports it | 22 | 33.8 % |
+| 3: another form reports it | 10 | 15.4 % |
+| 4: a party files with the SEC, no filing found | 22 | 33.8 % |
+| 5: no party files with the SEC | 0 | 0.0 % |
+
+Threshold T2, outcome 1 of all deals: 16.9 %. Band: under 40 %: item 1.01 is the wrong first net, and Phase 1 starts from the form and item with the largest share.
+Outcome 1 among the deals with outcome 1 to 4: 11 of 65 (16.9 %).
+Deals with outcome 1 to 3 marked "party not named": 16 of 43.
+
+Where the reporting filing carries the deal, for outcomes 1 to 3:
+
+| Outcome | Form | Item under which the deal stands | Deals |
+|---|---|---|---|
+| 1 | 8-K | 1.01 | 8 |
+| 1 | 8-K | 7.01 | 1 |
+| 1 | 8-K | 8.01 | 2 |
+| 2 | 8-K | 2.02 | 10 |
+| 2 | 8-K | 3.02 | 2 |
+| 2 | 8-K | 7.01 | 5 |
+| 2 | 8-K | 8.01 | 5 |
+| 3 | 10-K | - | 1 |
+| 3 | 10-Q | - | 7 |
+| 3 | 6-K | - | 2 |
+
+Deals with outcome 4 where no party filed any of the forms searched in the window: 4 of 22.
+Deals whose ledger entry cites a document at sec.gov: 27. Their outcomes: 1: 5, 2: 10, 3: 1, 4: 11, 5: 0.
+Windows still open on the day the ledger was read: the 30 days for an 8-K for 4 deals, the 120 days for other forms for 23 deals. Of the latter, 10 have outcome 4 so far.
+
 ## Length and cost (question 5)
 
 Characters of plain text per filing. Group A and the sample of group B are the labelled filings. The third set is every 8-K filing with item 1.01 of 2026-11-06, the day of the cross-check.
