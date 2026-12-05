@@ -1,6 +1,6 @@
 # 000 Setup
 
-Status: draft
+Status: approved
 
 ## Goal
 
@@ -66,7 +66,7 @@ The three commands, if Q decides for the recommended tools:
 
 Claude runs every step in a cloud session and shows the output. Q can repeat steps 1 to 4, 7 to 10, 12 and 13 on his machine. Steps 5, 6 and 11 are on GitHub.
 
-The package starts with `main`: Q creates it before any code is written, so that the package has something to be compared with.
+`main` exists since 2026-12-05 (see the decision below), so the package has something to be compared with.
 
 1. Clone the repository into a new folder and run the setup command from `CLAUDE.md`. Expected: it ends without an error.
 2. Open the dependency file. Expected: every dependency has one exact version, not a range.
@@ -96,9 +96,13 @@ The recommended choice comes first. Q decides. The first three rows repeat what 
 | How `main` comes into being | Q creates `main` on GitHub from the branch with the reviewed drafts and makes it the default branch | Claude never writes to `main`, from the first commit on. About four clicks | Q tells Claude once to push `main`. Q then only switches the default branch in the settings |
 | How a package reaches `main` | Pull request. Claude pushes the branch. Q reads the files or the changes, then opens and merges the pull request, or tells Claude to open it | One page shows the changes, the result of the checks and the button to merge. Q can write a comment next to any line. Q knows this way from `barrel-to-pump` | Q merges on his own machine with `git merge` and `git push`. No extra page, but two commands for each package and no place for comments on a line |
 
+Decided by Q on 2026-12-05: the recommended choice in every row, with one exception. For "How `main` comes into being" Q chose the alternative and asked Claude to create `main`. Claude pushed it once, on the same day, from the branch with the drafts. Q made it the default branch.
+
 ## Open questions
 
 1. What does the first test check? There is no project code yet. Proposal: it checks that the running Python version is at least the agreed one. In `barrel-to-pump` the first test checks for exactly 3.14. That check would fail in a cloud session if Q decides for the recommended Python version.
+
+   Answered by Q on 2026-12-05: as proposed. The first test checks that the running Python version is at least 3.13.
 
 ## New concepts
 
