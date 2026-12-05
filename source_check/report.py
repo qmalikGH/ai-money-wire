@@ -8,6 +8,7 @@ again without new data changes nothing (criterion 21).
 """
 
 import math
+import statistics
 from collections import Counter
 from pathlib import Path
 
@@ -16,6 +17,13 @@ from source_check.crosscheck import (
     CROSSCHECK_PATH,
     ITEM_101_SEARCHES,
     found_by_search,
+)
+from source_check.length import (
+    CUTS,
+    GROUP_A,
+    GROUP_B_SAMPLE,
+    ITEM_101_DAY,
+    LENGTHS_PATH,
 )
 from source_check.sample import (
     GROUP_SEARCH,
@@ -28,6 +36,7 @@ from source_check.sample import (
 from source_check.sec_client import LOG_PATH, PACKAGE_FOLDER
 
 NUMBERS_PATH = PACKAGE_FOLDER.parent / "docs" / "source-check-numbers.md"
+PRICES_PATH = PACKAGE_FOLDER / "data" / "prices.csv"
 
 # The numbers from the idea paper (spec 001, question 1)
 REPORTED = {"documents": 754, "filings": 637, "A": 71, "B": 153, "C": 395, "D": 18}
@@ -38,6 +47,19 @@ VARIANTS = [
     ("Without quotes, with 8-K/A", "ai_words", True),
     ("Without quotes, without 8-K/A", "ai_words", False),
 ]
+
+# Spec 001, "Tokens and cost": tokens are characters divided by each of these.
+# The cost uses the highest estimate, that is the smallest divisor.
+TOKEN_DIVISORS = (4.0, 3.3, 2.8)
+COST_DIVISOR = min(TOKEN_DIVISORS)
+OUTPUT_TOKENS = (300, 2000)
+LONG_FILING_TOKENS = 100_000
+
+CUT_NAMES = {
+    "main": "Main document",
+    "main_and_ex99": "With press releases (EX-99)",
+    "main_and_all_exhibits": "With all exhibits",
+}
 
 
 def wilson_interval(
@@ -126,10 +148,7 @@ def counts_part(hits: list[dict]) -> list[str]:
             f"{groups['B']} | {groups['C']} | {groups['D']} |"
         )
 
-    with_101 = {}
-    for row in hits:
-        if row["search"] in ITEM_101_SEARCHES and "1.01" in row["items"].split():
-            with_101.setdefault(row["accession"], set()).add(row["search"])
+    with_101 = filings_with_item_101(hits)
     heading = sum("item_101_heading" in found for found in with_101.values())
     number = sum("item_101_number" in found for found in with_101.values())
     lines += [
@@ -143,6 +162,15 @@ def counts_part(hits: list[dict]) -> list[str]:
         ),
     ]
     return lines
+
+
+def filings_with_item_101(hits: list[dict]) -> dict[str, set[str]]:
+    """Every 8-K filing with item 1.01 of the month, and the searches that found it."""
+    with_101 = {}
+    for row in hits:
+        if row["search"] in ITEM_101_SEARCHES and "1.01" in row["items"].split():
+            with_101.setdefault(row["accession"], set()).add(row["search"])
+    return with_101
 
 
 def crosscheck_part(rows: list[dict], hits: list[dict]) -> list[str]:
@@ -262,6 +290,171 @@ def agreement_part(labels: list[dict], q_labels: list[dict] | None) -> list[str]
     ]
 
 
+def ninetieth_percentile(values: list[int]) -> int:
+    """By nearest rank: nine of ten values are this large or smaller."""
+    ordered = sorted(values)
+    return ordered[math.ceil(0.9 * len(ordered)) - 1]
+
+
+def cost_of_one(characters: int, output_tokens: int, price: dict) -> float:
+    """Dollars to read one filing, with tokens at the highest estimate."""
+    input_tokens = characters / COST_DIVISOR
+    input_price = float(price["input_usd_per_million_tokens"])
+    output_price = float(price["output_usd_per_million_tokens"])
+    # Haiku 5.5 costs more for a prompt above 100,000 tokens, input and output
+    long_from = price["long_prompt_above_tokens"]
+    if long_from and input_tokens > int(long_from):
+        input_price = float(price["input_usd_per_million_tokens_long"])
+        output_price = float(price["output_usd_per_million_tokens_long"])
+    return (input_tokens * input_price + output_tokens * output_price) / 1_000_000
+
+
+def three_estimates(characters: float) -> str:
+    return " / ".join(f"{characters / divisor:,.0f}" for divisor in TOKEN_DIVISORS)
+
+
+def costs(rows: list[dict], cut: str, output_tokens: int, price: dict) -> list[float]:
+    return [cost_of_one(int(row[cut]), output_tokens, price) for row in rows]
+
+
+def length_part(
+    rows: list[dict], prices: list[dict], day: str, month_count: int
+) -> list[str]:
+    sets = {
+        "Group A": [r for r in rows if r["set"] == GROUP_A],
+        "Group B, sample": [r for r in rows if r["set"] == GROUP_B_SAMPLE],
+        f"Item 1.01 on {day}": [r for r in rows if r["set"] == ITEM_101_DAY],
+    }
+    return (
+        [
+            "## Length and cost (question 5)",
+            "",
+            (
+                "Characters of plain text per filing. Group A and the sample of "
+                "group B are the labelled filings. The third set is every 8-K filing "
+                f"with item 1.01 of {day}, the day of the cross-check."
+            ),
+            "",
+        ]
+        + characters_table(sets)
+        + [""]
+        + tokens_table(sets)
+        + [""]
+        + prices_table(prices)
+        + [""]
+        + cost_table(
+            prices, sets["Group A"], sets[f"Item 1.01 on {day}"], day, month_count
+        )
+    )
+
+
+def characters_table(sets: dict[str, list[dict]]) -> list[str]:
+    lines = [
+        "| Filings | Cut | Count | Median | 90th percentile | Maximum |",
+        "|---|---|---|---|---|---|",
+    ]
+    for label, rows in sets.items():
+        for cut in CUTS:
+            values = [int(row[cut]) for row in rows]
+            lines.append(
+                f"| {label} | {CUT_NAMES[cut]} | {len(values)} | "
+                f"{statistics.median(values):,.0f} | "
+                f"{ninetieth_percentile(values):,} | {max(values):,} |"
+            )
+    return lines
+
+
+def tokens_table(sets: dict[str, list[dict]]) -> list[str]:
+    divisors = " / ".join(str(divisor) for divisor in TOKEN_DIVISORS)
+    lines = [
+        (
+            f"Tokens, estimated as characters divided by {divisors}. Each cell gives "
+            "the three estimates in this order."
+        ),
+        "",
+        (
+            "| Filings | Cut | Median | 90th percentile | Maximum | "
+            f"Filings above {LONG_FILING_TOKENS:,} tokens |"
+        ),
+        "|---|---|---|---|---|---|",
+    ]
+    for label, rows in sets.items():
+        for cut in CUTS:
+            values = [int(row[cut]) for row in rows]
+            above = " / ".join(
+                str(sum(value / divisor > LONG_FILING_TOKENS for value in values))
+                for divisor in TOKEN_DIVISORS
+            )
+            lines.append(
+                f"| {label} | {CUT_NAMES[cut]} | "
+                f"{three_estimates(statistics.median(values))} | "
+                f"{three_estimates(ninetieth_percentile(values))} | "
+                f"{three_estimates(max(values))} | {above} |"
+            )
+    return lines
+
+
+def prices_table(prices: list[dict]) -> list[str]:
+    lines = [
+        "Prices in dollars per million tokens:",
+        "",
+        "| Model | Input | Output | Prompts above | Input above | Output above | As of |",
+        "|---|---|---|---|---|---|---|",
+    ]
+    for price in prices:
+        above = price["long_prompt_above_tokens"]
+        above = f"{int(above):,} tokens" if above else "-"
+        lines.append(
+            f"| {price['model']} | {price['input_usd_per_million_tokens']} | "
+            f"{price['output_usd_per_million_tokens']} | {above} | "
+            f"{price['input_usd_per_million_tokens_long'] or '-'} | "
+            f"{price['output_usd_per_million_tokens_long'] or '-'} | {price['as_of']} |"
+        )
+    return lines
+
+
+def cost_table(
+    prices: list[dict],
+    group_a: list[dict],
+    day_rows: list[dict],
+    day: str,
+    month_count: int,
+) -> list[str]:
+    columns = [
+        f"{volume} filings, {output:,} out"
+        for volume in (len(group_a), month_count)
+        for output in OUTPUT_TOKENS
+    ]
+    lines = [
+        (
+            "Cost of one month in dollars, with tokens at the highest estimate "
+            f"(characters / {COST_DIVISOR}). {len(group_a)} filings: the sum over the "
+            f"filings of group A. {month_count} filings: all 8-K filings with item "
+            f"1.01 of the month, as the mean of the {len(day_rows)} filings of {day} "
+            f"times {month_count}. Each filing is priced on its own, so a long filing "
+            "is priced at the higher Haiku price. Only the text of the filings "
+            "counts: no instructions to the model, no caching, and no discount for "
+            "the Batch API."
+        ),
+        "",
+        "| Model | Cut | " + " | ".join(columns) + " |",
+        "|---|---|" + "---|" * len(columns),
+    ]
+    for price in prices:
+        for cut in CUTS:
+            cells = [sum(costs(group_a, cut, out, price)) for out in OUTPUT_TOKENS]
+            cells += [
+                month_count * statistics.mean(costs(day_rows, cut, out, price))
+                for out in OUTPUT_TOKENS
+            ]
+            lines.append(
+                f"| {price['model']} | {CUT_NAMES[cut]} | "
+                + " | ".join(f"{cell:,.2f}" for cell in cells)
+                + " |"
+            )
+    return lines
+
+
 def build_report() -> str:
     hits = read_hits()
     parts = [
@@ -290,6 +483,15 @@ def build_report() -> str:
             labels_part(labelling, labels, filing_days, is_reliable),
             agreement_part(labels, q_labels),
         ]
+    if LENGTHS_PATH.exists():
+        parts.append(
+            length_part(
+                read_csv(LENGTHS_PATH),
+                read_csv(PRICES_PATH),
+                read_csv(CROSSCHECK_PATH)[0]["day"],
+                len(filings_with_item_101(hits)),
+            )
+        )
     return "\n\n".join("\n".join(part) for part in parts) + "\n"
 
 

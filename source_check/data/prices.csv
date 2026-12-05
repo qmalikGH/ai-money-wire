@@ -1,0 +1,4 @@
+model,input_usd_per_million_tokens,output_usd_per_million_tokens,long_prompt_above_tokens,input_usd_per_million_tokens_long,output_usd_per_million_tokens_long,source,as_of
+Claude Haiku 5.5,0.10,0.50,100000,0.50,2.50,"Claude Code's Claude API reference, table ""Current Models""",2026-11-03
+Claude Sonnet 5.5,2.00,10.00,,,,"Claude Code's Claude API reference, table ""Current Models""",2026-11-03
+Claude Opus 5.5,4.00,20.00,,,,"Claude Code's Claude API reference, table ""Current Models""",2026-11-03

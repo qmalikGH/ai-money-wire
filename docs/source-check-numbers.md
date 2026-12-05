@@ -4,14 +4,14 @@ Written by `python -m source_check.report` from the files in `source_check/data/
 
 ## Access
 
-Requests from cloud sessions: 417, in 8 runs.
+Requests from cloud sessions: 456, in 9 runs.
 
 | Host | Status | Requests |
 |---|---|---|
 | data.sec.gov | 200 | 1 |
 | efts.sec.gov | 200 | 36 |
 | efts.sec.gov | 500 | 1 |
-| www.sec.gov | 200 | 379 |
+| www.sec.gov | 200 | 418 |
 
 The scheduled runs of the probe on GitHub are counted in step 3.
 
@@ -61,3 +61,55 @@ Filing days with at least one 'yes' or 'borderline' in group A: 13 of 19.
 
 Same label from Q and Claude: 11 of 15 (95 % interval 48.0 % to 89.1 %).
 Threshold T3: 11 or fewer: the rule is not clear enough; T1 and question 2 are not reliable.
+
+## Length and cost (question 5)
+
+Characters of plain text per filing. Group A and the sample of group B are the labelled filings. The third set is every 8-K filing with item 1.01 of 2026-11-06, the day of the cross-check.
+
+| Filings | Cut | Count | Median | 90th percentile | Maximum |
+|---|---|---|---|---|---|
+| Group A | Main document | 71 | 13,760 | 50,837 | 155,473 |
+| Group A | With press releases (EX-99) | 71 | 26,325 | 131,353 | 330,462 |
+| Group A | With all exhibits | 71 | 354,627 | 835,688 | 1,495,784 |
+| Group B, sample | Main document | 40 | 3,986 | 16,236 | 23,626 |
+| Group B, sample | With press releases (EX-99) | 40 | 19,499 | 69,616 | 286,119 |
+| Group B, sample | With all exhibits | 40 | 24,918 | 80,449 | 286,777 |
+| Item 1.01 on 2026-11-06 | Main document | 41 | 8,770 | 17,363 | 73,519 |
+| Item 1.01 on 2026-11-06 | With press releases (EX-99) | 41 | 10,893 | 31,707 | 534,452 |
+| Item 1.01 on 2026-11-06 | With all exhibits | 41 | 136,054 | 710,178 | 1,007,329 |
+
+Tokens, estimated as characters divided by 4.0 / 3.3 / 2.8. Each cell gives the three estimates in this order.
+
+| Filings | Cut | Median | 90th percentile | Maximum | Filings above 100,000 tokens |
+|---|---|---|---|---|---|
+| Group A | Main document | 3,440 / 4,170 / 4,914 | 12,709 / 15,405 / 18,156 | 38,868 / 47,113 / 55,526 | 0 / 0 / 0 |
+| Group A | With press releases (EX-99) | 6,581 / 7,977 / 9,402 | 32,838 / 39,804 / 46,912 | 82,616 / 100,140 / 118,022 | 0 / 1 / 1 |
+| Group A | With all exhibits | 88,657 / 107,463 / 126,653 | 208,922 / 253,239 / 298,460 | 373,946 / 453,268 / 534,209 | 30 / 36 / 42 |
+| Group B, sample | Main document | 996 / 1,208 / 1,423 | 4,059 / 4,920 / 5,799 | 5,906 / 7,159 / 8,438 | 0 / 0 / 0 |
+| Group B, sample | With press releases (EX-99) | 4,875 / 5,909 / 6,964 | 17,404 / 21,096 / 24,863 | 71,530 / 86,703 / 102,185 | 0 / 0 / 1 |
+| Group B, sample | With all exhibits | 6,229 / 7,551 / 8,899 | 20,112 / 24,378 / 28,732 | 71,694 / 86,902 / 102,420 | 0 / 0 / 1 |
+| Item 1.01 on 2026-11-06 | Main document | 2,192 / 2,658 / 3,132 | 4,341 / 5,262 / 6,201 | 18,380 / 22,278 / 26,257 | 0 / 0 / 0 |
+| Item 1.01 on 2026-11-06 | With press releases (EX-99) | 2,723 / 3,301 / 3,890 | 7,927 / 9,608 / 11,324 | 133,613 / 161,955 / 190,876 | 1 / 1 / 1 |
+| Item 1.01 on 2026-11-06 | With all exhibits | 34,014 / 41,228 / 48,591 | 177,544 / 215,205 / 253,635 | 251,832 / 305,251 / 359,760 | 9 / 11 / 13 |
+
+Prices in dollars per million tokens:
+
+| Model | Input | Output | Prompts above | Input above | Output above | As of |
+|---|---|---|---|---|---|---|
+| Claude Haiku 5.5 | 0.10 | 0.50 | 100,000 tokens | 0.50 | 2.50 | 2026-11-03 |
+| Claude Sonnet 5.5 | 2.00 | 10.00 | - | - | - | 2026-11-03 |
+| Claude Opus 5.5 | 4.00 | 20.00 | - | - | - | 2026-11-03 |
+
+Cost of one month in dollars, with tokens at the highest estimate (characters / 2.8). 71 filings: the sum over the filings of group A. 779 filings: all 8-K filings with item 1.01 of the month, as the mean of the 41 filings of 2026-11-06 times 779. Each filing is priced on its own, so a long filing is priced at the higher Haiku price. Only the text of the filings counts: no instructions to the model, no caching, and no discount for the Batch API.
+
+| Model | Cut | 71 filings, 300 out | 71 filings, 2,000 out | 779 filings, 300 out | 779 filings, 2,000 out |
+|---|---|---|---|---|---|
+| Claude Haiku 5.5 | Main document | 0.07 | 0.13 | 0.43 | 1.09 |
+| Claude Haiku 5.5 | With press releases (EX-99) | 0.18 | 0.24 | 2.38 | 3.11 |
+| Claude Haiku 5.5 | With all exhibits | 4.69 | 4.90 | 28.68 | 30.18 |
+| Claude Sonnet 5.5 | Main document | 1.41 | 2.61 | 8.58 | 21.82 |
+| Claude Sonnet 5.5 | With press releases (EX-99) | 2.65 | 3.85 | 18.33 | 31.57 |
+| Claude Sonnet 5.5 | With all exhibits | 20.40 | 21.60 | 140.07 | 153.31 |
+| Claude Opus 5.5 | Main document | 2.81 | 5.23 | 17.15 | 43.64 |
+| Claude Opus 5.5 | With press releases (EX-99) | 5.29 | 7.70 | 36.66 | 63.14 |
+| Claude Opus 5.5 | With all exhibits | 40.79 | 43.21 | 280.13 | 306.62 |
