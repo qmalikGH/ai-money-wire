@@ -29,7 +29,8 @@ Status of this file: draft, not yet approved by Q.
 - Never commit to `main`.
 - One branch per package. A cloud session is given its branch name. The package number then goes at the start of each commit message, for example `001: count November filings`.
 - Small commits with messages that say what changed and why.
-- How a package reaches `main` (pull request, or review of the branch) is an open decision. See `specs/000-setup.md`.
+- A package reaches `main` through a pull request. Claude pushes the branch. Q reads the files or the changes, then opens and merges the pull request, or tells Claude to open it.
+- GitHub runs the tests and the linter on every push. A pull request shows the result for its newest commit.
 
 ## Data rules
 
@@ -79,4 +80,8 @@ A folder appears with its first file.
 
 ## Commands
 
-Package 000 fills this section.
+Run from the repository root. The code runs on Python 3.13 and newer.
+
+- Setup: `python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt`
+- Test: `.venv/bin/pytest`
+- Lint: `.venv/bin/ruff check . && .venv/bin/ruff format --check .`
