@@ -1,0 +1,304 @@
+"""Collect the 8-K and 8-K/A filings of one filing day (spec 003).
+
+Usage:
+    python -m collector.collect 2026-12-01
+
+What a run does:
+
+1. If every filing of the day is stored as fetched already, the run sends no
+   request. It only adds its row to the run log.
+2. Otherwise it reads the SEC's listing of the daily index files of the
+   quarter. A day without a file in the listing is a day the SEC took no
+   filings, or one whose index is not out yet, so no address is guessed. The
+   listing grows every day, so it is fetched anew in every run.
+3. It reads the daily index of the day and lists every filing of form 8-K or
+   8-K/A once, with the CIK and the company name of the first filer listed.
+4. It fetches each listed filing that is not stored as fetched yet: one
+   request for the complete submission. It checks what came back, keeps the
+   plain text of the cut (the main document and the press releases, exhibits
+   99) in collector/cache/text, and deletes the complete submission, which
+   is much larger. A filing that fails is stored as failed, with the reason,
+   and the next run for the day fetches it again.
+5. It writes the rows of the day into the file of the month and adds one row
+   to the run log.
+
+The accession number is the key: a filing stored as fetched is not fetched again.
+"""
+
+import json
+import re
+import sys
+from datetime import UTC, date, datetime
+from pathlib import Path
+
+from collector.files import (
+    DATA_FOLDER,
+    FILING_COLUMNS,
+    RUN_COLUMNS,
+    RUN_LOG_NAME,
+    append_row,
+    month_path,
+    read_rows,
+    sec_client,
+    text_folder,
+    write_rows,
+)
+from labelled_set.fetch import cut
+from source_check.filings import readable_text, submission_address
+from source_check.length import MAIN_TYPES
+from source_check.sec_client import (
+    ContactStringMissing,
+    RunEnded,
+    SecClient,
+    path_in_cache,
+    read_contact_string,
+)
+from source_check.text import Document, split_submission
+
+FORMS = ("8-K", "8-K/A")
+# Spec 003 collects from this day on. November 2026 was counted in package 002.
+FIRST_DAY = "2026-12-01"
+DAILY_INDEX = "https://www.sec.gov/Archives/edgar/daily-index"
+
+# The last part of a line of the daily index, for example
+# "edgar/data/1234567/0001234567-26-000001.txt"
+FILE_NAME = re.compile(r"edgar/data/(\d+)/(\d{10}-\d{2}-\d{6})\.txt")
+# A line in the header of a complete submission
+ACCESSION_IN_FILE = re.compile(r"^ACCESSION NUMBER:\s*(\S+)", re.MULTILINE)
+
+
+def check_day(day: str, today: date) -> None:
+    """Refuses a day the Collector may not collect: before 2026-12-01, or not over yet."""
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", day):
+        raise ValueError(f"Not a day in the form YYYY-MM-DD: {day}")
+    asked = date.fromisoformat(day)
+    if asked < date.fromisoformat(FIRST_DAY):
+        raise ValueError(f"{day} is before {FIRST_DAY}, the first day of spec 003.")
+    if asked >= today:
+        raise ValueError(f"{day} is not over yet. Its daily index comes out after it.")
+
+
+def quarter_folder(day: str) -> str:
+    """The folder of the daily index files of the day's quarter."""
+    quarter = (int(day[5:7]) - 1) // 3 + 1
+    return f"{DAILY_INDEX}/{day[:4]}/QTR{quarter}/"
+
+
+def listing_address(day: str) -> str:
+    return quarter_folder(day) + "index.json"
+
+
+def daily_index_address(day: str) -> str:
+    return quarter_folder(day) + f"form.{day.replace('-', '')}.idx"
+
+
+def listed_filings(day: str, index_text: str) -> list[dict]:
+    """Every 8-K and 8-K/A in the daily index of the day, once each, by accession number.
+
+    A line of the daily index holds the form, the company name, the CIK, the
+    day and the file name, for example
+    "8-K   EXAMPLE CORP   1234567   20261201   edgar/data/1234567/0001234567-26-000001.txt".
+    A filing with several filers has one line per filer. The first one is kept.
+    """
+    filings = {}
+    for line in index_text.splitlines():
+        parts = line.split()
+        if len(parts) < 5 or parts[0] not in FORMS:
+            continue
+        if parts[-2] != day.replace("-", ""):
+            continue
+        found = FILE_NAME.fullmatch(parts[-1])
+        if not found:
+            raise ValueError(f"A line of the daily index of {day} has no file name.")
+        cik, accession = found.groups()
+        filings.setdefault(
+            accession,
+            {
+                "day": day,
+                "accession": accession,
+                "form": parts[0],
+                "cik": cik,
+                "company": " ".join(parts[1:-3]),
+            },
+        )
+    if not filings:
+        raise ValueError(f"The daily index of {day} lists no 8-K. Is it complete?")
+    return [filings[accession] for accession in sorted(filings)]
+
+
+def list_day(client: SecClient, day: str) -> tuple[list[dict], str]:
+    """The filings of the day from its daily index. If there are none, the reason."""
+    address = listing_address(day)
+    # A copy from an earlier run may be older than the day.
+    path_in_cache(address, client.cache_folder).unlink(missing_ok=True)
+    listing = client.fetch(address)
+    if listing.status != 200:
+        return [], f"listing of the daily index: status {listing.status}"
+    try:
+        names = {item["name"] for item in json.loads(listing.body)["directory"]["item"]}
+    except (ValueError, KeyError, TypeError):
+        return [], "the listing of the daily index cannot be read"
+    if f"form.{day.replace('-', '')}.idx" not in names:
+        return (
+            [],
+            "the SEC has no daily index for this day: no filing day, or not out yet",
+        )
+
+    index = client.fetch(daily_index_address(day))
+    if index.status != 200:
+        return [], f"daily index: status {index.status}"
+    try:
+        return listed_filings(day, index.body.decode("latin-1")), ""
+    except ValueError as problem:
+        return [], str(problem)
+
+
+def check_submission(accession: str, submission: str) -> tuple[list[Document], str]:
+    """The cut of a complete submission, and what is wrong with it. No reason: it passed."""
+    found = ACCESSION_IN_FILE.search(submission)
+    if not found or found.group(1) != accession:
+        return [], "the accession number in the file is not the one asked for"
+    docs = cut(split_submission(submission))
+    if not any(d.type in MAIN_TYPES for d in docs):
+        return docs, "no main document of type 8-K or 8-K/A"
+    if sum(len(d.text) for d in docs) == 0:
+        return docs, "the cut holds no text"
+    return docs, ""
+
+
+def failed_row(filing: dict, reason: str) -> dict:
+    return {
+        **filing,
+        "status": "failed",
+        "reason": reason,
+        "documents": "",
+        "characters": "",
+    }
+
+
+def fetch_filing(client: SecClient, filing: dict) -> dict:
+    """The stored row of one filing: fetched, or failed with the reason."""
+    accession = filing["accession"]
+    address = submission_address(filing["cik"], accession)
+    response = client.fetch(address)
+    if response.status != 200:
+        reason = "no answer" if response.status is None else f"status {response.status}"
+        return failed_row(filing, reason)
+
+    docs, reason = check_submission(
+        accession, response.body.decode("utf-8", errors="replace")
+    )
+    # The complete submission holds every exhibit and picture, often megabytes.
+    # Only the plain text of the cut is kept.
+    path_in_cache(address, client.cache_folder).unlink(missing_ok=True)
+    if reason:
+        return failed_row(filing, reason)
+
+    folder = text_folder(client.cache_folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{accession}.txt").write_text(readable_text(accession, docs))
+    return {
+        **filing,
+        "status": "fetched",
+        "reason": "",
+        "documents": " ".join(d.type for d in docs),
+        "characters": sum(len(d.text) for d in docs),
+    }
+
+
+def log_run(
+    client: SecClient,
+    day: str,
+    data_folder: Path,
+    note: str,
+    listed: int = 0,
+    fetched: int = 0,
+    failed: int = 0,
+) -> dict:
+    """Adds the run's row to the run log, and returns it."""
+    row = {
+        "run": client.run,
+        "day": day,
+        "listed": listed,
+        "fetched": fetched,
+        "failed": failed,
+        "requests": client.requests_sent,
+        "note": note,
+    }
+    append_row(row, Path(data_folder) / RUN_LOG_NAME, RUN_COLUMNS)
+    return row
+
+
+def collect_day(
+    day: str, client: SecClient, today: date, data_folder: Path = DATA_FOLDER
+) -> dict:
+    """Collects one day. Returns the row it added to the run log."""
+    check_day(day, today)
+    path = month_path(day, data_folder)
+    stored = read_rows(path)
+    stored_of_day = [row for row in stored if row["day"] == day]
+
+    if stored_of_day and all(row["status"] == "fetched" for row in stored_of_day):
+        return log_run(
+            client,
+            day,
+            data_folder,
+            "day complete, nothing to fetch",
+            len(stored_of_day),
+        )
+
+    listed, problem = list_day(client, day)
+    if problem:
+        return log_run(client, day, data_folder, problem)
+
+    fetched_before = {
+        row["accession"]: row for row in stored_of_day if row["status"] == "fetched"
+    }
+    rows = []
+    for filing in listed:
+        if filing["accession"] in fetched_before:
+            rows.append(fetched_before[filing["accession"]])
+            continue
+        try:
+            rows.append(fetch_filing(client, filing))
+        except RunEnded as stop:
+            # From here on, the client sends nothing. The rest is fetched next run.
+            rows.append(failed_row(filing, f"not fetched: {stop}"))
+
+    other_days = [row for row in stored if row["day"] != day]
+    all_rows = sorted(other_days + rows, key=lambda row: (row["day"], row["accession"]))
+    write_rows(all_rows, path, FILING_COLUMNS)
+
+    fetched = sum(
+        row["status"] == "fetched" and row["accession"] not in fetched_before
+        for row in rows
+    )
+    failed = sum(row["status"] == "failed" for row in rows)
+    note = "all fetched" if not failed else "the next run fetches the failed ones again"
+    return log_run(client, day, data_folder, note, len(listed), fetched, failed)
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = sys.argv[1:] if argv is None else argv
+    if len(args) != 1:
+        print("Usage: python -m collector.collect YYYY-MM-DD", file=sys.stderr)
+        return 2
+    day = args[0]
+    today = datetime.now(UTC).date()
+    try:
+        check_day(day, today)
+        contact_string = read_contact_string()
+    except (ValueError, ContactStringMissing) as problem:
+        print(problem, file=sys.stderr)
+        return 2
+
+    run = collect_day(day, sec_client("collect", contact_string), today)
+    print(
+        f"Run {run['run']}: {day}, {run['listed']} listed, {run['fetched']} newly "
+        f"fetched, {run['failed']} failed, {run['requests']} requests. {run['note']}"
+    )
+    return 0 if run["listed"] and not run["failed"] else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
