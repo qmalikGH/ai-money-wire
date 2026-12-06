@@ -15,7 +15,8 @@ State on 2026-12-06. This section is updated at the end of every package.
 | 0 | 000 Setup | Done |
 | 0 | 001 Source check | Done, on `main` since 2026-12-06 (pull request 7). Results in `docs/source-check.md` |
 | 0 | 002 Rule, source and labelled set | Done. Source A: every 8-K, every item, no keyword, 6,256 filings in November 2026. The rule as a document of its own (`docs/ai-deal-rule.md`), the labelled set of 337 filings, and the results (`docs/labelled-set.md`). T5 is not measured: Q decided on 2026-12-06 not to label his 30 filings, and his 15 labels of package 001 are compared instead |
-| 1 | Collector, Extraction of one field, Page v0, Schedule | Not started. The storage (a database such as Supabase, or files in this repository) is decided in the spec of "Collector". The language model is set up in "Extraction of one field". Until "Schedule", every run is started by hand |
+| 1 | 003 Collector | Spec drafted (`specs/003-collector.md`), waits for Q's decisions: where the list of filings is stored (files in this repository or Supabase), what happens to the full text, the test days, where the runs happen |
+| 1 | Extraction of one field, Page v0, Schedule | Not started. The language model is set up in "Extraction of one field". Until "Schedule", every run is started by hand |
 
 What package 001 changed in the plan (details in `docs/source-check.md`):
 
@@ -32,7 +33,7 @@ What package 002 found (details in `docs/labelled-set.md`):
 
 Next steps:
 
-1. Phase 1 starts with the spec of "Collector".
+1. Q decides spec 003 under "Decisions needed", about 15 minutes. Then Claude builds the Collector.
 
 ## Principles
 
