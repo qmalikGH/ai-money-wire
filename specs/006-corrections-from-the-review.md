@@ -175,6 +175,8 @@ Decided by Q on 2026-12-06: the recommended choice. Q allows the address `qmalik
 | Which request logs a client reads | Every `requests.csv` in a folder `data` of the project | "Talking to the SEC" sets the limit for all our programs together | Only its own log, as now, and a pause between the programs in the workflow of "Schedule" |
 | What the README says about how the project is built | One sentence: Claude Code writes the specs, the code and the tests, and the owner decides and reviews, as `CLAUDE.md` says | `CLAUDE.md` is public and says it already. A reader should not have to find it there | Nothing in the README |
 
+Decided by Q on 2026-12-06: the recommended choice in every row.
+
 ## Open questions
 
 None.
