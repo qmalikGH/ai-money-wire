@@ -1,6 +1,6 @@
 # 002 Rule, source and labelled set
 
-Status: draft
+Status: approved
 
 ## Goal
 
@@ -93,6 +93,8 @@ The rule of spec 001 stays, with three parts made clear. Each comes from a filin
 | A contribution in kind | Aether brings a factory site with 0.85 MW of power into an AI data centre joint venture. No money is committed (Q: yes, Claude: borderline) | Shares count as payment. A site counts as data centre space when the text says it is for a data centre. Power and computing capacity count, as the rule says already. Aether becomes yes | Only money and delivered computing capacity count. A contribution to a joint venture is borderline |
 | AI in the name | Tempus AI takes a loan to buy a company. AI appears only in the company's name (Q: borderline, Claude: no) | AI in the name counts like the description of the company: it states no purpose. Tempus stays no | Financing of a company whose business is AI is borderline even without a stated purpose. Many loans and share offerings would then be borderline |
 
+Decided by Q on 2026-12-06: the recommended reading of all three parts.
+
 ### The source
 
 Which filings Phase 1 reads, from the numbers of package 001:
@@ -106,6 +108,8 @@ Which filings Phase 1 reads, from the numbers of package 001:
 **Recommended:** A. It reports the most deals of the ledger. A keyword would miss deals: in the idea paper, two of five known deals were found only by the company's name. The cost stays small at the price of the smallest model; this package measures it. **Alternative:** B, with fewer filings to read, but 9 fewer deals of the ledger. The daily index carries no items, so the filings of B or C could not be counted from it. Their number would come from the full-text search, as in package 001.
 
 **The cut, what of a filing is read:** recommended the main document and the press releases (exhibits 99). In package 001 the deals of outcome 2 often stand in a press release. All exhibits would cost about twelve times as much (2.38 against 28.68 dollars a month for the filings with item 1.01). Alternative: the main document alone, which misses the press releases.
+
+Decided by Q on 2026-12-06: option A, and the main document with the press releases.
 
 ### How things are measured
 
@@ -130,6 +134,8 @@ The AI words: "artificial intelligence", "AI" as a word of its own in capitals, 
 
 **Requests.** About 21 files of the daily index, about 340 filings, and at most 1,500 in one run. The rules under "Talking to the SEC" in `CLAUDE.md` apply.
 
+Decided by Q on 2026-12-06: as written.
+
 ### Thresholds
 
 | | Measured number | Band | What follows |
@@ -141,6 +147,8 @@ The AI words: "artificial intelligence", "AI" as a word of its own in capitals, 
 
 No threshold for the expected "yes" per filing day: how often the page updates is decided in the spec of "Page v0".
 
+Decided by Q on 2026-12-06: T5 as written, 16 or more of 20.
+
 ### Other decisions
 
 | Decision | Recommended | Reason | Alternative |
@@ -150,6 +158,8 @@ No threshold for the expected "yes" per filing day: how often the page updates i
 | Part P | The 111 filings of package 001 are labelled again and belong to the set | Without them the set has almost no "yes" outside the large deals of part K, so it could not show whether an extraction finds a small deal. Deals below the ledger's size are what this project adds | Leave part P out. Less labelling, and every filing of the set is one Q has not seen with a label of Claude's. The set then tests almost only "no" and large deals |
 | How Claude labels | As in package 001: helper agents with the rule word for word, then Claude reads every "yes" and "borderline" itself | It worked for 111 filings in package 001 | Claude labels alone: slower, the same rule |
 | Network | The hosts approved for package 001 | Nothing new is needed | - |
+
+Decided by Q on 2026-12-06: the recommended choice in every row.
 
 ## Open questions
 
