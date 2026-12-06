@@ -27,6 +27,15 @@ from source_check.coverage import (
 from source_check.crosscheck import CROSSCHECK_PATH
 from source_check.ledger import LEDGER_PATH, parties, read_ledger
 from source_check.parties import LEDGER_PARTIES_PATH, NO_CIK
+from source_check.probe_runs import (
+    EVENTS,
+    HOSTS,
+    PROBE_RUNS_PATH,
+    PROBE_SCHEDULE_PATH,
+    all_answered_200,
+    due_times,
+    parse_time,
+)
 from source_check.sample import (
     GROUP_SEARCH,
     LABELLING_SET_PATH,
@@ -253,6 +262,54 @@ def outcome_problems(
     return problems
 
 
+# The probe on GitHub (criterion 7)
+
+
+def probe_runs_complete(rows: list[dict]) -> tuple[bool, str]:
+    """No run twice, a known event, and green exactly when all hosts said 200."""
+    problems = []
+    runs = Counter(row["run_id"] for row in rows)
+    twice = sorted(run for run, count in runs.items() if count > 1)
+    if twice:
+        problems.append(f"listed twice: {twice}")
+    for row in rows:
+        if row["event"] not in EVENTS:
+            problems.append(f"run {row['run_id']}: started by {row['event']}")
+        if (row["conclusion"] == "success") != all_answered_200(row):
+            statuses = ", ".join(f"{host} {row[host] or '-'}" for host in HOSTS)
+            problems.append(
+                f"run {row['run_id']}: conclusion {row['conclusion']}, {statuses}"
+            )
+    events = Counter(row["event"] for row in rows)
+    detail = (
+        f"{len(runs)} runs, {events['push']} started by a push, "
+        f"{events['schedule']} by the schedule"
+    )
+    return not problems, detail if not problems else detail + ". " + "; ".join(problems)
+
+
+def probe_schedule_complete(schedule: list[dict]) -> tuple[bool, str]:
+    """The cron lines on main cover one stretch of time, without a gap."""
+    if not schedule:
+        return False, "no cron line"
+    problems = []
+    stretches = sorted(
+        {(row["in_force_from"], row["in_force_until"]) for row in schedule}
+    )
+    for start, end in stretches:
+        if parse_time(start) >= parse_time(end):
+            problems.append(f"{start} is not before {end}")
+    for (_, end), (start, _) in pairwise(stretches):
+        if end != start:
+            problems.append(f"gap or overlap between {end} and {start}")
+    try:
+        due = due_times(schedule)
+    except ValueError as error:
+        return False, str(error)
+    detail = f"{len(due)} times due between {stretches[0][0]} and {stretches[-1][1]}"
+    return not problems, detail if not problems else detail + ". " + "; ".join(problems)
+
+
 # Personal data (criterion 12)
 
 
@@ -296,6 +353,11 @@ def main() -> int:
             searched = read_csv(COVERAGE_SEARCHED_PATH)
             coverage = coverage_complete(deals, ciks, searched, read_csv(COVERAGE_PATH))
             results.append(("every deal has one outcome", coverage))
+    if PROBE_RUNS_PATH.exists():
+        results.append(("probe runs", probe_runs_complete(read_csv(PROBE_RUNS_PATH))))
+    if PROBE_SCHEDULE_PATH.exists():
+        schedule = read_csv(PROBE_SCHEDULE_PATH)
+        results.append(("probe schedule", probe_schedule_complete(schedule)))
     results.append(
         ("no contact details in the data files", contact_details(DATA_FOLDER))
     )

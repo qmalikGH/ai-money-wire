@@ -76,7 +76,7 @@ A folder appears with its first file.
 - `source_check/` the programs of package 001, with their data files in `source_check/data/`
 - `source_check/cache/` the fetched files. Git ignores it, and a new cloud session starts without it
 - `tests/`
-- `.github/workflows/` the checks on every push, and the probe of package 001 until that package removes it
+- `.github/workflows/` the checks on every push
 
 ## Conventions
 

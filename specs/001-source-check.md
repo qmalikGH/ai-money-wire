@@ -1,6 +1,6 @@
 # 001 Source check
 
-Status: approved
+Status: done
 
 ## Goal
 
@@ -74,7 +74,9 @@ Step 1, rules and access:
 4. `.env.example` names `SEC_USER_AGENT` and gives it no value.
 5. The request log has one row for every request from a cloud session to the SEC, with the run it belongs to. No run sent more than 1,500 requests, no two requests are less than one second apart, and no address was fetched twice in one run.
 6. The numbers file gives, for each of the three SEC hosts, how many requests from a cloud session got which status.
-7. The probe was started by the schedule at least 24 times. The numbers file gives the number of these runs and how many of them got status 200 from all three hosts, and names the band of threshold T4.
+7. The numbers file gives the times at which the schedule on `main` was due to start the probe, and the number of runs the schedule started. If it started any, the file gives how many of them got status 200 from all three hosts and names the band of threshold T4. If it started none, the file says that T4 is not measured.
+
+   Changed by Q on 2026-12-06. Before, this criterion asked for at least 24 runs started by the schedule. GitHub's schedule started none of the 6 runs due by then, and Q decided to take this as the answer to question 4.
 8. At the end, the workflow file of the probe is no longer in the repository.
 
 Step 2, counts and labels:
@@ -110,12 +112,12 @@ Four commands. The first three need no network and no contact string, so Q can r
 
 | Criterion | What to do | Expected |
 |---|---|---|
-| 1 | Run `git log --format="%h %ad %s" --date=short -- specs/001-source-check.md` and the same command with `source_check/data` at the end. Then run `git diff <approval commit> HEAD -- specs/001-source-check.md` | The approval commit is older than every commit with data. The diff shows changes only in the status line, in "Decided by Q" lines and in answers under "Open questions" |
+| 1 | Run `git log --format="%h %ad %s" --date=short -- specs/001-source-check.md` and the same command with `source_check/data` at the end. Then run `git diff <approval commit> HEAD -- specs/001-source-check.md` | The approval commit is older than every commit with data. The diff shows changes only in the status line, in "Decided by Q" lines, in answers under "Open questions", and in criterion 7 and its row in this table, which Q changed on 2026-12-06 |
 | 2 | Run `env -u SEC_USER_AGENT .venv/bin/python -m source_check.fetch` | A message that `SEC_USER_AGENT` is not set. No new row in the request log |
 | 3 | Run `git grep -i "<your address>"` and `git log --all --oneline -S"<your address>"`. Open the log of one probe run on GitHub | No output from both commands. The log shows no address |
 | 4 | Open `.env.example` | The name `SEC_USER_AGENT` with a comment and no value |
 | 5 | Run the check command | The lines "requests per run", "shortest gap" and "repeated addresses" end in `ok` |
-| 6, 7 | Open `docs/source-check-numbers.md`, part "Access". Open the "Actions" tab on GitHub and count the runs of the probe that the schedule started | The number of runs in the file matches the list on GitHub. A band of T4 is named |
+| 6, 7 | Open `docs/source-check-numbers.md`, parts "Access" and "The probe on GitHub". On GitHub, open the "Actions" tab, choose "SEC probe" and filter the runs by the event `schedule`. Then run `git log --first-parent --format="%h %cI %s" origin/main -- .github/workflows/sec-probe.yml` and compare it with `source_check/data/probe_schedule.csv`. Run the check command | The number of runs started by the schedule matches the list on GitHub. The times in the schedule file match the commits on `main`. The lines "probe runs" and "probe schedule" end in `ok` |
 | 8 | Run `git ls-files .github/workflows` | Only the workflow from package 000 |
 | 9, 14, 17, 18 | Open `docs/source-check-numbers.md` | Every number named in these criteria is there. For T1 and T2 one band is named |
 | 10 | Run the check command | The line "cross-check of one day" ends in `ok` and gives both counts |
