@@ -149,6 +149,8 @@ The copy of the ledger in `source_check/data/` belongs to Regards of Wallstreet 
 | B: MIT for the code, CC BY 4.0 for the data files and the documents | Each kind of file under the licence made for it | Two licences to explain |
 | C: no licence for now | Nothing to decide today | "Open code" in the roadmap becomes "readable code", and the README says so |
 
+Decided by Q on 2026-12-06: option A, the MIT licence for everything of ours, in a file `LICENSE` that names the GitHub account "qmalikGH" as the holder of the rights. The copy of the ledger stays under CC BY 4.0.
+
 ### How long a refusal is remembered
 
 `CLAUDE.md` says: on a 403 or 429, stop, wait ten minutes, continue at half speed, and end the run on a second one. It does not say how long this holds after the program has ended.
