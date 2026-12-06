@@ -16,7 +16,7 @@ on:
     # Once an hour at minute 17, for 48 hours: from 2026-12-06 08:17 to
     # 2026-12-08 07:17 UTC. Minute 17, because GitHub delays many schedules
     # that start at minute 0. The fields: minute, hour, day, month, weekday.
-    - cron: "49 10-23 6 12 *"
+    - cron: "30 10-23 6 12 *"
     - cron: "17 * 7 12 *"
     - cron: "17 0-7 8 12 *"
   push:
