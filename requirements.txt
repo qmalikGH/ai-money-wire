@@ -2,3 +2,5 @@
 # so every machine and the GitHub workflow install the same thing.
 pytest==9.2.0
 ruff==0.17.6
+# Anthropic's library, to ask a Claude model for the label of a filing (spec 004)
+anthropic==2.17.0

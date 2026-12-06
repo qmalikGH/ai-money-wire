@@ -1,0 +1,371 @@
+"""Tests the files of spec 004 against its criteria 2, 3, 4, 5, 6 and 8.
+
+Usage:
+    python -m extraction.check
+
+Prints one line per rule, ending in "ok" or "FAILED". The exit code is 1 if
+any rule failed. Needs no network and no key.
+
+Criterion 5 also says that each quote names a document of the cut, and that
+its mark "found" or "not found" is right. The answer program checks that when
+the answer comes. This program checks it again for every answer whose cut is
+still in extraction/cache. At the end of the package the cache is deleted,
+and the line says how many answers it could not check again.
+
+Criterion 6 says that no stored quote names a person. No program finds every
+name, so Claude reads every quote before it is committed (spec 004, "The
+quote check"). This program checks the contact details and the keys.
+"""
+
+import re
+import subprocess
+import sys
+from collections import Counter
+from pathlib import Path
+
+from collector.check import seconds_within_runs
+from extraction.answer import cached_cut, day_filings
+from extraction.files import (
+    CACHE_FOLDER,
+    DATA_FOLDER,
+    INSTRUCTIONS_PATH,
+    REQUEST_LOG_NAME,
+    RUN_LOG_NAME,
+    answers_path,
+    read_prices,
+    read_rows,
+)
+from extraction.report import (
+    DECEMBER_DAYS,
+    chosen_model,
+    model_results,
+    read_measurement,
+)
+from labelled_set.quotes import MAX_QUOTE_WORDS
+from source_check.check import EMAIL, PHONE, repeated_addresses, requests_per_run
+from source_check.quotes import quote_is_in
+
+ROOT = Path(__file__).parent.parent
+SPEC_PATH = ROOT / "specs" / "004-extraction.md"
+RULE_PATH = ROOT / "docs" / "ai-deal-rule.md"
+
+# A key for Anthropic's API starts with these letters
+API_KEY = re.compile(r"sk-ant-[\w-]{20,}")
+# Reserved for examples, so they reach nobody. The tests and .env.example use them.
+EXAMPLE_EMAIL_DOMAIN = "@example.com"
+FICTIONAL_PHONE = re.compile(r"555-01\d\d")
+
+
+# Criterion 2
+
+
+def rule_in_instructions(instructions: str, rule: str) -> tuple[bool, str]:
+    ok = rule.strip() in instructions
+    return ok, f"{RULE_PATH.name} {'is' if ok else 'is not'} in them word for word"
+
+
+def decided_readings(spec: str) -> list[str]:
+    """The readings as the part "The instructions" of spec 004 gives them."""
+    part = spec.split("### The instructions\n", 1)[1].split("\n### ", 1)[0]
+    return [line.strip() for line in part.splitlines() if line.startswith("   - **")]
+
+
+def readings_in_instructions(
+    instructions: str, readings: list[str]
+) -> tuple[bool, str]:
+    """Each reading of the spec is one line of the instructions, word for word."""
+    lines = instructions.splitlines()
+    missing = [reading.split("**")[1] for reading in readings if reading not in lines]
+    detail = (
+        f"{len(readings) - len(missing)} of the {len(readings)} readings of the spec"
+    )
+    if missing:
+        detail += ". Not word for word: " + ", ".join(missing)
+    return bool(readings) and not missing, detail
+
+
+def answers_carry_checksum(
+    files: dict[str, list[dict]], instructions_checksum: str
+) -> tuple[bool, str]:
+    other = [
+        f"{name} {row['accession']} {row['model']}"
+        for name, rows in files.items()
+        for row in rows
+        if row["instructions"] != instructions_checksum
+    ]
+    count = sum(len(rows) for rows in files.values())
+    detail = f"{count} answers in {len(files)} files, checksum {instructions_checksum}"
+    if other:
+        detail += ". Another checksum: " + "; ".join(other)
+    return not other, detail
+
+
+# Criteria 3 and 4
+
+
+def models_to_measure(results: dict[str, dict]) -> list[str]:
+    """Haiku first. If it does not pass T6, T7 and T8, Sonnet and Opus too (spec 004)."""
+    if results.get("haiku", {}).get("passed"):
+        return ["haiku"]
+    return ["haiku", "sonnet", "opus"]
+
+
+def answers_complete(
+    accessions: list[str], rows: list[dict], model: str
+) -> tuple[bool, str]:
+    """Each filing has one answer from the model, or is failed with a reason."""
+    of_model = [row for row in rows if row["model"] == model]
+    counts = Counter(row["accession"] for row in of_model)
+    listed = set(accessions)
+    missing = [a for a in accessions if a not in counts]
+    problems = []
+    if missing:
+        problems.append(f"{len(missing)} without an answer, the first {missing[0]}")
+    problems += [f"{a} more than once" for a, count in counts.items() if count > 1]
+    problems += [f"{a} is not one of the filings" for a in counts if a not in listed]
+    for row in of_model:
+        if row["status"] not in ("answered", "failed"):
+            problems.append(f"{row['accession']}: status {row['status']!r}")
+        elif row["status"] == "failed" and not row["reason"]:
+            problems.append(f"{row['accession']}: failed without a reason")
+    failed = sum(row["status"] == "failed" for row in of_model)
+    detail = (
+        f"{model}: {len(accessions) - len(missing)} of {len(accessions)} filings, "
+        f"{failed} of them failed"
+    )
+    return not problems, detail if not problems else detail + ". " + "; ".join(problems)
+
+
+# Criterion 5
+
+
+def quote_problems(row: dict) -> list[str]:
+    """What breaks the quote rules of criterion 5 in one stored answer."""
+    label, quote = row["label"], row["quote"]
+    if row["status"] == "failed":
+        return ["a failed answer has a label or a quote"] if label or quote else []
+    if label == "no":
+        if quote or row["document"] or row["quote_check"]:
+            return ['an answer "no" has a quote']
+        return []
+    if label not in ("yes", "borderline"):
+        return [f"the label {label!r}"]
+    problems = []
+    if not row["document"]:
+        problems.append("no document")
+    if row["quote_check"] == "names a person":
+        if quote:
+            problems.append("a quote that names a person is stored")
+    elif row["quote_check"] not in ("found", "not found"):
+        problems.append("not marked found or not found")
+    elif not quote:
+        problems.append("no quote")
+    if len(quote.split()) > MAX_QUOTE_WORDS:
+        problems.append(f"more than {MAX_QUOTE_WORDS} words")
+    return problems
+
+
+def quotes_follow_rules(files: dict[str, list[dict]]) -> tuple[bool, str]:
+    problems = [
+        f"{name} {row['accession']} {row['model']}: {problem}"
+        for name, rows in files.items()
+        for row in rows
+        for problem in quote_problems(row)
+    ]
+    quoted = [
+        row
+        for rows in files.values()
+        for row in rows
+        if row["label"] in ("yes", "borderline")
+    ]
+    held_back = sum(row["quote_check"] == "names a person" for row in quoted)
+    detail = (
+        f'{len(quoted)} answers "yes" or "borderline", {held_back} quotes taken out '
+        "because they name a person"
+    )
+    return not problems, detail if not problems else detail + ". " + "; ".join(problems)
+
+
+def quotes_against_cut(
+    files: dict[str, list[dict]], cache_folder: Path = CACHE_FOLDER
+) -> tuple[bool, str]:
+    """The document is in the cut, and the mark found or not found is right."""
+    checked, not_cached, problems = 0, 0, []
+    for name, rows in files.items():
+        for row in rows:
+            if row["quote_check"] not in ("found", "not found"):
+                continue
+            docs = cached_cut(cache_folder, row["accession"])
+            if docs is None:
+                not_cached += 1
+                continue
+            checked += 1
+            where = f"{name} {row['accession']} {row['model']}"
+            in_document = [doc for doc in docs if doc.file_name == row["document"]]
+            if not in_document:
+                problems.append(f"{where}: the document is not in the cut")
+            elif quote_is_in(row["quote"], in_document) != (
+                row["quote_check"] == "found"
+            ):
+                problems.append(f"{where}: marked {row['quote_check']}, wrongly")
+    detail = (
+        f"{checked} checked against the cut, {not_cached} not, because their cut "
+        "is no longer in the cache"
+    )
+    return not problems, detail if not problems else detail + ". " + "; ".join(problems)
+
+
+# Criterion 6
+
+
+def repository_files(root: Path = ROOT) -> list[Path]:
+    """The files git keeps, and the new ones it does not ignore."""
+    names = subprocess.run(
+        ["git", "ls-files", "--cached", "--others", "--exclude-standard"],
+        cwd=root,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.splitlines()
+    return [root / name for name in names if (root / name).is_file()]
+
+
+def lines_with(paths: list[Path], root: Path, finds) -> list[str]:
+    """Where `finds` finds something, as file and line. Never what it found."""
+    where = []
+    for path in paths:
+        text = path.read_text(errors="replace")
+        for number, line in enumerate(text.splitlines(), start=1):
+            if finds(line):
+                where.append(f"{path.relative_to(root)} line {number}")
+    return where
+
+
+def contact_detail_in(line: str) -> bool:
+    emails = [
+        found
+        for found in EMAIL.findall(line)
+        if not found.lower().endswith(EXAMPLE_EMAIL_DOMAIN)
+    ]
+    phones = [
+        found for found in PHONE.findall(line) if not FICTIONAL_PHONE.search(found)
+    ]
+    return bool(emails or phones)
+
+
+def no_contact_details(paths: list[Path], root: Path = ROOT) -> tuple[bool, str]:
+    found = lines_with(paths, root, contact_detail_in)
+    detail = f"{len(paths)} files, " + ("none found" if not found else ", ".join(found))
+    return not found, detail
+
+
+def no_api_keys(paths: list[Path], root: Path = ROOT) -> tuple[bool, str]:
+    found = lines_with(paths, root, API_KEY.search)
+    detail = f"{len(paths)} files, " + ("none found" if not found else ", ".join(found))
+    return not found, detail
+
+
+# Criterion 8
+
+
+def run_log_matches(runs: list[dict], request_log: list[dict]) -> tuple[bool, str]:
+    """One row per run, and its requests to the SEC match the request log."""
+    sent = Counter(row["run"] for row in request_log)
+    names = [row["run"] for row in runs]
+    problems = []
+    if len(names) != len(set(names)):
+        problems.append("a run has more than one row")
+    for row in runs:
+        if int(row["sec_requests"]) != sent[row["run"]]:
+            problems.append(
+                f"{row['run']}: {row['sec_requests']} requests in the run log, "
+                f"{sent[row['run']]} in the request log"
+            )
+    without_row = [run for run in sent if run not in names]
+    if without_row:
+        problems.append(f"runs without a row in the run log: {without_row}")
+    detail = f"{len(runs)} runs"
+    return not problems, detail if not problems else detail + ". " + "; ".join(problems)
+
+
+def main() -> int:
+    instructions = INSTRUCTIONS_PATH.read_text()
+    measurement = read_measurement()
+    model_result = model_results(measurement, read_prices())
+    files = {
+        path.name: read_rows(path) for path in sorted(DATA_FOLDER.glob("answers-*.csv"))
+    }
+    results = [
+        ("2 the rule", rule_in_instructions(instructions, RULE_PATH.read_text())),
+        (
+            "2 the readings",
+            readings_in_instructions(
+                instructions, decided_readings(SPEC_PATH.read_text())
+            ),
+        ),
+        (
+            "2 checksum of every answer",
+            answers_carry_checksum(files, measurement["instructions"]),
+        ),
+    ]
+
+    for model in models_to_measure(model_result):
+        rows = measurement["answers"].get(model, [])
+        results.append(
+            (
+                "3 measurement set",
+                answers_complete(measurement["accessions"], rows, model),
+            )
+        )
+
+    december = [
+        row
+        for row in read_rows(answers_path(DECEMBER_DAYS[0]))
+        if row["instructions"] == measurement["instructions"]
+    ]
+    chosen = chosen_model(model_result)
+    if chosen:
+        accessions = [
+            filing["accession"] for day in DECEMBER_DAYS for filing in day_filings(day)
+        ]
+        results.append(("4 December", answers_complete(accessions, december, chosen)))
+    else:
+        results.append(
+            (
+                "4 December",
+                (
+                    not december,
+                    "no model chosen, "
+                    + (
+                        "no answers" if not december else f"but {len(december)} answers"
+                    ),
+                ),
+            )
+        )
+
+    results.append(("5 quote rules", quotes_follow_rules(files)))
+    results.append(("5 quotes against the cut", quotes_against_cut(files)))
+
+    paths = repository_files()
+    results.append(
+        ("6 no e-mail address or telephone number", no_contact_details(paths))
+    )
+    results.append(("6 no key for the API", no_api_keys(paths)))
+
+    request_log = read_rows(DATA_FOLDER / REQUEST_LOG_NAME)
+    runs = read_rows(DATA_FOLDER / RUN_LOG_NAME)
+    if request_log:
+        results.append(("8 requests per run", requests_per_run(request_log)))
+        results.append(("8 seconds between requests", seconds_within_runs(request_log)))
+        results.append(("8 address twice in one run", repeated_addresses(request_log)))
+    else:
+        results.append(("8 requests", (False, "the request log is missing")))
+    results.append(("8 run log", run_log_matches(runs, request_log)))
+
+    for name, (ok, detail) in results:
+        print(f"{name}: {detail} ... {'ok' if ok else 'FAILED'}")
+    return 0 if all(ok for _, (ok, _) in results) else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
