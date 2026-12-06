@@ -2,9 +2,34 @@
 
 The order in which AI Money Map gets built. Each row below is one work package: one spec, one branch, one small change.
 
-This file is a plan, not a promise. It changes when we learn something. Only the next two packages have a detailed spec (see `specs/`).
+This file is a plan, not a promise. It changes when we learn something. A package gets a detailed spec in `specs/` shortly before it starts.
 
-Status of this file: draft, not yet approved by Q.
+Status of this file: draft, not yet approved by Q. Package 002 brings it to approval.
+
+## Where we stand
+
+State on 2026-12-06. This section is updated at the end of every package.
+
+| Phase | Package | State |
+|---|---|---|
+| 0 | 000 Setup | Done |
+| 0 | 001 Source check | Done. Results in `docs/source-check.md`. Pull request 7 waits for Q's review |
+| 0 | 002 Rule, source and labelled set | Spec in draft (`specs/002-rule-source-labelled-set.md`), waiting for Q's decisions |
+| 1 | Collector, Extraction of one field, Page v0, Schedule | Not started. The storage (a database such as Supabase, or files in this repository) is decided in the spec of "Collector". The language model is set up in "Extraction of one field". Until "Schedule", every run is started by hand |
+
+What package 001 changed in the plan (details in `docs/source-check.md`):
+
+- An 8-K with item 1.01 reports only 11 of the 65 deals of the ledger (T2). Any 8-K reports 33. So Phase 1 does not start from item 1.01 alone. Package 002 decides which filings it reads.
+- Q and Claude gave the same label to only 11 of 15 filings (T3). The rule is not clear enough. Package 002 makes it clear and repeats the labelling.
+- With item 1.01 and the keyword, only 5 of 19 filing days had a real AI deal (T1, not reliable). A daily page needs a wider source.
+- GitHub's schedule started none of the 6 runs of the probe that were due, while the SEC answered all 3 test runs from GitHub with 200 (T4 not measured). The daily run stays on GitHub Actions, but a timer outside GitHub starts it through GitHub's API. Q chose on 2026-12-06 the timer built into Supabase, if no fix within GitHub is found. The package "Schedule" builds it.
+
+Next steps:
+
+1. Q reviews pull request 7 and merges it. Package 001 is then on `main`.
+2. Q decides the open parts of spec 002 and approves it.
+3. Package 002: the rule as a document of its own, the size of the source, the labelled set. Q labels 30 filings, about one hour.
+4. Phase 1 starts with the spec of "Collector".
 
 ## Principles
 
@@ -35,13 +60,14 @@ Only packages with a spec have a number. Later packages get a number when their 
 |---|---|
 | 000 Setup | Commands for setup, test and lint. Every push is checked automatically. The branch `main` exists. Spec: `specs/000-setup.md` |
 | 001 Source check | Measured answers to five questions about the source. Results: `docs/source-check.md`. Supplies the facts for most of the open decisions below. Spec: `specs/001-source-check.md` |
+| 002 Rule, source and labelled set | The rule made clear where Q and Claude differed in 001, the source of Phase 1 decided, and the labelled set of Phase 1 built and checked by Q. Spec: `specs/002-rule-source-labelled-set.md`, draft |
 
 ### Phase 1: Thin slice (one kind of filing, from the SEC to a public table)
 
 | Package | Result |
 |---|---|
-| Collector | On every filing day, the new 8-K filings with item 1.01 are listed and their text is fetched, from an official SEC source where possible. Sets the pattern for all collectors: fetch, validate, write so that running twice is safe (the accession number is the key), one log entry per run |
-| Labelled set | The filings labelled in package 001, extended by labels from Q. Every later accuracy number is measured against this set |
+| Collector | On every filing day, the new filings of the source that package 002 decides are listed and their text is fetched, from an official SEC source where possible. Sets the pattern for all collectors: fetch, validate, write so that running twice is safe (the accession number is the key), one log entry per run |
+| Labelled set | Proposed to move into package 002. Every later accuracy number is measured against this set |
 | Extraction of one field | A language model answers one question per filing: is this an AI deal under the written rule? It gives a quote, and a program checks the quote word for word. The answer is stored, so running again does not change a published row. Accuracy is measured against the labelled set |
 | Page v0 | A public page with one table: date, filer, answer, quote, link to the filing. Next to it the measured accuracy and the time of the last run |
 | Schedule | GitHub Actions runs the chain on every filing day. The log shows every run, also the ones that failed or found nothing. Each run looks back a few days, so a failed run leaves no gap |
@@ -89,24 +115,26 @@ Both reviews found that the deals in the headlines are often not under item 1.01
 
 If package 001 finds that fewer than 40 % of the ledger's deals have an 8-K under item 1.01, Phase 1 starts from the form and item that cover the most, and this roadmap changes first.
 
+Package 001 found 16.9 % (T2). So this section no longer holds. Package 002 decides the source of Phase 1, and this section is replaced with its reasons.
+
 ## Open decisions
 
 All of these are Q's to make. The second column says where the facts for the decision are collected.
 
 | Decision | Facts come from |
 |---|---|
-| What counts as an "AI deal", and whether there is a minimum size | Draft rule in `specs/001-source-check.md`. Q decides it when he approves that spec |
-| How a package reaches `main` | 000 Setup |
-| Which filings the run reads: item 1.01 only, more items, more forms | 001 (share of real deals per group, coverage of the ledger) |
-| Keyword filter, or read every 8-K with item 1.01 | 001 (count without keyword, cost) |
-| How often the page updates: every filing day, or less often | 001 (filing days with at least one real deal) |
-| Where the scheduled run lives | 001 (probe from GitHub) |
-| A copy of the ledger in this repository, or only the numbers | 001 |
+| What counts as an "AI deal", and whether there is a minimum size | Decided on 2026-12-05 in spec 001: the rule as written there, no minimum size. Its three unclear parts are decided in spec 002 |
+| How a package reaches `main` | Decided in 000 Setup: through a pull request |
+| Which filings the run reads: item 1.01 only, more items, more forms | Measured in 001. Decided in spec 002 |
+| Keyword filter, or read every filing of the source | Measured in 001. Decided in spec 002 |
+| How often the page updates: every filing day, or less often | 001 and 002 (real deals per filing day). Decided in the spec of "Page v0" |
+| Where the scheduled run lives | 001: the run can stay on GitHub Actions, but GitHub's own schedule started no run. Q chose on 2026-12-06 a timer outside GitHub, the one built into Supabase, if no fix within GitHub is found. Fixed in the spec of "Schedule" |
+| A copy of the ledger in this repository, or only the numbers | Decided on 2026-12-05 in spec 001: a copy, because the ledger states CC BY 4.0 |
 | Language model and monthly budget | 001 (length and cost). Decided in the spec of "Extraction of one field" |
-| Storage: files in this repository, or a database | Spec of "Collector" |
+| Storage: files in this repository, or a database such as Supabase | Spec of "Collector" |
 | Web hosting | Spec of "Page v0" |
 | Name of the project and the page | Before "Page v0". The working title is close to the names of personal-finance products |
-| When the repository becomes public | Before "Page v0". To check first: no contact detail in any file or commit, including the e-mail address GitHub writes into commits made in the browser |
+| When the repository becomes public | Before "Page v0". To check first: no contact detail in any file or commit, including the e-mail address GitHub writes into commits made in the browser. Two such commits exist since 2026-12-06 (1cdf882 on `main`, 698ce33 on the branch of 001) |
 | Which legal notices the page needs (who publishes it, privacy notice) | Before "Page v0". Depends on the country Q publishes from. Q checks |
 
 ## What we know so far

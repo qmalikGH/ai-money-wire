@@ -21,14 +21,18 @@ The owner, Q, is building this as a portfolio project. Claude writes the specs, 
 - Q approves specs, reviews changes, and makes every choice listed under "Decisions needed" in a spec. Nothing listed there gets decided by writing code.
 - Q labels filings for the test set himself, or labels a sample without seeing Claude's labels. A published accuracy number needs reference values that a person has checked. Otherwise a language model would be grading a language model.
 - Every change comes with a short summary: what was built, how it was checked, open questions, and the order in which to read the files.
+- At the end of every package, Claude updates the section "Where we stand" in `docs/roadmap.md`, so Q can see at any time where the project is and what comes next.
 
 ## Git
 
 - Never commit to `main`.
-- One branch per package. A cloud session is given its branch name. The package number then goes at the start of each commit message, for example `001: count November filings`.
+- One branch per package. A cloud session is given its branch name. If Q names another branch, that one is used. The package number goes at the start of each commit message, for example `001: count November filings`.
 - Small commits with messages that say what changed and why.
 - A package reaches `main` through a pull request. Claude pushes the branch. Q reads the files or the changes, then opens and merges the pull request, or tells Claude to open it.
 - GitHub runs the tests and the linter on every push. A pull request shows the result for its newest commit.
+- Commits made in GitHub's web editor carry the e-mail address of Q's account, unless "Keep my email addresses private" is on in GitHub's settings. Before Claude pushes, it checks the author and committer of every new commit, and tells Q if one carries a personal address.
+- A schedule in a workflow file runs only from `main`, and its times are in UTC. Times in this project are given in UTC.
+- In this repository GitHub's own schedule started no run: 0 of 6 in package 001, on 2026-12-06, also after Q rewrote the cron line and switched the workflow off and on. A run that has to start on time gets its start from outside GitHub, through GitHub's API (`workflow_dispatch`). Before relying on a schedule, check with `gh api` that its runs started.
 
 ## Data rules
 
@@ -60,7 +64,7 @@ Filings are public, but they contain names of people, and some contain contact d
 ## Stack
 
 - Python for collecting, extracting and measuring
-- Schedules and checks: GitHub Actions
+- Checks and scheduled runs: GitHub Actions. A timer outside GitHub starts the scheduled runs (see "Schedule" in `docs/roadmap.md`)
 - Storage, web hosting and the language model are not decided yet. See "Open decisions" in `docs/roadmap.md`
 
 ## Layout
@@ -68,7 +72,7 @@ Filings are public, but they contain names of people, and some contain contact d
 A folder appears with its first file.
 
 - `specs/` one file per work package
-- `docs/` roadmap and results. `docs/handover.md`, while it exists, holds the state of unfinished work for the next session
+- `docs/` roadmap and results. The section "Where we stand" in `docs/roadmap.md` says where the project is. `docs/handover.md`, while it exists, holds the state of unfinished work for the next session
 - `source_check/` the programs of package 001, with their data files in `source_check/data/`
 - `source_check/cache/` the fetched files. Git ignores it, and a new cloud session starts without it
 - `tests/`
