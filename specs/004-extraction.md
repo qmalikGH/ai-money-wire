@@ -153,6 +153,8 @@ The three current Claude models of `source_check/data/prices.csv`. The estimates
 
 **Recommended:** all three, about 21 dollars. The numbers then show what more accuracy costs, also if the smallest model passes. **Alternative:** Claude Haiku 5.5 alone, for less than one dollar. If it does not pass, a second round measures the others with the same instructions.
 
+Decided by Q on 2026-12-06: the alternative. Claude Haiku 5.5 is measured first. If it does not pass T6, T7 and T8, a second round measures Claude Sonnet 5.5 and Claude Opus 5.5 with the same instructions. Before its measurement, each model of the second round answers the 5 filings of the trial, and the instructions stay as they are.
+
 ### Thresholds
 
 | | Measured number | Band | What follows |
