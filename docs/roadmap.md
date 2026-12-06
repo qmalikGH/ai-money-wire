@@ -35,12 +35,6 @@ What package 002 found (details in `docs/labelled-set.md`):
 - About 1.6 of them per filing day report a real AI deal, with a wide interval from 0.3 to 9.1. The spec of "Schedule" uses this to decide how often the page updates.
 - Reading one month of the source costs about 9 dollars with Claude Haiku 5.5, before instructions to the model. The spec of "Extraction of one field" uses this for the model and the budget.
 
-Next steps:
-
-1. The spec of "Schedule".
-2. Q revokes the key of package 004 in Anthropic's console, if not done yet. It is no longer in the cloud environment.
-3. Cloud sessions start with the repository `ai-money-wire` from now on.
-
 What package 003 found (data in `collector/data/`):
 
 - The first four filing days of December held 164 to 219 filings, 802 in all, like the last days of November (180 to 260). The 329 per filing day of November came from its first half, with the quarterly results.
@@ -60,6 +54,12 @@ What package 005 found:
 - `ai-money-wire` was created public, so the copy was public from its first push. Before that push, `python -m page.history` had found every line ok: 146 commits, the address replaced in 19.
 - The first run of "Page", started by that push, stopped before it published, because the secret `LEGAL_NOTICE` was still empty. The run after pull request 1 published the page. Its log shows the secret only as `***`.
 - The cloud session can open neither `qmalikgh.github.io` nor the storage from which GitHub hands out the files of a run. The network refuses both.
+
+Next steps:
+
+1. The spec of "Schedule". Its run on GitHub needs the SEC contact string and a key for Anthropic's API as secrets of `ai-money-wire`. Secrets belong to a repository: the copy took none along from `AI-Money-Map`.
+2. Q revokes the key of package 004 in Anthropic's console, if not done yet. It is no longer in the cloud environment.
+3. Cloud sessions start with the repository `ai-money-wire`, in the cloud environment "ai-money-map", which can reach the SEC.
 
 ## Principles
 
@@ -103,7 +103,7 @@ Only packages with a spec have a number. Later packages get a number when their 
 | 003 Collector | Spec: `specs/003-collector.md`. On every filing day, every 8-K and 8-K/A of that day is listed from the SEC's daily index, and its main document and press releases (exhibits 99) are fetched. Sets the pattern for all collectors: fetch, validate, write so that running twice is safe (the accession number is the key), one log entry per run |
 | 004 Extraction of one field | Spec: `specs/004-extraction.md`, approved on 2026-12-06. A language model answers one question per filing: is this an AI deal under the rule in `docs/ai-deal-rule.md`? It gives a quote, and a program checks the quote word for word. The answer is stored, so running again does not change a published row. Accuracy is measured against the labelled set of package 002 |
 | 005 Page v0 | Spec: `specs/005-page-v0.md`, approved on 2026-12-06. A public page, "AI Money Wire", on GitHub Pages: the answers "yes" and "borderline" with their quotes and links to the filings, the counts per filing day, the measured accuracy and the time of the last run. A program builds it from the files in this repository |
-| Schedule | GitHub Actions runs the chain on every filing day. A timer outside GitHub starts it through GitHub's API, because GitHub's own schedule started no run in package 001. Recommended: the timer built into Supabase. The log shows every run, also the ones that failed or found nothing. Each run looks back a few days, so a failed run leaves no gap. Its spec decides how often the page updates |
+| Schedule | GitHub Actions runs the chain on every filing day. A timer outside GitHub starts it through GitHub's API, because GitHub's own schedule started no run in package 001, in the private repository `AI-Money-Map`. Q chose the timer built into Supabase, if no fix within GitHub is found. The log shows every run, also the ones that failed or found nothing. Each run looks back a few days, so a failed run leaves no gap. Its spec decides how often the page updates |
 
 ### Phase 2: Fields and quality
 
@@ -247,4 +247,4 @@ Other lists of AI deals that the reviews found: FourWeekMBA's tracker of compute
 
 The full list is in the section "Not measured" of `docs/source-check.md`.
 
-Since 2026-12-05, cloud sessions for this repository can reach the three SEC hosts. Q approved the change to their network settings for package 001.
+Cloud sessions of this project run in the cloud environment "ai-money-map". Since 2026-12-05 it can reach the three SEC hosts and the ledger's website. Q approved the change to its network settings for package 001.
