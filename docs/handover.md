@@ -2,7 +2,7 @@
 
 The state of unfinished work, for the next session. Read it after `CLAUDE.md` and before the spec it names. It changes when a session ends with work left over, and it is deleted when that work is merged.
 
-State on 2026-12-06, 16:30 UTC.
+State on 2026-12-06, 16:00 UTC.
 
 ## Where things stand
 
