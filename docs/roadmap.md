@@ -14,7 +14,7 @@ State on 2026-12-06. This section is updated at the end of every package.
 |---|---|---|
 | 0 | 000 Setup | Done |
 | 0 | 001 Source check | Done, on `main` since 2026-12-06 (pull request 7). Results in `docs/source-check.md` |
-| 0 | 002 Rule, source and labelled set | Spec approved on 2026-12-06 (`specs/002-rule-source-labelled-set.md`). Source A: every 8-K, every item, no keyword. Done: the rule as a document of its own (`docs/ai-deal-rule.md`), this roadmap, the count of the source (6,256 filings in November 2026), Claude's labels of the 337 filings of the set, and the results (`docs/labelled-set.md`). T5 is not measured: Q decided on 2026-12-06 not to label his 30 filings. Waits for the pull request |
+| 0 | 002 Rule, source and labelled set | Done. Source A: every 8-K, every item, no keyword, 6,256 filings in November 2026. The rule as a document of its own (`docs/ai-deal-rule.md`), the labelled set of 337 filings, and the results (`docs/labelled-set.md`). T5 is not measured: Q decided on 2026-12-06 not to label his 30 filings, and his 15 labels of package 001 are compared instead |
 | 1 | Collector, Extraction of one field, Page v0, Schedule | Not started. The storage (a database such as Supabase, or files in this repository) is decided in the spec of "Collector". The language model is set up in "Extraction of one field". Until "Schedule", every run is started by hand |
 
 What package 001 changed in the plan (details in `docs/source-check.md`):
@@ -24,10 +24,15 @@ What package 001 changed in the plan (details in `docs/source-check.md`):
 - With item 1.01 and the keyword, only 5 of 19 filing days had a real AI deal (T1, not reliable). A daily page needs a wider source.
 - GitHub's schedule started none of the 6 runs of the probe that were due, while the SEC answered all 3 test runs from GitHub with 200 (T4 not measured). The daily run stays on GitHub Actions, but a timer outside GitHub starts it through GitHub's API. Q chose on 2026-12-06 the timer built into Supabase, if no fix within GitHub is found. The package "Schedule" builds it.
 
+What package 002 found (details in `docs/labelled-set.md`):
+
+- The source of Phase 1, every 8-K and 8-K/A, held 6,256 filings in November 2026, 329 per filing day.
+- About 1.6 of them per filing day report a real AI deal, with a wide interval from 0.3 to 9.1. The spec of "Page v0" uses this to decide how often the page updates.
+- Reading one month of the source costs about 9 dollars with Claude Haiku 5.5, before instructions to the model. The spec of "Extraction of one field" uses this for the model and the budget.
+
 Next steps:
 
-1. Package 002 goes to `main` through one pull request.
-2. Phase 1 starts with the spec of "Collector".
+1. Phase 1 starts with the spec of "Collector".
 
 ## Principles
 
