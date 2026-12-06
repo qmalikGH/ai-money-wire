@@ -13,7 +13,7 @@ Requests from cloud sessions: 822, in 12 runs.
 | efts.sec.gov | 500 | 1 |
 | www.sec.gov | 200 | 742 |
 
-The scheduled runs of the probe on GitHub are counted in step 3.
+The scheduled runs of the probe on GitHub are in the last part of this file.
 
 ## Counts (question 1)
 
@@ -150,3 +150,9 @@ Cost of one month in dollars, with tokens at the highest estimate (characters / 
 | Claude Opus 5.5 | Main document | 2.81 | 5.23 | 17.15 | 43.64 |
 | Claude Opus 5.5 | With press releases (EX-99) | 5.29 | 7.70 | 36.66 | 63.14 |
 | Claude Opus 5.5 | With all exhibits | 40.79 | 43.21 | 280.13 | 306.62 |
+
+## Scheduled runs of the probe on GitHub (question 4)
+
+Each run sent one request to each of the three SEC hosts. Counted are the runs that the schedule started (criterion 7).
+
+The runs are counted when the probe has ended.

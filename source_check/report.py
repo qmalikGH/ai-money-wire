@@ -37,6 +37,7 @@ from source_check.length import (
     ITEM_101_DAY,
     LENGTHS_PATH,
 )
+from source_check.probe_runs import HOSTS, PROBE_RUNS_PATH, all_answered_200
 from source_check.sample import (
     GROUP_SEARCH,
     LABELLING_SET_PATH,
@@ -126,6 +127,17 @@ def band_t3(agreements: int) -> str:
     )
 
 
+def band_t4(share: float) -> str:
+    if share >= 0.90:
+        return "90 % or more: the scheduled run stays on GitHub Actions"
+    if share >= 0.50:
+        return (
+            "50 % to under 90 %: GitHub Actions, with a second try later on the "
+            "same day"
+        )
+    return "under 50 %: the scheduled run needs another home"
+
+
 def percent(value: float) -> str:
     return f"{100 * value:.1f} %"
 
@@ -145,7 +157,10 @@ def access_part(log: list[dict]) -> list[str]:
     ]
     for (host, status), count in sorted(counts.items()):
         lines.append(f"| {host} | {status} | {count} |")
-    lines += ["", "The scheduled runs of the probe on GitHub are counted in step 3."]
+    lines += [
+        "",
+        "The scheduled runs of the probe on GitHub are in the last part of this file.",
+    ]
     return lines
 
 
@@ -581,6 +596,49 @@ def is_open(deal: dict, days_after: int, read_day: date) -> bool:
     return date.fromisoformat(deal["announced"]) + timedelta(days_after) > read_day
 
 
+def probe_part(rows: list[dict] | None) -> list[str]:
+    # The last part of the file, so that adding it moves no line above it
+    lines = [
+        "## Scheduled runs of the probe on GitHub (question 4)",
+        "",
+        (
+            "Each run sent one request to each of the three SEC hosts. Counted are "
+            "the runs that the schedule started (criterion 7)."
+        ),
+        "",
+    ]
+    if rows is None:
+        return lines + ["The runs are counted when the probe has ended."]
+
+    statuses = Counter((host, row[host] or "-") for row in rows for host in HOSTS)
+    conclusions = Counter(row["conclusion"] for row in rows)
+    green = sum(all_answered_200(row) for row in rows)
+    lines += [
+        (
+            f"Runs started by the schedule: {len(rows)}, the first at "
+            f"{rows[0]['started_at']}, the last at {rows[-1]['started_at']}."
+        ),
+        "Conclusions on GitHub: "
+        + ", ".join(f"{name} {count}" for name, count in sorted(conclusions.items()))
+        + ".",
+        "",
+        "| Host | Status | Runs |",
+        "|---|---|---|",
+    ]
+    for (host, status), count in sorted(statuses.items()):
+        lines.append(f"| {host} | {status} | {count} |")
+    share = green / len(rows)
+    lines += [
+        "",
+        (
+            f"All three hosts answered 200 in {green} of {len(rows)} runs "
+            f"({percent(share)})."
+        ),
+        f"Threshold T4: {band_t4(share)}.",
+    ]
+    return lines
+
+
 def build_report() -> str:
     hits = read_hits()
     parts = [
@@ -627,6 +685,9 @@ def build_report() -> str:
                 len(filings_with_item_101(hits)),
             )
         )
+    parts.append(
+        probe_part(read_csv(PROBE_RUNS_PATH) if PROBE_RUNS_PATH.exists() else None)
+    )
     return "\n\n".join("\n".join(part) for part in parts) + "\n"
 
 

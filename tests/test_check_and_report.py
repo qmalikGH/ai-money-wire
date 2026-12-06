@@ -221,6 +221,63 @@ def test_bands_of_t2(share, start):
     assert report.band_t2(share).startswith(start)
 
 
+# The probe on GitHub
+
+
+def probe_row(run_id, conclusion="success", statuses=("200", "200", "200")):
+    hosts = ["www.sec.gov", "data.sec.gov", "efts.sec.gov"]
+    return {
+        "run_id": run_id,
+        "started_at": f"2026-12-06T{run_id}:49:30Z",
+        "conclusion": conclusion,
+    } | dict(zip(hosts, statuses))
+
+
+@pytest.mark.parametrize(
+    "share, start",
+    [
+        (0.90, "90 % or more"),
+        (0.8999, "50 % to"),
+        (0.50, "50 % to"),
+        (0.4999, "under 50"),
+    ],
+)
+def test_bands_of_t4(share, start):
+    assert report.band_t4(share).startswith(start)
+
+
+def test_probe_runs_that_keep_the_rules():
+    rows = [probe_row(f"{n:02d}") for n in range(check.MIN_PROBE_RUNS)]
+    rows.append(probe_row("99", "failure", ("200", "503", "200")))
+    assert check.probe_runs_complete(rows)[0]
+
+
+@pytest.mark.parametrize(
+    "last_row",
+    [
+        probe_row("00"),  # listed twice
+        probe_row("99", "success", ("200", "503", "200")),  # green, but a 503
+        probe_row("99", "failure"),  # red, but three times 200
+    ],
+)
+def test_probe_runs_that_break_the_rules(last_row):
+    rows = [probe_row(f"{n:02d}") for n in range(check.MIN_PROBE_RUNS)]
+    assert not check.probe_runs_complete(rows + [last_row])[0]
+
+
+def test_probe_runs_need_at_least_24():
+    rows = [probe_row(f"{n:02d}") for n in range(check.MIN_PROBE_RUNS - 1)]
+    assert not check.probe_runs_complete(rows)[0]
+
+
+def test_probe_part_counts_runs_with_200_from_all_three_hosts():
+    rows = [probe_row("10"), probe_row("11", "failure", ("200", "", ""))]
+    text = "\n".join(report.probe_part(rows))
+    assert "All three hosts answered 200 in 1 of 2 runs (50.0 %)." in text
+    assert "| data.sec.gov | - | 1 |" in text
+    assert "Threshold T4: 50 % to under 90 %" in text
+
+
 def test_every_party_is_mapped_once():
     mapping = [
         {"party": "Acme", "cik": "123", "reason": "In the list"},
