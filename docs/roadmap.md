@@ -18,6 +18,8 @@ State on 2026-12-06. This section is updated at the end of every package.
 | 1 | 003 Collector | Done, on `main` since 2026-12-06 (pull request 11). `python -m collector.collect <day>` collected 2026-12-01 to 12-04: 802 filings, all fetched, none failed. Data in `collector/data/` |
 | 1 | 004 Extraction of one field | Done, on `main` since 2026-12-06 (pull request 12). Claude Haiku 5.5 passed T6 (22 of 25 "yes"), T7 (0 wrong "yes" of 288) and T8 (96.1 % of quotes found) and is the chosen model. It answered the 802 filings of 2026-12-01 to 12-04. The package cost 1.02 dollars. Results in `docs/extraction.md` |
 | 1 | 005 Page v0 | Done, on `main` since 2026-12-06. The page is online at `https://qmalikgh.github.io/ai-money-wire/`, published by the workflow "Page" from the public repository `ai-money-wire`: 19 rows (4 "yes", 15 "borderline"), the counts per filing day, the accuracy and the time of the last run. `python -m page.check` finds criteria 2 to 9 met, `python -m page.history` criteria 10 and 11. Not checked: whether the page on the web is the committed file byte for byte (criterion 12), and Q's search for his street in both histories (criterion 13). The cloud session cannot open the page, and Q did not run the two commands |
+| 1 | 006 Corrections from the review | Spec drafted on 2026-12-06, not approved yet: `specs/006-corrections-from-the-review.md`. A review of packages 001 to 005 found no wrong number and no broken check, and a list of mistakes and weak spots. The spec corrects those that need no new measurement |
+| 1 | Fresh sample | Not started, proposed by the review. Q labels about 40 filings of December in the browser, without seeing the model's answers |
 | 1 | Schedule | Not started. Until then, every run is started by hand |
 
 The pull requests named above are those of the private repository `AI-Money-Map`, which stays unchanged as the archive. Since the copy, the work happens in `ai-money-wire`.
@@ -57,9 +59,11 @@ What package 005 found:
 
 Next steps:
 
-1. The spec of "Schedule". Its run on GitHub needs the SEC contact string and a key for Anthropic's API as secrets of `ai-money-wire`. Secrets belong to a repository: the copy took none along from `AI-Money-Map`.
-2. Q revokes the key of package 004 in Anthropic's console, if not done yet. It is no longer in the cloud environment.
-3. Cloud sessions start with the repository `ai-money-wire`, in the cloud environment "ai-money-map", which can reach the SEC.
+1. Q decides the parts under "Decisions needed" of spec 006 and approves it. Then Claude builds package 006.
+2. The spec of "Fresh sample": the accuracy on the page was measured against Claude's own labels. A sample of December that Q labels gives the first number checked by a person.
+3. The spec of "Schedule". Its run on GitHub needs the SEC contact string and a key for Anthropic's API as secrets of `ai-money-wire`. Secrets belong to a repository: the copy took none along from `AI-Money-Map`.
+4. Q revokes the key of package 004 in Anthropic's console, if not done yet. It is no longer in the cloud environment.
+5. Cloud sessions start with the repository `ai-money-wire`, in the cloud environment "ai-money-map", which can reach the SEC.
 
 ## Principles
 
@@ -103,6 +107,8 @@ Only packages with a spec have a number. Later packages get a number when their 
 | 003 Collector | Spec: `specs/003-collector.md`. On every filing day, every 8-K and 8-K/A of that day is listed from the SEC's daily index, and its main document and press releases (exhibits 99) are fetched. Sets the pattern for all collectors: fetch, validate, write so that running twice is safe (the accession number is the key), one log entry per run |
 | 004 Extraction of one field | Spec: `specs/004-extraction.md`, approved on 2026-12-06. A language model answers one question per filing: is this an AI deal under the rule in `docs/ai-deal-rule.md`? It gives a quote, and a program checks the quote word for word. The answer is stored, so running again does not change a published row. Accuracy is measured against the labelled set of package 002 |
 | 005 Page v0 | Spec: `specs/005-page-v0.md`, approved on 2026-12-06. A public page, "AI Money Wire", on GitHub Pages: the answers "yes" and "borderline" with their quotes and links to the filings, the counts per filing day, the measured accuracy and the time of the last run. A program builds it from the files in this repository |
+| 006 Corrections from the review | Spec: `specs/006-corrections-from-the-review.md`, drafted on 2026-12-06. Sentences that say more than was checked, a label that the answer program throws away, a check that says "ok" without checking, the SEC client's memory of a refusal, and a README. No new measurement |
+| Fresh sample | Proposed by the review of 2026-12-06. Filings of December that Q labels in the browser, without seeing the model's answers: the rows of the page and filings drawn from the answers "no". The page then shows a number that a person checked |
 | Schedule | GitHub Actions runs the chain on every filing day. A timer outside GitHub starts it through GitHub's API, because GitHub's own schedule started no run in package 001, in the private repository `AI-Money-Map`. Q chose the timer built into Supabase, if no fix within GitHub is found. The log shows every run, also the ones that failed or found nothing. Each run looks back a few days, so a failed run leaves no gap. Its spec decides how often the page updates |
 
 ### Phase 2: Fields and quality
