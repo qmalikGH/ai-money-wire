@@ -4,7 +4,7 @@ The order in which AI Money Map gets built. Each row below is one work package: 
 
 This file is a plan, not a promise. It changes when we learn something. A package gets a detailed spec in `specs/` shortly before it starts.
 
-Status of this file: draft, not yet approved by Q. Package 002 brings it to approval.
+Status of this file: approved by Q on 2026-12-06, in package 002.
 
 ## Where we stand
 
