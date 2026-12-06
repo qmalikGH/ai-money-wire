@@ -101,6 +101,8 @@ Q decides every part of this section when he approves the spec.
 | B: "yes" only | 4 | Only what the rule counts as an AI deal | About one row per filing day. It misses the deals that the model answered "borderline": 3 of 25 in the measurement |
 | C: every filing with its answer | 802 | Shows everything that was read | 782 rows "no" without a quote. The counts per filing day show already how many were read |
 
+Decided by Q on 2026-12-06: option A, "yes" and "borderline", each with its label.
+
 ### The name
 
 The working title "AI Money Map" is close to the names of personal-finance products, and it promises a map that comes only in Phase 4. The page carries the name, and so does its address: on GitHub Pages it is `https://qmalikgh.github.io/<repository>/`. When a repository is renamed, GitHub forwards its old addresses, but not that of its page. So the name is decided before the page goes out.
