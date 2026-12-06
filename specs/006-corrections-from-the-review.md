@@ -122,6 +122,8 @@ Spec 004 counts an answer as failed when its quote is too long. The label is los
 | B: ask once more, and say why | The program sends the filing again with one more sentence: the quote had so many words, at most 30 are allowed. If the quote is too long again, as in A | The row can reach the table | The second request is not the instructions that were measured. More code |
 | C: leave it | Failed, and asked again by every run | Nothing changes | The label stays lost, and every run pays for the same answer |
 
+Decided by Q on 2026-12-06: option A, keep the label and drop the quote.
+
 ### Snowflake's filing
 
 To store its label, the model has to be asked once more: one request to the SEC, one to the model, about a tenth of a cent. The cloud environment has no key any more.
