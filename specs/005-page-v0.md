@@ -157,6 +157,15 @@ In every option, Claude drafts the privacy notice: what the page processes and w
 | B: a link to another website | The page links to the legal notice of another website of Q's that covers this page too | Nothing about Q in this project | Only if Q has such a website |
 | C: a file in the repository | The legal notice as a committed file. `CLAUDE.md` gets the exception: the legal notice names the person who publishes the page | The simplest | Name and address stay in the history for good, also after a move |
 
+### The look
+
+Fixed in every option: the page loads nothing from another address, so the privacy notice names only GitHub, and it is readable on a phone.
+
+| Option | What it means | For | Against |
+|---|---|---|---|
+| **A, recommended:** plain for v0, the design later | One page with a short style block, the visitor's own fonts and no picture. Claude sends a screenshot with the pull request. The design of the page gets a package of its own later | v0 shows that the chain works from the SEC to the page. The page changes with the fields of Phase 2 and the map of Phase 4, so a design made now would be made again | The page goes out plain |
+| B: the design now, from Q's mock-up | v0 takes the colours, fonts and layout of the mock-up, as far as the fixed limits allow. Q gives Claude the mock-up | The page looks finished from its first day | More work in this package, and parts of it are made again in Phase 2 and Phase 4 |
+
 ### Other decisions
 
 | Decision | Recommended | Reason | Alternative |
@@ -165,7 +174,6 @@ In every option, Claude drafts the privacy notice: what the page processes and w
 | Where the code lives | A new folder `page/`. It reads the data files and uses the report program of package 004 for the accuracy | The packages before stay as reviewed. The accuracy is computed in one place | In `extraction/`: one folder fewer, but two packages mix in it |
 | How the HTML is written | With Python's own functions, and `html.escape` for every value from the data | No new dependency, and the page is short | Jinja2, a template library: the HTML in a file of its own, but a new dependency |
 | The built page | Committed, `page/site/index.html` | Q sees in every pull request how the page changes, and the page on the web is the file in the repository | Built only by the workflow: no generated file in the repository |
-| The look | One page with a short style block, the visitor's own fonts, no picture, readable on a phone | Nothing is loaded from another address | A stylesheet from an outside library, copied into the repository: a more finished look, but a new dependency |
 | Language | English | The filings, the rule and the docs are in English | English and German: twice the text to keep in step |
 | When the page is published | On every push to `main`, and by hand. Never from a pull request | Once the repository is public, anyone can open a pull request. It must never reach the secret or the publishing | Only by hand: the page can lag behind `main` |
 
