@@ -14,7 +14,7 @@ State on 2026-12-06. This section is updated at the end of every package.
 |---|---|---|
 | 0 | 000 Setup | Done |
 | 0 | 001 Source check | Done, on `main` since 2026-12-06 (pull request 7). Results in `docs/source-check.md` |
-| 0 | 002 Rule, source and labelled set | Spec approved on 2026-12-06 (`specs/002-rule-source-labelled-set.md`). Source A: every 8-K, every item, no keyword. Done so far: the rule as a document of its own (`docs/ai-deal-rule.md`) and this roadmap. State in `docs/handover.md` |
+| 0 | 002 Rule, source and labelled set | Spec approved on 2026-12-06 (`specs/002-rule-source-labelled-set.md`). Source A: every 8-K, every item, no keyword. Done: the rule as a document of its own (`docs/ai-deal-rule.md`), this roadmap, the count of the source (6,256 filings in November 2026), Claude's labels of the 337 filings of the set, and the results (`docs/labelled-set.md`). Waits for Q's 30 labels and threshold T5. State in `docs/handover.md` |
 | 1 | Collector, Extraction of one field, Page v0, Schedule | Not started. The storage (a database such as Supabase, or files in this repository) is decided in the spec of "Collector". The language model is set up in "Extraction of one field". Until "Schedule", every run is started by hand |
 
 What package 001 changed in the plan (details in `docs/source-check.md`):
@@ -26,7 +26,7 @@ What package 001 changed in the plan (details in `docs/source-check.md`):
 
 Next steps:
 
-1. Package 002: the rule as a document of its own, the size of the source, the labelled set. Q labels 30 filings, about one hour.
+1. Package 002: Q labels his 30 filings, about one hour. Then the numbers file gives T5, and the package goes to `main` through one pull request.
 2. Phase 1 starts with the spec of "Collector".
 
 ## Principles

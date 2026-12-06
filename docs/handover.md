@@ -2,15 +2,16 @@
 
 The state of unfinished work, for the next session. Read it after `CLAUDE.md` and before the spec it names. It changes when a session ends with work left over, and it is deleted when that work is merged.
 
-State on 2026-12-06, 14:35 UTC.
+State on 2026-12-06, 15:25 UTC.
 
 ## Where things stand
 
 - **Package 001** is done and on `main` (pull request 7, merged on 2026-12-06).
 - **Package 002** (`specs/002-rule-source-labelled-set.md`) is approved: Q chose the recommended option everywhere on 2026-12-06. The spec is the version a review session corrected: with part P and with T5 as 16 or more of 20. The spec, its approval and this handover reached `main` before the work started.
-- **Done:** step 1 below, `docs/ai-deal-rule.md`, on the branch of the package. No label exists yet, so the rule is older than every label (criterion 2). Step 2, `docs/roadmap.md`: Q approved it on 2026-12-06, and its status line says so. Step 3: 6,256 filings in the source, 337 in the labelled set, Q's 30 in `labelled_set/data/q_list.csv`. The fetch of step 5 is done too: all 337 filings are in `labelled_set/cache`, which a new session does not have (`python -m labelled_set.fetch` fetches them again). Next: Claude labels.
+- **Done:** steps 1 to 6 below, except what waits for Q. The rule (`docs/ai-deal-rule.md`), the roadmap (approved by Q on 2026-12-06), the source (6,256 filings), the set (337 filings), Claude's labels (`labelled_set/data/labels_claude.csv`, committed after the rule; 47 of 47 quotes found), the check and report programs, `docs/labelled-set.md` and `docs/labelled-set-numbers.md`. The cache `labelled_set/cache` was deleted; `python -m labelled_set.fetch` fetches the 337 filings again if a filing has to be read.
 - **Branch of package 002:** `claude/festive-turing-qdvh2x`. All work of the package goes there, and reaches `main` through one pull request at the end.
-- **Open question 1 of the spec:** when Q labels his 30 filings, about one hour. Ask him once his list exists.
+- **Waits for Q:** his 30 labels (open question 1 of the spec, about one hour). He has no time yet and says when he is ready. Then give him a template `labelled_set/data/labels_q.csv` with the columns `accession,label`, the 30 accession numbers of `labelled_set/data/q_list.csv` and an empty label. His file is committed by itself, after Claude's labels. Then run `python -m labelled_set.check` and `python -m labelled_set.report`, add the fifth changed label to the table in `docs/labelled-set.md`: 0001045810-26-000073, one of Q's 30, where the helper said yes (Claude's label and reason are in `labelled_set/data/labels_claude.csv`), write T5 into the answers of that file, update "Where we stand" in `docs/roadmap.md`, and run every check of "How to check".
+- **Tell Q before he labels:** in a chat message of 2026-12-06 Claude named its label for 0001045810-26-000073, one of Q's 30. `docs/labelled-set.md` names how Claude read the rule, so Q reads it only after labelling.
 
 ## Order of the work
 
