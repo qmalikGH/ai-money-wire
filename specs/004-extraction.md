@@ -42,6 +42,7 @@ Q's part:
 - The three facts and every field other than the label (Phase 2, "More fields")
 - Changing the rule, the reference labels or the readings
 - Changing the instructions after the first answer of the measurement set, or trying several versions of them on the set
+- Models of providers other than Anthropic (see "The models measured")
 - Settings of the model other than those decided below, caching the instructions, a second model when the first is not available
 - The page (package "Page v0"), runs without a person starting them and GitHub Secrets (package "Schedule"), merging filings into deals
 - Filing days other than 2026-12-01 to 12-04, and exhibits other than 99
@@ -134,7 +135,13 @@ Decided by Q on 2026-12-06: the recommended choice, the rule document with its e
 
 **Requests to the SEC.** About 1,140: 332 filings of the measurement set, 802 of December, and the trial. At most 1,500 in one run. The rules under "Talking to the SEC" in `CLAUDE.md` apply.
 
+Decided by Q on 2026-12-06: as written.
+
 ### The models measured
+
+Models of other providers: on 2026-12-06 Claude compared the prices of the current models of Google and OpenAI, from a web search, with the same estimate as in the table below. In the cheapest tier they cost about the same as Claude Haiku 5.5: GPT-6 Luna has the same prices, Gemini 2.5 Flash-Lite costs a little less, and one month would cost about 5 to 6 dollars with each, with the Batch API. In the middle tier Gemini 3.8 Flash (about 36 dollars a month until 2026-12-31, twice that afterwards) and GPT-6.1 Terra (about 49 dollars) cost less than Claude Sonnet 5.5 (about 97 dollars). Each further provider needs its own key, its own library and its own check of how it treats the data sent.
+
+Decided by Q on 2026-12-06: only Claude models in this package. If none of them passes, a later package can measure models of other providers.
 
 The three current Claude models of `source_check/data/prices.csv`. The estimates assume 1,000 tokens out per filing, the model's thinking included, and instructions of about 4,300 tokens. The trial measures the tokens out. The numbers file estimates one month from the measurement set, whose filings are longer, so its estimate will be about a third higher than the one in this table.
 
