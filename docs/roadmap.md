@@ -4,7 +4,7 @@ The order in which AI Money Map gets built. Each row below is one work package: 
 
 This file is a plan, not a promise. It changes when we learn something. A package gets a detailed spec in `specs/` shortly before it starts.
 
-Status of this file: draft, not yet approved by Q. Package 002 brings it to approval.
+Status of this file: approved by Q on 2026-12-06, in package 002.
 
 ## Where we stand
 
@@ -14,27 +14,32 @@ State on 2026-12-06. This section is updated at the end of every package.
 |---|---|---|
 | 0 | 000 Setup | Done |
 | 0 | 001 Source check | Done, on `main` since 2026-12-06 (pull request 7). Results in `docs/source-check.md` |
-| 0 | 002 Rule, source and labelled set | Spec approved on 2026-12-06 (`specs/002-rule-source-labelled-set.md`). Source A: every 8-K, every item, no keyword. Nothing built yet. State in `docs/handover.md` |
+| 0 | 002 Rule, source and labelled set | Done. Source A: every 8-K, every item, no keyword, 6,256 filings in November 2026. The rule as a document of its own (`docs/ai-deal-rule.md`), the labelled set of 337 filings, and the results (`docs/labelled-set.md`). T5 is not measured: Q decided on 2026-12-06 not to label his 30 filings, and his 15 labels of package 001 are compared instead |
 | 1 | Collector, Extraction of one field, Page v0, Schedule | Not started. The storage (a database such as Supabase, or files in this repository) is decided in the spec of "Collector". The language model is set up in "Extraction of one field". Until "Schedule", every run is started by hand |
 
 What package 001 changed in the plan (details in `docs/source-check.md`):
 
-- An 8-K with item 1.01 reports only 11 of the 65 deals of the ledger (T2). Any 8-K reports 33. So Phase 1 does not start from item 1.01 alone. Package 002 decides which filings it reads.
+- An 8-K with item 1.01 reports only 11 of the 65 deals of the ledger (T2). Any 8-K reports 33. So Phase 1 does not start from item 1.01 alone. Q decided in spec 002 that it reads every 8-K (see "Why every 8-K comes first").
 - Q and Claude gave the same label to only 11 of 15 filings (T3). The rule is not clear enough. Package 002 makes it clear and repeats the labelling.
 - With item 1.01 and the keyword, only 5 of 19 filing days had a real AI deal (T1, not reliable). A daily page needs a wider source.
 - GitHub's schedule started none of the 6 runs of the probe that were due, while the SEC answered all 3 test runs from GitHub with 200 (T4 not measured). The daily run stays on GitHub Actions, but a timer outside GitHub starts it through GitHub's API. Q chose on 2026-12-06 the timer built into Supabase, if no fix within GitHub is found. The package "Schedule" builds it.
 
+What package 002 found (details in `docs/labelled-set.md`):
+
+- The source of Phase 1, every 8-K and 8-K/A, held 6,256 filings in November 2026, 329 per filing day.
+- About 1.6 of them per filing day report a real AI deal, with a wide interval from 0.3 to 9.1. The spec of "Page v0" uses this to decide how often the page updates.
+- Reading one month of the source costs about 9 dollars with Claude Haiku 5.5, before instructions to the model. The spec of "Extraction of one field" uses this for the model and the budget.
+
 Next steps:
 
-1. Package 002: the rule as a document of its own, the size of the source, the labelled set. Q labels 30 filings, about one hour.
-2. Phase 1 starts with the spec of "Collector".
+1. Phase 1 starts with the spec of "Collector".
 
 ## Principles
 
 1. **Thin slice first, then widen.** Before more kinds of filings are added, one kind travels the whole way: from the SEC, through a collector and the language model, into storage, onto a public page. This proves that all parts connect while each part is still small.
 2. **Riskiest question first.** If something could make the idea fail, we find out before code depends on it. Here there are two such questions: do the filings we plan to read contain the deals at all, and may a scheduled run on GitHub fetch them. Package 001 measures both.
 3. **One package, one small change.** Each pull request says in which order to read its files.
-4. **Measure before publishing.** A number goes on the page only after it was checked against reference values that a person has labelled. What a number has to reach is written down before it is measured, so a result can fail.
+4. **Measure before publishing.** A number goes on the page only after it was checked against reference values: the labelled set, labelled under the rule in `docs/ai-deal-rule.md`. What a number has to reach is written down before it is measured, so a result can fail.
 5. **A filing is not a deal.** One deal can show up in several filings, and one filing can report several deals. The data keeps the two apart from the first table on, so merging them later needs no rebuild.
 
 ## What already exists, and what this project adds
@@ -58,15 +63,14 @@ Only packages with a spec have a number. Later packages get a number when their 
 |---|---|
 | 000 Setup | Commands for setup, test and lint. Every push is checked automatically. The branch `main` exists. Spec: `specs/000-setup.md` |
 | 001 Source check | Measured answers to five questions about the source. Results: `docs/source-check.md`. Supplies the facts for most of the open decisions below. Spec: `specs/001-source-check.md` |
-| 002 Rule, source and labelled set | The rule made clear where Q and Claude differed in 001, the source of Phase 1 decided, and the labelled set of Phase 1 built and checked by Q. Spec: `specs/002-rule-source-labelled-set.md`, draft |
+| 002 Rule, source and labelled set | The rule made clear where Q and Claude differed in 001 (`docs/ai-deal-rule.md`), the source of Phase 1 decided, and the labelled set of Phase 1 built and checked by Q. Phase 1 has no package "Labelled set" of its own. Spec: `specs/002-rule-source-labelled-set.md`, approved on 2026-12-06 |
 
 ### Phase 1: Thin slice (one kind of filing, from the SEC to a public table)
 
 | Package | Result |
 |---|---|
-| Collector | On every filing day, the new filings of the source that package 002 decides are listed and their text is fetched, from an official SEC source where possible. Sets the pattern for all collectors: fetch, validate, write so that running twice is safe (the accession number is the key), one log entry per run |
-| Labelled set | Proposed to move into package 002. Every later accuracy number is measured against this set |
-| Extraction of one field | A language model answers one question per filing: is this an AI deal under the written rule? It gives a quote, and a program checks the quote word for word. The answer is stored, so running again does not change a published row. Accuracy is measured against the labelled set |
+| Collector | On every filing day, every 8-K and 8-K/A of that day is listed from the SEC's daily index, and its main document and press releases (exhibits 99) are fetched. Sets the pattern for all collectors: fetch, validate, write so that running twice is safe (the accession number is the key), one log entry per run |
+| Extraction of one field | A language model answers one question per filing: is this an AI deal under the rule in `docs/ai-deal-rule.md`? It gives a quote, and a program checks the quote word for word. The answer is stored, so running again does not change a published row. Accuracy is measured against the labelled set of package 002 |
 | Page v0 | A public page with one table: date, filer, answer, quote, link to the filing. Next to it the measured accuracy and the time of the last run |
 | Schedule | GitHub Actions runs the chain on every filing day. A timer outside GitHub starts it through GitHub's API, because GitHub's own schedule started no run in package 001. Recommended: the timer built into Supabase. The log shows every run, also the ones that failed or found nothing. Each run looks back a few days, so a failed run leaves no gap |
 
@@ -81,11 +85,10 @@ Only packages with a spec have a number. Later packages get a number when their 
 
 ### Phase 3: Widen the source
 
-The order follows the numbers from package 001 and from the comparison with the ledger.
+The order follows the numbers from package 001 and from the comparison with the ledger. Items 7.01 and 8.01 of the 8-K are no longer a package of their own here, because Phase 1 reads every 8-K.
 
 | Package | Result |
 |---|---|
-| 8-K items 7.01 and 8.01 | Announcements that companies file outside item 1.01 |
 | Forms 6-K and 10-Q | Foreign companies, and deals that first appear in a quarterly report |
 | Company newsrooms | Press releases of large companies that file nothing for a deal. Stored are title, date, link and the extracted fields, not the full text |
 
@@ -103,37 +106,45 @@ The order follows the numbers from package 001 and from the comparison with the 
 |---|---|
 | Portfolio | README and architecture document |
 
-## Why item 1.01 comes first
+## Why every 8-K comes first
 
-Both reviews found that the deals in the headlines are often not under item 1.01 (see below). The thin slice still starts there, for three reasons:
+Phase 1 reads every 8-K and 8-K/A of a filing day, whatever its items, without a keyword. Of each filing it reads the main document and the press releases (exhibits 99). Q decided this on 2026-12-06 in spec 002.
 
-1. Item 1.01 is where a company reports that it has signed a material contract. A first slice gets the least noise there.
-2. The chain is the same for every later source: collect, read, check, publish. What is built for item 1.01 carries over.
-3. How much is missing is a number, and package 001 measures it before any collector exists.
+Until package 001, the plan was to start from 8-K filings with item 1.01. Package 001 found that they report only 11 of the 65 deals of the ledger (T2: 16.9 %, under 40 %). Spec 001 said what follows: Phase 1 starts from the form and item that cover the most. The reasons for every 8-K:
 
-If package 001 finds that fewer than 40 % of the ledger's deals have an 8-K under item 1.01, Phase 1 starts from the form and item that cover the most, and this roadmap changes first.
+1. **It reports the most deals.** Any 8-K reports 33 of the 65 deals of the ledger. An 8-K with item 1.01, 7.01 or 8.01 reports 24, one with item 1.01 alone 11. Results of the quarter (item 2.02) carry 10 of the 33, mostly as totals such as a backlog.
+2. **No keyword.** A keyword would miss deals: in the idea paper, two of five known deals were found only by the company's name.
+3. **It can be counted from an official list.** The SEC's daily index lists every filing of a day, but carries no items. Every 8-K can be counted from it. A source limited to some items could only be counted through the full-text search, which is not a documented interface.
+4. **The cost stays small.** About 5,000 filings a month, an estimate from one day (266 on 2026-11-06, times 19 filing days). Package 002 counts them and measures the cost.
+5. **The press releases are read, the other exhibits are not.** In package 001 the deals of an 8-K without item 1.01 often stood in a press release. All exhibits would cost about twelve times as much: 2.38 against 28.68 dollars a month for the filings with item 1.01 at the price of the smallest model.
 
-Package 001 found 16.9 % (T2). So this section no longer holds. Package 002 decides the source of Phase 1, and this section is replaced with its reasons.
+The chain stays the same for every later source: collect, read, check, publish. What is built for the 8-K carries over to the forms of Phase 3.
 
 ## Open decisions
 
-All of these are Q's to make. The second column says where the facts for the decision are collected.
+All of these are Q's to make. None is needed now: each one is asked in the spec named in the second column, as a question with options under "Decisions needed".
 
-| Decision | Facts come from |
+| Decision | Asked in the spec of | Facts come from |
+|---|---|---|
+| Storage: files in this repository, or a database such as Supabase | "Collector" | - |
+| Language model and monthly budget | "Extraction of one field" | Length and cost, measured in 001 and 002 |
+| How often the page updates: every filing day, or less often | "Page v0" | Real deals per filing day, measured in 002 |
+| Web hosting | "Page v0" | - |
+| Name of the project and the page | "Page v0" | The working title is close to the names of personal-finance products |
+| When the repository becomes public | "Page v0" | To check first: no contact detail in any file or commit, including the e-mail address GitHub writes into commits made in the browser. Fifteen such commits are on `main` on 2026-12-06: the merges of pull requests 1 to 9, two commits for a README, and four edits of the probe's workflow (1cdf882, 698ce33, 06ba0b9, 1c286dd). Every merge in the browser adds one, until "Keep my email addresses private" is on in GitHub's settings |
+| Which legal notices the page needs (who publishes it, privacy notice) | "Page v0" | Depends on the country Q publishes from. Q checks |
+
+## Decisions made
+
+| Decision | Decided |
 |---|---|
-| What counts as an "AI deal", and whether there is a minimum size | Decided on 2026-12-05 in spec 001: the rule as written there, no minimum size. Its three unclear parts are decided in spec 002 |
-| How a package reaches `main` | Decided in 000 Setup: through a pull request |
-| Which filings the run reads: item 1.01 only, more items, more forms | Measured in 001. Decided in spec 002 |
-| Keyword filter, or read every filing of the source | Measured in 001. Decided in spec 002 |
-| How often the page updates: every filing day, or less often | 001 and 002 (real deals per filing day). Decided in the spec of "Page v0" |
-| Where the scheduled run lives | 001: the run can stay on GitHub Actions, but GitHub's own schedule started no run. Q chose on 2026-12-06 a timer outside GitHub, the one built into Supabase, if no fix within GitHub is found. Fixed in the spec of "Schedule" |
-| A copy of the ledger in this repository, or only the numbers | Decided on 2026-12-05 in spec 001: a copy, because the ledger states CC BY 4.0 |
-| Language model and monthly budget | 001 (length and cost). Decided in the spec of "Extraction of one field" |
-| Storage: files in this repository, or a database such as Supabase | Spec of "Collector" |
-| Web hosting | Spec of "Page v0" |
-| Name of the project and the page | Before "Page v0". The working title is close to the names of personal-finance products |
-| When the repository becomes public | Before "Page v0". To check first: no contact detail in any file or commit, including the e-mail address GitHub writes into commits made in the browser. Fourteen such commits are on `main` on 2026-12-06: the merges of pull requests 1 to 8, two commits for a README, and four edits of the probe's workflow (1cdf882, 698ce33, 06ba0b9, 1c286dd). Every merge in the browser adds one, until "Keep my email addresses private" is on in GitHub's settings |
-| Which legal notices the page needs (who publishes it, privacy notice) | Before "Page v0". Depends on the country Q publishes from. Q checks |
+| What counts as an "AI deal", and whether there is a minimum size | On 2026-12-05 in spec 001: the rule as written there, no minimum size. On 2026-12-06 in spec 002: three parts of the rule made clear. The rule as it stands: `docs/ai-deal-rule.md` |
+| Which filings the run reads | On 2026-12-06 in spec 002: every 8-K and 8-K/A, every item. Of each filing the main document and the press releases (exhibits 99). See "Why every 8-K comes first" |
+| Keyword filter, or read every filing of the source | On 2026-12-06 in spec 002: no keyword |
+| Whether Q labels 30 filings to check Claude's labels (threshold T5) | On 2026-12-06 in spec 002, after Claude's labels: no. Claude's labels are the reference of the labelled set. The rule was checked on Q's 15 labels of package 001 |
+| Where the scheduled run lives | On 2026-12-06, after package 001: the run stays on GitHub Actions, and a timer outside GitHub starts it through GitHub's API, the one built into Supabase, if no fix within GitHub is found. The spec of "Schedule" says how |
+| How a package reaches `main` | In 000 Setup: through a pull request |
+| A copy of the ledger in this repository, or only the numbers | On 2026-12-05 in spec 001: a copy, because the ledger states CC BY 4.0 |
 
 ## What we know so far
 

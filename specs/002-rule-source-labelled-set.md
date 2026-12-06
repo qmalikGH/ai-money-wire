@@ -149,6 +149,8 @@ No threshold for the expected "yes" per filing day: how often the page updates i
 
 Decided by Q on 2026-12-06: T5 as written, 16 or more of 20.
 
+Decided by Q on 2026-12-06, after Claude's labels: T5 is not measured, and Q does not label his 30 filings. Q found that in package 001 he had labelled very strictly and partly not correctly, so the agreement of T3 was probably higher than 11 of 15. Claude's labels are the reference of the labelled set. Instead of T5, the numbers file compares them with Q's 15 labels of package 001.
+
 ### Other decisions
 
 | Decision | Recommended | Reason | Alternative |
@@ -164,6 +166,8 @@ Decided by Q on 2026-12-06: the recommended choice in every row.
 ## Open questions
 
 1. Does Q have about one hour for his 30 labels within two days of approving this spec? If not, the package waits for them.
+
+   Answered by Q on 2026-12-06: he has no time now, and his 30 labels are dropped (see "Thresholds"). The package does not wait.
 
 ## New concepts
 

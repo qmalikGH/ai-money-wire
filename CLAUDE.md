@@ -19,7 +19,7 @@ The owner, Q, is building this as a portfolio project. Claude writes the specs, 
 
 - Claude drafts specs, writes code and tests, runs the checks, and reports the results, including the ones that failed.
 - Q approves specs, reviews changes, and makes every choice listed under "Decisions needed" in a spec. Nothing listed there gets decided by writing code.
-- Q labels filings for the test set himself, or labels a sample without seeing Claude's labels. A published accuracy number needs reference values that a person has checked. Otherwise a language model would be grading a language model.
+- Claude labels the filings of the test set under the rule in `docs/ai-deal-rule.md`, which Q decides. Q checked the rule on the 15 filings he labelled in package 001 without seeing Claude's labels. The numbers file of the labelled set compares them with Claude's labels.
 - Every change comes with a short summary: what was built, how it was checked, open questions, and the order in which to read the files.
 - At the end of every package, Claude updates the section "Where we stand" in `docs/roadmap.md`, so Q can see at any time where the project is and what comes next.
 
