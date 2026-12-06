@@ -193,6 +193,8 @@ Decided by Q on 2026-12-06: the recommended choice, with two additions. Each pla
 
 Decided by Q on 2026-12-06, after the approval and before the first answer: in the cloud session the key lives in the environment variable `ANTHROPIC_API_KEY` in the settings of the cloud environment. The form that Claude was to open cannot save a key for `api.anthropic.com`, and the environment's network adds no key to requests to it. This replaces the recommended row "Where the key lives in the cloud session" and the step "save it in the form" of Q's part. Every command in a session of the environment can read the variable. No program prints the key or writes it to a file or a log. The key is the cloud environment's own, with a small amount for testing, and Q revokes it at the end of the package. The address `api.anthropic.com` answered from the cloud session without a change to the network.
 
+Decided by Q on 2026-12-06, before the first answer: in the settings of the cloud environment the key is named `MONEY_MAP_API_KEY`. This replaces the name `ANTHROPIC_API_KEY` in the decision above. A cloud session did not receive a variable of that name, likely because Claude Code uses it for its own sign-in. A new session receives `MONEY_MAP_API_KEY`; a session that only resumed after the change does not. The programs still read `ANTHROPIC_API_KEY`, and `.env` on Q's machine keeps that name. In a cloud session each run starts with `ANTHROPIC_API_KEY="$MONEY_MAP_API_KEY"` before the command, so the shell hands the key to the program without showing it.
+
 ### Other decisions
 
 | Decision | Recommended | Reason | Alternative |

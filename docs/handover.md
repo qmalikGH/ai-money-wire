@@ -2,24 +2,25 @@
 
 The state of unfinished work, for the next session. Read it after `CLAUDE.md` and before the spec it names. It changes when a session ends with work left over, and it is deleted when that work is merged.
 
-State on 2026-12-06, 18:30 UTC.
+State on 2026-12-06, 18:50 UTC.
 
 ## Where things stand
 
 - **Packages 001 to 003** are done and on `main` (pull requests 7, 10 and 11).
 - **Package 004, Extraction of one field:** `specs/004-extraction.md` is approved. Every decision is in its "Decided by Q" lines, the last one about the key. The programs and their tests are built in `extraction/` and `tests/test_extraction.py`. No model has answered yet.
 - **Branch:** `claude/affectionate-curie-bg054z`. Not yet on `main`. A new cloud session gets another branch name: Q names this one, and the session works on it.
-- **The key:** Q saved `ANTHROPIC_API_KEY` as an environment variable in the settings of the cloud environment "ai-money-map", with a small amount for testing. The session that built the code started before that and could not read it. A new session reads it. Check that it is set without printing it: `test -n "$ANTHROPIC_API_KEY" && echo set`. The address `api.anthropic.com` is reachable without a change to the network.
+- **The key:** the settings of the cloud environment "ai-money-map" hold it as `MONEY_MAP_API_KEY`, with a small amount for testing (the last "Decided by Q" line under "The service, the key and the data sent" in the spec). A variable named `ANTHROPIC_API_KEY` never reached a session. A new session receives `MONEY_MAP_API_KEY`; a test session at 18:43 UTC confirmed it. A session that only resumed after the change does not. Check it without printing it: `test -n "$MONEY_MAP_API_KEY" && echo set`. The programs read `ANTHROPIC_API_KEY`, so every run of `extraction.answer` in a cloud session starts with `ANTHROPIC_API_KEY="$MONEY_MAP_API_KEY"`, as in the commands below. The address `api.anthropic.com` is reachable without a change to the network.
+- **Nothing sent yet:** no session has sent a request to the model or fetched a filing for this package. `extraction/data` does not exist yet.
 - **The instructions** in `extraction/instructions.md` are a draft that the check already accepts (the rule and the seven readings word for word). They may change after the trial, and not after the first answer of the measurement set.
 
 ## Next
 
 The plan Q approved on 2026-12-06. Commit and push after each step with data.
 
-1. **Trial:** `.venv/bin/python -m extraction.answer haiku trial`. 5 filings of 2026-12-01. Its answers stay in `extraction/cache`, its run in `extraction/data/runs.csv`. Read the answers and the tokens out. If the tokens point to a cost of the package above 60 dollars, stop and ask Q. If the instructions need a change, make it now, then commit them before the measurement (criteria 1 and 2 compare the commit times).
-2. **Measurement:** `.venv/bin/python -m extraction.answer haiku measurement-set`, 332 filings. Then read every quote of a "yes" and a "borderline". A quote that names a person: `.venv/bin/python -m extraction.withhold measurement-set <accession> haiku`. Commit. Run the same command again for failed answers.
+1. **Trial:** `ANTHROPIC_API_KEY="$MONEY_MAP_API_KEY" .venv/bin/python -m extraction.answer haiku trial`. 5 filings of 2026-12-01. Its answers stay in `extraction/cache`, its run in `extraction/data/runs.csv`. Read the answers and the tokens out. If the tokens point to a cost of the package above 60 dollars, stop and ask Q. If the instructions need a change, make it now, then commit them before the measurement (criteria 1 and 2 compare the commit times).
+2. **Measurement:** `ANTHROPIC_API_KEY="$MONEY_MAP_API_KEY" .venv/bin/python -m extraction.answer haiku measurement-set`, 332 filings. Then read every quote of a "yes" and a "borderline". A quote that names a person: `.venv/bin/python -m extraction.withhold measurement-set <accession> haiku`. Commit. Run the same command again for failed answers.
 3. **Choice:** `.venv/bin/python -m extraction.report`, then read "The choice of the model" in `docs/extraction-numbers.md`. If Haiku passes T6, T7 and T8 at 25 dollars a month or less, it answers December. If it does not pass, the second round: Sonnet and Opus, each the trial first, the instructions unchanged. If only models above 25 dollars pass, Q decides.
-4. **December:** the chosen model, one run per day: `2026-12-01` to `2026-12-04`, 802 filings. Read the quotes as in step 2, with the day in place of `measurement-set`.
+4. **December:** the chosen model, one run per day: `2026-12-01` to `2026-12-04`, 802 filings, each command started as in step 1. Read the quotes as in step 2, with the day in place of `measurement-set`.
 5. **Close:** run the report, write `docs/extraction.md` (the answers in words, the method, what was not measured), run `.venv/bin/python -m extraction.check` until every line ends in `ok`, run the report again (no change). Update "Where we stand" in `docs/roadmap.md` and the Stack line in `CLAUDE.md` with the chosen model. Delete `extraction/cache` and this file. Remind Q to revoke the key of the cloud environment. Give Q the summary with the order in which to read the files.
 
 ## What helps

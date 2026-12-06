@@ -4,8 +4,9 @@ The requests of a run go out together through the Batch API, at half the
 usual price. A batch is answered within 24 hours, mostly within an hour.
 
 The key comes from the environment variable ANTHROPIC_API_KEY: on Q's machine
-from .env, in the cloud session from the settings of the cloud environment.
-A program that finds the variable empty sends nothing. No program prints the
+from .env. In the cloud session the settings of the cloud environment hold it
+as MONEY_MAP_API_KEY, and the command that starts a run hands it on under this
+name (see .env.example). A program that finds the variable empty sends nothing. No program prints the
 key or writes it to a file or a log.
 """
 
