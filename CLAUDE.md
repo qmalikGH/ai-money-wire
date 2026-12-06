@@ -67,7 +67,7 @@ Filings are public, but they contain names of people, and some contain contact d
 - Python for collecting, extracting and measuring
 - Checks and scheduled runs: GitHub Actions. A timer outside GitHub starts the scheduled runs (see "Schedule" in `docs/roadmap.md`)
 - Storage: files in this repository, decided in package 003. The Collector writes one file of filings per month
-- Language model: a Claude model through Anthropic's API, with the Batch API, decided in `specs/004-extraction.md`. Which model, is decided by the measurement of package 004. Web hosting is asked in the spec of "Page v0". See "Open decisions" in `docs/roadmap.md`
+- Language model: Claude Haiku 5.5 through Anthropic's Batch API, decided in `specs/004-extraction.md` and chosen by the measurement of package 004 (`docs/extraction.md`). Web hosting is asked in the spec of "Page v0". See "Open decisions" in `docs/roadmap.md`
 
 ## Layout
 
