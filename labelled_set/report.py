@@ -30,6 +30,7 @@ from source_check.report import (
 NUMBERS_PATH = Path("docs") / "labelled-set-numbers.md"
 PRICES_PATH = Path("source_check") / "data" / "prices.csv"
 LABELS_001_PATH = Path("source_check") / "data" / "labels_claude.csv"
+LABELS_Q_001_PATH = Path("source_check") / "data" / "labels_q.csv"
 
 LABELS = ("yes", "borderline", "no")
 OUTPUT_TOKENS = 300
@@ -213,16 +214,34 @@ def length_part(
     return lines
 
 
-# Spec 002, "Thresholds": Q decided on 2026-12-06 not to label his 30 filings
-AGREEMENT_PART = [
-    "## Agreement with Q (threshold T5)",
-    "",
-    (
-        "Not measured. Q decided on 2026-12-06, after Claude's labels, not to label "
-        'his 30 filings (spec 002, "Thresholds"). Claude\'s labels are the '
-        "reference of the set, without a check by a person."
-    ),
-]
+def q_part(labels: dict[str, str], q_labels_001: dict[str, str]) -> list[str]:
+    """Q's 15 labels of package 001 next to Claude's labels of this set.
+
+    Spec 002, "Thresholds": Q decided on 2026-12-06 not to label his 30
+    filings, so T5 is not measured. His 15 filings of package 001 are all in
+    part P, so Claude labelled them again under the rule of version 2.
+    """
+    differ = sorted(a for a in q_labels_001 if q_labels_001[a] != labels[a])
+    same = len(q_labels_001) - len(differ)
+    lines = [
+        "## Q's 15 labels of package 001 (instead of threshold T5)",
+        "",
+        (
+            "T5 is not measured: Q decided on 2026-12-06 not to label his 30 "
+            'filings (spec 002, "Thresholds"). Q labelled 15 filings in package '
+            f"001 without seeing Claude's labels (`{LABELS_Q_001_PATH.as_posix()}`). "
+            f"Claude's labels of this set give the same label to {same} of "
+            f"{len(q_labels_001)} of them."
+        ),
+        "",
+        "| Filing | Q, package 001 | Claude, this set |",
+        "|---|---|---|",
+    ]
+    for accession in differ:
+        lines.append(
+            f"| {accession} | {q_labels_001[accession]} | {labels[accession]} |"
+        )
+    return lines
 
 
 def build_report() -> str:
@@ -230,6 +249,9 @@ def build_report() -> str:
     labelled_set = read_rows(SET_PATH)
     labels = {row["accession"]: row["label"] for row in read_rows(LABELS_CLAUDE_PATH)}
     labels_001 = {row["accession"]: row["label"] for row in read_rows(LABELS_001_PATH)}
+    q_labels_001 = {
+        row["accession"]: row["label"] for row in read_rows(LABELS_Q_001_PATH)
+    }
     cut = read_rows(CUT_PATH)
     characters = {row["accession"]: int(row["characters"]) for row in cut}
     ai_words = {row["accession"]: row["ai_word"] == "yes" for row in cut}
@@ -250,7 +272,7 @@ def build_report() -> str:
         part_k_part(labelled_set, labels),
         part_p_part(labelled_set, labels, labels_001),
         length_part(labelled_set, characters, read_rows(PRICES_PATH), len(source)),
-        AGREEMENT_PART,
+        q_part(labels, q_labels_001),
     ]
     return "\n\n".join("\n".join(part) for part in parts) + "\n"
 

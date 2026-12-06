@@ -59,10 +59,12 @@ def test_a_no_with_a_quote_is_reported():
 # The report program
 
 
-def test_the_report_says_that_t5_is_not_measured():
-    assert (
-        "## Agreement with Q (threshold T5)\n\nNot measured." in report.build_report()
-    )
+def test_q_labels_of_package_001_are_compared_with_the_labels_now():
+    labels = {"a": "yes", "b": "no", "c": "borderline"}
+    q_labels_001 = {"a": "yes", "b": "borderline", "c": "borderline"}
+    lines = report.q_part(labels, q_labels_001)
+    assert "give the same label to 2 of 3 of them" in lines[2]
+    assert lines[-1] == "| b | borderline | no |"
 
 
 def test_part_p_counts_the_labels_that_differ_from_package_001():

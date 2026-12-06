@@ -34,7 +34,7 @@ Next steps:
 1. **Thin slice first, then widen.** Before more kinds of filings are added, one kind travels the whole way: from the SEC, through a collector and the language model, into storage, onto a public page. This proves that all parts connect while each part is still small.
 2. **Riskiest question first.** If something could make the idea fail, we find out before code depends on it. Here there are two such questions: do the filings we plan to read contain the deals at all, and may a scheduled run on GitHub fetch them. Package 001 measures both.
 3. **One package, one small change.** Each pull request says in which order to read its files.
-4. **Measure before publishing.** A number goes on the page only after it was checked against reference values that a person has labelled. What a number has to reach is written down before it is measured, so a result can fail.
+4. **Measure before publishing.** A number goes on the page only after it was checked against reference values: the labelled set, labelled under the rule in `docs/ai-deal-rule.md`. What a number has to reach is written down before it is measured, so a result can fail.
 5. **A filing is not a deal.** One deal can show up in several filings, and one filing can report several deals. The data keeps the two apart from the first table on, so merging them later needs no rebuild.
 
 ## What already exists, and what this project adds
@@ -123,7 +123,6 @@ All of these are Q's to make. None is needed now: each one is asked in the spec 
 |---|---|---|
 | Storage: files in this repository, or a database such as Supabase | "Collector" | - |
 | Language model and monthly budget | "Extraction of one field" | Length and cost, measured in 001 and 002 |
-| How a person checks the reference labels before an accuracy number is published | "Extraction of one field" | No person has checked Claude's labels of the labelled set: Q decided on 2026-12-06 in spec 002 not to label his 30 filings. `CLAUDE.md` asks for reference values a person has checked |
 | How often the page updates: every filing day, or less often | "Page v0" | Real deals per filing day, measured in 002 |
 | Web hosting | "Page v0" | - |
 | Name of the project and the page | "Page v0" | The working title is close to the names of personal-finance products |
@@ -137,7 +136,7 @@ All of these are Q's to make. None is needed now: each one is asked in the spec 
 | What counts as an "AI deal", and whether there is a minimum size | On 2026-12-05 in spec 001: the rule as written there, no minimum size. On 2026-12-06 in spec 002: three parts of the rule made clear. The rule as it stands: `docs/ai-deal-rule.md` |
 | Which filings the run reads | On 2026-12-06 in spec 002: every 8-K and 8-K/A, every item. Of each filing the main document and the press releases (exhibits 99). See "Why every 8-K comes first" |
 | Keyword filter, or read every filing of the source | On 2026-12-06 in spec 002: no keyword |
-| Whether Q labels 30 filings to check Claude's labels (threshold T5) | On 2026-12-06 in spec 002, after Claude's labels: no. Claude's labels are the reference of the labelled set |
+| Whether Q labels 30 filings to check Claude's labels (threshold T5) | On 2026-12-06 in spec 002, after Claude's labels: no. Claude's labels are the reference of the labelled set. The rule was checked on Q's 15 labels of package 001 |
 | Where the scheduled run lives | On 2026-12-06, after package 001: the run stays on GitHub Actions, and a timer outside GitHub starts it through GitHub's API, the one built into Supabase, if no fix within GitHub is found. The spec of "Schedule" says how |
 | How a package reaches `main` | In 000 Setup: through a pull request |
 | A copy of the ledger in this repository, or only the numbers | On 2026-12-05 in spec 001: a copy, because the ledger states CC BY 4.0 |

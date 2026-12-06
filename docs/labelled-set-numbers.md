@@ -83,6 +83,11 @@ Cost of one month in dollars: the mean cost of a filing of part R times the 6,25
 | Claude Sonnet 5.5 | 2026-11-03 | 0.0206 | 128.90 |
 | Claude Opus 5.5 | 2026-11-03 | 0.0412 | 257.81 |
 
-## Agreement with Q (threshold T5)
+## Q's 15 labels of package 001 (instead of threshold T5)
 
-Not measured. Q decided on 2026-12-06, after Claude's labels, not to label his 30 filings (spec 002, "Thresholds"). Claude's labels are the reference of the set, without a check by a person.
+T5 is not measured: Q decided on 2026-12-06 not to label his 30 filings (spec 002, "Thresholds"). Q labelled 15 filings in package 001 without seeing Claude's labels (`source_check/data/labels_q.csv`). Claude's labels of this set give the same label to 13 of 15 of them.
+
+| Filing | Q, package 001 | Claude, this set |
+|---|---|---|
+| 0001193125-26-478564 | borderline | no |
+| 0001213900-26-122707 | no | borderline |

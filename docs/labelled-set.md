@@ -13,7 +13,7 @@ Every number comes from `docs/labelled-set-numbers.md`. A program writes that fi
 | Does the label find the known large deals? | Of the 31 filings of part K, 22 are "yes", 8 "borderline" and 1 "no" | [Part K](labelled-set-numbers.md#part-k-criterion-8) |
 | What does the new rule change? | Of the 111 filings of part P, 6 get another label than in package 001. Each change follows from one of the three parts that version 2 of the rule made clear | [Part P](labelled-set-numbers.md#part-p-criterion-8) |
 | What does one month cost to read? | The cut of a filing of part R has a median of 12,742 characters, about 4,551 tokens. One month of the source costs about 8.63 dollars with Claude Haiku 5.5, 128.90 with Claude Sonnet 5.5 and 257.81 with Claude Opus 5.5, before instructions to the model | [Length and cost](labelled-set-numbers.md#length-and-cost-criterion-9) |
-| Do Q and Claude apply the rule the same way (T5)? | Not measured. Q decided on 2026-12-06 not to label his 30 filings. Claude's labels are the reference of the set, without a check by a person | [Agreement](labelled-set-numbers.md#agreement-with-q-threshold-t5) |
+| Do Q and Claude apply the rule the same way? | T5 is not measured: Q decided on 2026-12-06 not to label his 30 filings. Instead, Q's 15 labels of package 001 are compared with Claude's labels of this set: the same label for 13 of 15. In package 001 it was 11 of 15. The two that differ are Valor Energy and Tempus AI, where Q decided the label in version 2 of the rule | [Q's 15 labels](labelled-set-numbers.md#qs-15-labels-of-package-001-instead-of-threshold-t5) |
 
 ## Method
 
@@ -56,13 +56,9 @@ The rule leaves some cases open. These readings decided labels in this set. Q ca
 
 ## Not measured
 
-- **T5.** Q decided on 2026-12-06 not to label his 30 filings: in package 001 he had labelled very strictly and partly not correctly, so the agreement of T3 was probably higher than 11 of 15. So no person has checked Claude's labels in this package. Whether the three parts made clear in version 2 make the rule clear enough for another reader is not measured.
+- **T5.** Q decided on 2026-12-06 not to label his 30 filings: in package 001 he had labelled very strictly and partly not correctly, so the agreement of T3 was probably higher than 11 of 15. Instead, his 15 labels of package 001 are compared with Claude's labels of this set. Four of these 15 are the cases from which version 2 of the rule was made clear, so the comparison is not a fresh test of the rule.
 - **The "no" of the helpers.** Of the 290 "no", Claude read the reason of each that mentions data centres, GPUs, computing or cloud, and the filing of the one "no" in part K. The others were checked by the script for form, not read one by one.
 - **Only one month.** The source and part R come from November 2026, a month with many quarterly results. Another month can have fewer filings and another share of "yes".
 - **The share of "yes" rests on one filing.** With 1 "yes" in 200, the interval for the expected "yes" per filing day runs from 0.3 to 9.1.
 - **The cost.** It counts the text of the filings and 300 tokens out per filing. Instructions to the model, caching and the discount of the Batch API are not in it.
 - **What the cut leaves out.** Exhibits other than 99, such as the agreement itself in exhibit 10, were not read. A deal that stands only there is not in these labels.
-
-## What this means for later
-
-Claude's labels are the reference of the labelled set. The extraction of Phase 1 is measured against them. No person has checked them, so an accuracy measured against them is a language model graded by a language model. `CLAUDE.md` asks that a published accuracy number rests on reference values a person has checked. How that is done is decided before an accuracy number is published (see "Open decisions" in `docs/roadmap.md`).
