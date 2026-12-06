@@ -1,3 +1,6 @@
 run,day,listed,fetched,failed,requests,note
 collect-20261206T161852Z,2026-12-01,216,216,0,218,all fetched
 collect-20261206T162425Z,2026-12-01,216,0,0,0,"day complete, nothing to fetch"
+collect-20261206T162428Z,2026-12-02,164,164,0,166,all fetched
+collect-20261206T162815Z,2026-12-03,219,219,0,221,all fetched
+collect-20261206T163322Z,2026-12-04,203,203,0,205,all fetched
