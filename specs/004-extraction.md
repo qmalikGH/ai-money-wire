@@ -1,6 +1,6 @@
 # 004 Extraction of one field
 
-Status: draft
+Status: approved
 
 ## Goal
 
