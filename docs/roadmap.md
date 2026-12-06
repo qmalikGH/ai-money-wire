@@ -13,7 +13,7 @@ State on 2026-12-06. This section is updated at the end of every package.
 | Phase | Package | State |
 |---|---|---|
 | 0 | 000 Setup | Done |
-| 0 | 001 Source check | Done. Results in `docs/source-check.md`. Pull request 7 waits for Q's merge |
+| 0 | 001 Source check | Done, on `main` since 2026-12-06 (pull request 7). Results in `docs/source-check.md` |
 | 0 | 002 Rule, source and labelled set | Spec approved on 2026-12-06 (`specs/002-rule-source-labelled-set.md`). Source A: every 8-K, every item, no keyword. Work starts on the branch `claude/determined-wright-ft06xt`, state in `docs/handover.md` |
 | 1 | Collector, Extraction of one field, Page v0, Schedule | Not started. The storage (a database such as Supabase, or files in this repository) is decided in the spec of "Collector". The language model is set up in "Extraction of one field". Until "Schedule", every run is started by hand |
 
@@ -26,9 +26,8 @@ What package 001 changed in the plan (details in `docs/source-check.md`):
 
 Next steps:
 
-1. Q merges pull request 7. Package 001 is then on `main`.
-2. Package 002: the rule as a document of its own, the size of the source, the labelled set. Q labels 30 filings, about one hour.
-3. Phase 1 starts with the spec of "Collector".
+1. Package 002: the rule as a document of its own, the size of the source, the labelled set. Q labels 30 filings, about one hour.
+2. Phase 1 starts with the spec of "Collector".
 
 ## Principles
 
@@ -133,7 +132,7 @@ All of these are Q's to make. The second column says where the facts for the dec
 | Storage: files in this repository, or a database such as Supabase | Spec of "Collector" |
 | Web hosting | Spec of "Page v0" |
 | Name of the project and the page | Before "Page v0". The working title is close to the names of personal-finance products |
-| When the repository becomes public | Before "Page v0". To check first: no contact detail in any file or commit, including the e-mail address GitHub writes into commits made in the browser. Ten such commits exist on 2026-12-06: the six merges of pull requests, two commits for a README, and two for the probe (1cdf882 on `main`, 698ce33 on the branch of 001) |
+| When the repository becomes public | Before "Page v0". To check first: no contact detail in any file or commit, including the e-mail address GitHub writes into commits made in the browser. Fourteen such commits are on `main` on 2026-12-06: the merges of pull requests 1 to 8, two commits for a README, and four edits of the probe's workflow (1cdf882, 698ce33, 06ba0b9, 1c286dd). Every merge in the browser adds one, until "Keep my email addresses private" is on in GitHub's settings |
 | Which legal notices the page needs (who publishes it, privacy notice) | Before "Page v0". Depends on the country Q publishes from. Q checks |
 
 ## What we know so far

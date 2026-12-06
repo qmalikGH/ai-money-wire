@@ -2,13 +2,13 @@
 
 The state of unfinished work, for the next session. Read it after `CLAUDE.md` and before the spec it names. It changes when a session ends with work left over, and it is deleted when that work is merged.
 
-State on 2026-12-06, 14:45 UTC.
+State on 2026-12-06, 14:25 UTC.
 
 ## Where things stand
 
-- **Package 001** is done. Its last pull request, 7 (branch `claude/nice-lovelace-zl47by`), waits for Q's merge. This branch holds it already (merge 05696e6). Once pull request 7 is on `main`, run `git fetch origin main && git merge origin/main` here. It should merge without a conflict.
+- **Package 001** is done and on `main` (pull request 7, merged on 2026-12-06). This branch holds `main` as it stands (merge bfae430), so it needs no merge before work starts.
 - **Package 002** (`specs/002-rule-source-labelled-set.md`) is approved: Q chose the recommended option everywhere on 2026-12-06. The spec is the version a review session corrected (branch `claude/confident-brown-218y4r`, merged here in be03fdd): with part P and with T5 as 16 or more of 20. Nothing of the package is built yet.
-- **Branch of package 002:** `claude/determined-wright-ft06xt`. Pull request 8 brought its first commits (the draft spec, the roadmap's "Where we stand") to `main` already.
+- **Branch of package 002:** `claude/determined-wright-ft06xt`. Pull request 8 brought its first commits (the draft spec, the roadmap's "Where we stand") to `main`. The rest is on this branch only: Q's corrections of the spec, its approval, this handover, the rule in `CLAUDE.md` to run `git fetch` at the start. It reaches `main` with the pull request of package 002.
 - **Open question 1 of the spec:** when Q labels his 30 filings, about one hour. Ask him once his list exists.
 
 ## Order of the work
@@ -30,4 +30,4 @@ As the spec sets it:
 - Labelling in 001: helper agents with the rule quoted word for word, about 8 filings each. A save step checked every label. Claude then read every "yes" and "borderline" itself.
 - The SEC once answered 504 three times for one filing. A run eight minutes later got it.
 - `gh api` works for GitHub's REST interface. `gh pr` and GraphQL are refused.
-- 12 commits made in the browser carry Q's e-mail address. Q decides before the repository becomes public whether the history is rewritten. Not part of 002.
+- 14 commits on `main` carry Q's e-mail address: those made in the browser, the merges of pull requests 1 to 8 among them. Each new merge in the browser adds one. Q decides before the repository becomes public whether the history is rewritten. Not part of 002. Check every new commit by hash and kind of address, and never print the address.
