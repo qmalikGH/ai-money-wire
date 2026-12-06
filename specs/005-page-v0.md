@@ -139,6 +139,8 @@ Checked on 2026-12-06, without printing an address:
 
 Not offered: rewriting the history of this repository itself. Its 12 pull requests would keep the old commits readable until GitHub's support removes them.
 
+Decided by Q on 2026-12-06: option B, a copy with the history, without the address. It is the last step of the package: the page is built and reviewed in this repository first, and the copy is made when the page goes out.
+
 ### The legal notice and the privacy notice
 
 From a web search on 2026-12-06. This is not legal advice, and the cloud session could not open the texts of the laws. Q checks.
