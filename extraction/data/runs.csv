@@ -1,0 +1,9 @@
+run,filings,model,listed,answered,failed,sec_requests,tokens_in,tokens_out,cost,note
+answer-20261206T184622Z,trial,haiku,5,5,0,16,272572,90,0.0521,all answered
+answer-20261206T185318Z,measurement-set,haiku,332,332,0,332,5167211,55170,0.3527,all answered
+answer-20261206T190554Z,2026-12-01,haiku,216,216,0,199,2709881,15544,0.25,all answered
+answer-20261206T191314Z,2026-12-02,haiku,164,163,1,164,1762064,10413,0.1108,the next run asks for the failed ones again
+answer-20261206T191908Z,2026-12-03,haiku,219,219,0,219,2383295,7797,0.1619,all answered
+answer-20261206T192643Z,2026-12-04,haiku,203,203,0,203,1698632,8358,0.087,all answered
+answer-20261206T193405Z,2026-12-02,haiku,164,0,1,0,24456,107,0.0012,the next run asks for the failed ones again
+answer-20261206T193548Z,2026-12-02,haiku,164,0,1,0,24456,107,0.0012,the next run asks for the failed ones again
