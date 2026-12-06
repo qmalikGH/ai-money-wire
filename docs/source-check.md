@@ -13,7 +13,7 @@ The answer to question 4 is complete when the probe has ended on 2026-12-08.
 | 1 Counts | The reported numbers hold exactly: 754 documents in 637 filings, 71 of them with item 1.01. Without a keyword, 779 filings of type 8-K with item 1.01 were filed in the month | - | [26](source-check-numbers.md?plain=1#L26), [33](source-check-numbers.md?plain=1#L33) |
 | 2 Real deals | 5 of the 71 filings with item 1.01 report a real AI deal, 12 more are borderline. Not reliable, because the rule is not clear enough | T1: 5 of 19 days, "5 or fewer", not reliable. T3: 11 of 15, "11 or fewer" | [54](source-check-numbers.md?plain=1#L54), [57](source-check-numbers.md?plain=1#L57), [63](source-check-numbers.md?plain=1#L63) |
 | 3 Coverage | 11 of the 65 deals of the ledger (16.9 %) are reported in an 8-K with item 1.01. Any 8-K reports 33 of them (outcomes 1 and 2), any form searched 52 (outcomes 1 to 3) | T2: "under 40 %" | [68](source-check-numbers.md?plain=1#L68), [72 to 74](source-check-numbers.md?plain=1#L72-L74), [78](source-check-numbers.md?plain=1#L78), [80](source-check-numbers.md?plain=1#L80) |
-| 4 Access | From cloud sessions, 882 of 886 requests got status 200. The scheduled runs on GitHub: open | T4: open | [7 to 15](source-check-numbers.md?plain=1#L7-L15) |
+| 4 Access | From cloud sessions, 883 of 887 requests got status 200. The scheduled runs on GitHub: open | T4: open | [7 to 15](source-check-numbers.md?plain=1#L7-L15) |
 | 5 Length and cost | The main document of a filing with item 1.01 has a median of 13,760 characters, about 3,440 to 4,914 tokens. Reading all 779 filings of a month with Claude Haiku 5.5 costs 0.43 dollars for the main documents and 28.68 dollars with all exhibits | - | [33](source-check-numbers.md?plain=1#L33), [109](source-check-numbers.md?plain=1#L109), [123](source-check-numbers.md?plain=1#L123), [143 to 147](source-check-numbers.md?plain=1#L143-L147) |
 
 What follows from the thresholds is decided by Q in the specs after this package. See "What the thresholds say" at the end.
@@ -111,7 +111,7 @@ Each deal got the first of the five outcomes in the spec that fits. A filing rep
 
 The probe is a temporary GitHub workflow. Each run sends one request to each of the three SEC hosts (`www.sec.gov`, `data.sec.gov`, `efts.sec.gov`) and is green only if all three answer with status 200. Counted for T4 are the runs that the schedule started. Runs started by a push to a branch, to test the workflow, are not counted.
 
-**Answer, cloud sessions.** 886 requests in 15 runs ([line 7](source-check-numbers.md?plain=1#L7)). 882 got status 200 ([lines 11 to 15](source-check-numbers.md?plain=1#L11-L15)). One request to the full-text search got 500 and was answered in a later run. One full submission, 0001213900-26-116431, got 504 three times on 2026-12-06, when the filings with a quote were fetched again for the quote check.
+**Answer, cloud sessions.** 887 requests in 16 runs, 883 of them with status 200 ([line 7](source-check-numbers.md?plain=1#L7), [lines 11 to 15](source-check-numbers.md?plain=1#L11-L15)). One request to the full-text search got 500 and was answered in a later run. One full submission, 0001213900-26-116431, got 504 three times on 2026-12-06, when the filings with a quote were fetched again for the quote check, and 200 on the fourth try, in a run eight minutes later.
 
 **Answer, the probe on GitHub.** Open until the probe has ended.
 
