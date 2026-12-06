@@ -30,7 +30,7 @@ The full-text search is not a documented interface of the SEC. It was used here 
 
 ## 2 Real deals
 
-**Method.** The rule for a real AI deal is in the spec. Q approved it on 2026-12-05, before the first label. Claude labelled all 71 filings of group A and 40 filings drawn from group B with the seed 20261205. Every "yes" and "borderline" has a quote of at most 30 words, and a program found each quote word for word in its filing. Q labelled 15 of these filings, 10 from group A and 5 from the sample of group B. Claude's labels were committed first (e02a9ca), Q's after them (4d8272e). That Q did not open Claude's labels before labelling rests on his word.
+**Method.** The rule for a real AI deal is in the spec. Q approved it on 2026-12-05, before the first label. Claude labelled all 71 filings of group A and 40 filings drawn from group B with the seed 20261205. Every "yes" and "borderline" has a quote of at most 30 words, and a program found each quote word for word in its filing. Q labelled 15 of these filings, 10 from group A and 5 from the sample of group B. Claude's labels were committed first (fc4c933), Q's after them (5361484). That Q did not open Claude's labels before labelling rests on his word.
 
 **Answer.**
 
