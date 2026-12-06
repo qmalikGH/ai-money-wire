@@ -28,6 +28,7 @@ The owner, Q, is building this as a portfolio project. Claude writes the specs, 
 - Never commit to `main`.
 - One branch per package. A cloud session is given its branch name. If Q names another branch, that one is used. The package number goes at the start of each commit message, for example `001: count November filings`.
 - Small commits with messages that say what changed and why.
+- At the start of a session, run `git fetch` and `git branch -r`. Another session may have pushed work that `main` lacks, as the review of spec 002 did on 2026-12-06. Ask Q before building on it or leaving it out.
 - A package reaches `main` through a pull request. Claude pushes the branch. Q reads the files or the changes, then opens and merges the pull request, or tells Claude to open it.
 - GitHub runs the tests and the linter on every push. A pull request shows the result for its newest commit.
 - Commits made in GitHub's web editor carry the e-mail address of Q's account, unless "Keep my email addresses private" is on in GitHub's settings. Before Claude pushes, it checks the author and committer of every new commit, and tells Q if one carries a personal address.

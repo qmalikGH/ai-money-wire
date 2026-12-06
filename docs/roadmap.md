@@ -13,8 +13,8 @@ State on 2026-12-06. This section is updated at the end of every package.
 | Phase | Package | State |
 |---|---|---|
 | 0 | 000 Setup | Done |
-| 0 | 001 Source check | Done. Results in `docs/source-check.md`. Pull request 7 waits for Q's review |
-| 0 | 002 Rule, source and labelled set | Spec in draft (`specs/002-rule-source-labelled-set.md`), waiting for Q's decisions |
+| 0 | 001 Source check | Done. Results in `docs/source-check.md`. Pull request 7 waits for Q's merge |
+| 0 | 002 Rule, source and labelled set | Spec approved on 2026-12-06 (`specs/002-rule-source-labelled-set.md`). Source A: every 8-K, every item, no keyword. Work starts on the branch `claude/determined-wright-ft06xt`, state in `docs/handover.md` |
 | 1 | Collector, Extraction of one field, Page v0, Schedule | Not started. The storage (a database such as Supabase, or files in this repository) is decided in the spec of "Collector". The language model is set up in "Extraction of one field". Until "Schedule", every run is started by hand |
 
 What package 001 changed in the plan (details in `docs/source-check.md`):
@@ -26,10 +26,9 @@ What package 001 changed in the plan (details in `docs/source-check.md`):
 
 Next steps:
 
-1. Q reviews pull request 7 and merges it. Package 001 is then on `main`.
-2. Q decides the open parts of spec 002 and approves it.
-3. Package 002: the rule as a document of its own, the size of the source, the labelled set. Q labels 30 filings, about one hour.
-4. Phase 1 starts with the spec of "Collector".
+1. Q merges pull request 7. Package 001 is then on `main`.
+2. Package 002: the rule as a document of its own, the size of the source, the labelled set. Q labels 30 filings, about one hour.
+3. Phase 1 starts with the spec of "Collector".
 
 ## Principles
 
