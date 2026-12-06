@@ -86,6 +86,8 @@ The text of a filing can contain names of people. `CLAUDE.md` says that a packag
 | **Recommended:** keep nothing beyond the run | The cut is kept as plain text in `collector/cache`, outside git, as in packages 001 and 002, and deleted at the end of this package. Stored are only the facts in "In scope", item 2. In the daily run of "Schedule", collecting and extraction run in one job, so the text exists only while the job runs |
 | Alternative: keep the text for 30 days | The cut as plain text in a private store (for example Supabase Storage), deleted after 30 days. The extraction can then run later than the collector, and a filing can be read again without asking the SEC |
 
+Decided by Q on 2026-12-06: the recommended choice, keep nothing beyond the run.
+
 ### The test days
 
 **Recommended:** every filing day from 2026-12-01 until the package is done, about one week, about 2,000 filings. New days, so the runs test the program and not data that package 002 already has. **Alternative:** one filing day only. Fewer requests, but no test of a run that continues a stored month.
