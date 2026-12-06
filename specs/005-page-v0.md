@@ -180,6 +180,8 @@ Decided by Q on 2026-12-06: option A, plain for v0. The design package may chang
 | Language | English | The filings, the rule and the docs are in English | English and German: twice the text to keep in step |
 | When the page is published | On every push to `main`, and by hand. Never from a pull request | Once the repository is public, anyone can open a pull request. It must never reach the secret or the publishing | Only by hand: the page can lag behind `main` |
 
+Decided by Q on 2026-12-06: the recommended choice in every row.
+
 ## Open questions
 
 None.
