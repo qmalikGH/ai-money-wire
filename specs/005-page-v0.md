@@ -59,6 +59,7 @@ Q's part:
 - Fields other than the label, and merging filings into deals (Phase 2 and Phase 4)
 - Correcting an answer by hand. The page shows the stored answers. `docs/extraction.md` names the "yes" that is likely wrong
 - A domain of our own, and counting visitors
+- The design of the page beyond the plain look of v0 (a package of its own, see "The look")
 - A German version of the page
 - A name or a contact detail of a person anywhere on the page, except in the legal notice as decided below
 
@@ -165,6 +166,8 @@ Fixed in every option: the page loads nothing from another address, so the priva
 |---|---|---|---|
 | **A, recommended:** plain for v0, the design later | One page with a short style block, the visitor's own fonts and no picture. Claude sends a screenshot with the pull request. The design of the page gets a package of its own later | v0 shows that the chain works from the SEC to the page. The page changes with the fields of Phase 2 and the map of Phase 4, so a design made now would be made again | The page goes out plain |
 | B: the design now, from Q's mock-up | v0 takes the colours, fonts and layout of the mock-up, as far as the fixed limits allow. Q gives Claude the mock-up | The page looks finished from its first day | More work in this package, and parts of it are made again in Phase 2 and Phase 4 |
+
+Decided by Q on 2026-12-06: option A, plain for v0. The design package may change the whole look.
 
 ### Other decisions
 

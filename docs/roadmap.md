@@ -120,6 +120,7 @@ The order follows the numbers from package 001 and from the comparison with the 
 | Deals | Filings that report the same deal are merged into one deal. The deal lists all its filings |
 | Company names | One name per company across all filings. The SEC's company number is the key where one exists |
 | Map | The map of money flows from the mock-up |
+| Design | The look of the page, from Q's mock-up. Until then the page is plain, as Q decided in spec 005 |
 
 ### Phase 5: Finish
 
