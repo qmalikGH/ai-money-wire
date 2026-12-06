@@ -37,7 +37,13 @@ from source_check.length import (
     ITEM_101_DAY,
     LENGTHS_PATH,
 )
-from source_check.probe_runs import HOSTS, PROBE_RUNS_PATH, all_answered_200
+from source_check.probe_runs import (
+    HOSTS,
+    PROBE_RUNS_PATH,
+    PROBE_SCHEDULE_PATH,
+    all_answered_200,
+    due_times,
+)
 from source_check.sample import (
     GROUP_SEARCH,
     LABELLING_SET_PATH,
@@ -160,7 +166,7 @@ def access_part(log: list[dict]) -> list[str]:
         lines.append(f"| {host} | {status} | {count} |")
     lines += [
         "",
-        "The scheduled runs of the probe on GitHub are in the last part of this file.",
+        "The runs of the probe on GitHub are in the last part of this file.",
     ]
     return lines
 
@@ -597,47 +603,80 @@ def is_open(deal: dict, days_after: int, read_day: date) -> bool:
     return date.fromisoformat(deal["announced"]) + timedelta(days_after) > read_day
 
 
-def probe_part(rows: list[dict] | None) -> list[str]:
-    # The last part of the file, so that adding it moves no line above it
-    lines = [
-        "## Scheduled runs of the probe on GitHub (question 4)",
-        "",
-        (
-            "Each run sent one request to each of the three SEC hosts. Counted are "
-            "the runs that the schedule started (criterion 7)."
-        ),
-        "",
-    ]
-    if rows is None:
-        return lines + ["The runs are counted when the probe has ended."]
-
+def status_table(rows: list[dict]) -> list[str]:
     statuses = Counter((host, row[host] or "-") for row in rows for host in HOSTS)
-    conclusions = Counter(row["conclusion"] for row in rows)
-    green = sum(all_answered_200(row) for row in rows)
-    lines += [
-        (
-            f"Runs started by the schedule: {len(rows)}, the first at "
-            f"{rows[0]['started_at']}, the last at {rows[-1]['started_at']}."
-        ),
-        "Conclusions on GitHub: "
-        + ", ".join(f"{name} {count}" for name, count in sorted(conclusions.items()))
-        + ".",
-        "",
-        "| Host | Status | Runs |",
-        "|---|---|---|",
-    ]
+    lines = ["| Host | Status | Runs |", "|---|---|---|"]
     for (host, status), count in sorted(statuses.items()):
         lines.append(f"| {host} | {status} | {count} |")
-    share = green / len(rows)
-    lines += [
+    return lines
+
+
+def probe_part(runs: list[dict] | None, schedule: list[dict] | None) -> list[str]:
+    # The last part of the file, so that adding it moves no line above it
+    lines = [
+        "## The probe on GitHub (question 4)",
         "",
         (
-            f"All three hosts answered 200 in {green} of {len(rows)} runs "
+            "Each run sent one request to each of the three SEC hosts. A push of "
+            "the workflow file to a branch other than main started a test run. "
+            "Threshold T4 counts only the runs that the schedule on main started "
+            "(criterion 7)."
+        ),
+        "",
+    ]
+    if runs is None or schedule is None:
+        return lines + ["The runs are counted when the probe has ended."]
+
+    tests = [row for row in runs if row["event"] == "push"]
+    scheduled = [row for row in runs if row["event"] == "schedule"]
+    due = due_times(schedule)
+    lines += [
+        (
+            f"Test runs started by a push: {len(tests)}. All three hosts answered "
+            f"200 in {sum(all_answered_200(row) for row in tests)} of them."
+        ),
+        "",
+        *status_table(tests),
+        "",
+        (
+            f"Times at which the schedule on main was due to start the probe: "
+            f"{len(due)}, from the cron lines in force from "
+            f"{min(row['in_force_from'] for row in schedule)} to {max(row['in_force_until'] for row in schedule)}."
+        ),
+        "",
+        "| Due at | Cron line |",
+        "|---|---|",
+        *(f"| {row['due_at']} | `{row['cron']}` |" for row in due),
+        "",
+        f"Runs started by the schedule: {len(scheduled)}.",
+    ]
+    if not scheduled:
+        return lines + [
+            "",
+            "Threshold T4 is not measured: the schedule started none of the runs.",
+        ]
+
+    conclusions = Counter(row["conclusion"] for row in scheduled)
+    green = sum(all_answered_200(row) for row in scheduled)
+    share = green / len(scheduled)
+    return lines + [
+        (
+            f"The first at {scheduled[0]['started_at']}, the last at "
+            f"{scheduled[-1]['started_at']}. Conclusions on GitHub: "
+            + ", ".join(
+                f"{name} {count}" for name, count in sorted(conclusions.items())
+            )
+            + "."
+        ),
+        "",
+        *status_table(scheduled),
+        "",
+        (
+            f"All three hosts answered 200 in {green} of {len(scheduled)} runs "
             f"({percent(share)})."
         ),
         f"Threshold T4: {band_t4(share)}.",
     ]
-    return lines
 
 
 def build_report() -> str:
@@ -687,7 +726,10 @@ def build_report() -> str:
             )
         )
     parts.append(
-        probe_part(read_csv(PROBE_RUNS_PATH) if PROBE_RUNS_PATH.exists() else None)
+        probe_part(
+            read_csv(PROBE_RUNS_PATH) if PROBE_RUNS_PATH.exists() else None,
+            read_csv(PROBE_SCHEDULE_PATH) if PROBE_SCHEDULE_PATH.exists() else None,
+        )
     )
     return "\n\n".join("\n".join(part) for part in parts) + "\n"
 

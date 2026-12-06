@@ -14,7 +14,7 @@ Requests from cloud sessions: 887, in 16 runs. 883 of them got status 200.
 | www.sec.gov | 200 | 804 |
 | www.sec.gov | 504 | 3 |
 
-The scheduled runs of the probe on GitHub are in the last part of this file.
+The runs of the probe on GitHub are in the last part of this file.
 
 ## Counts (question 1)
 
@@ -152,8 +152,29 @@ Cost of one month in dollars, with tokens at the highest estimate (characters / 
 | Claude Opus 5.5 | With press releases (EX-99) | 5.29 | 7.70 | 36.66 | 63.14 |
 | Claude Opus 5.5 | With all exhibits | 40.79 | 43.21 | 280.13 | 306.62 |
 
-## Scheduled runs of the probe on GitHub (question 4)
+## The probe on GitHub (question 4)
 
-Each run sent one request to each of the three SEC hosts. Counted are the runs that the schedule started (criterion 7).
+Each run sent one request to each of the three SEC hosts. A push of the workflow file to a branch other than main started a test run. Threshold T4 counts only the runs that the schedule on main started (criterion 7).
 
-The runs are counted when the probe has ended.
+Test runs started by a push: 3. All three hosts answered 200 in 3 of them.
+
+| Host | Status | Runs |
+|---|---|---|
+| data.sec.gov | 200 | 3 |
+| efts.sec.gov | 200 | 3 |
+| www.sec.gov | 200 | 3 |
+
+Times at which the schedule on main was due to start the probe: 6, from the cron lines in force from 2026-12-05T19:22:16Z to 2026-12-06T13:51:39Z.
+
+| Due at | Cron line |
+|---|---|
+| 2026-12-06T08:17Z | `17 8-23 6 12 *` |
+| 2026-12-06T09:17Z | `17 8-23 6 12 *` |
+| 2026-12-06T10:49Z | `49 10-23 6 12 *` |
+| 2026-12-06T11:49Z | `49 10-23 6 12 *` |
+| 2026-12-06T12:30Z | `30 * * * *` |
+| 2026-12-06T13:30Z | `30 * * * *` |
+
+Runs started by the schedule: 0.
+
+Threshold T4 is not measured: the schedule started none of the runs.

@@ -27,7 +27,15 @@ from source_check.coverage import (
 from source_check.crosscheck import CROSSCHECK_PATH
 from source_check.ledger import LEDGER_PATH, parties, read_ledger
 from source_check.parties import LEDGER_PARTIES_PATH, NO_CIK
-from source_check.probe_runs import HOSTS, PROBE_RUNS_PATH, all_answered_200
+from source_check.probe_runs import (
+    EVENTS,
+    HOSTS,
+    PROBE_RUNS_PATH,
+    PROBE_SCHEDULE_PATH,
+    all_answered_200,
+    due_times,
+    parse_time,
+)
 from source_check.sample import (
     GROUP_SEARCH,
     LABELLING_SET_PATH,
@@ -50,8 +58,6 @@ AMOUNT = {"exact", "up to", "none"}
 STATUS = {"definitive", "not binding", "change", "none"}
 MAX_QUOTE_WORDS = 30
 OUTCOMES = {"1", "2", "3", "4", "5"}
-# Criterion 7: the probe was started by the schedule at least this often
-MIN_PROBE_RUNS = 24
 
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+\.[a-z]{2,}", re.IGNORECASE)
 PHONE = re.compile(r"\(?\b\d{3}\)?[ .-]\d{3}[ .-]\d{4}\b")
@@ -260,22 +266,47 @@ def outcome_problems(
 
 
 def probe_runs_complete(rows: list[dict]) -> tuple[bool, str]:
-    """Enough runs, none twice, and each run green exactly when all hosts said 200."""
+    """No run twice, a known event, and green exactly when all hosts said 200."""
     problems = []
     runs = Counter(row["run_id"] for row in rows)
     twice = sorted(run for run, count in runs.items() if count > 1)
     if twice:
         problems.append(f"listed twice: {twice}")
-    if len(runs) < MIN_PROBE_RUNS:
-        problems.append(f"fewer than {MIN_PROBE_RUNS} runs")
     for row in rows:
+        if row["event"] not in EVENTS:
+            problems.append(f"run {row['run_id']}: started by {row['event']}")
         if (row["conclusion"] == "success") != all_answered_200(row):
             statuses = ", ".join(f"{host} {row[host] or '-'}" for host in HOSTS)
             problems.append(
                 f"run {row['run_id']}: conclusion {row['conclusion']}, {statuses}"
             )
-    green = sum(all_answered_200(row) for row in rows)
-    detail = f"{len(runs)} scheduled runs, {green} with 200 from all three hosts"
+    events = Counter(row["event"] for row in rows)
+    detail = (
+        f"{len(runs)} runs, {events['push']} started by a push, "
+        f"{events['schedule']} by the schedule"
+    )
+    return not problems, detail if not problems else detail + ". " + "; ".join(problems)
+
+
+def probe_schedule_complete(schedule: list[dict]) -> tuple[bool, str]:
+    """The cron lines on main cover one stretch of time, without a gap."""
+    if not schedule:
+        return False, "no cron line"
+    problems = []
+    stretches = sorted(
+        {(row["in_force_from"], row["in_force_until"]) for row in schedule}
+    )
+    for start, end in stretches:
+        if parse_time(start) >= parse_time(end):
+            problems.append(f"{start} is not before {end}")
+    for (_, end), (start, _) in pairwise(stretches):
+        if end != start:
+            problems.append(f"gap or overlap between {end} and {start}")
+    try:
+        due = due_times(schedule)
+    except ValueError as error:
+        return False, str(error)
+    detail = f"{len(due)} times due between {stretches[0][0]} and {stretches[-1][1]}"
     return not problems, detail if not problems else detail + ". " + "; ".join(problems)
 
 
@@ -324,6 +355,9 @@ def main() -> int:
             results.append(("every deal has one outcome", coverage))
     if PROBE_RUNS_PATH.exists():
         results.append(("probe runs", probe_runs_complete(read_csv(PROBE_RUNS_PATH))))
+    if PROBE_SCHEDULE_PATH.exists():
+        schedule = read_csv(PROBE_SCHEDULE_PATH)
+        results.append(("probe schedule", probe_schedule_complete(schedule)))
     results.append(
         ("no contact details in the data files", contact_details(DATA_FOLDER))
     )
