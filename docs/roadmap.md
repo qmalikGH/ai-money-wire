@@ -72,6 +72,8 @@ What this project adds:
 
 Found on 2026-12-06 by a web search: "EDGAR Radar", a series of posts on aiweekly.co about what public companies tell the SEC about AI, with a link to the original document for every quote. Its post of 2026-12-04 reports a deal that the run of package 004 answered "borderline" (Zeta Global's purchase of Tealium). The search did not show whether the series reads every filing, by which rule, or how often it is right.
 
+Found on 2026-12-06 by a web search, after Q pointed to it: "The AI money map: every deal in the circular AI trade" by The Research Note (`https://www.theresearchnote.com/ai-money-map`). From search results, because the cloud session cannot open the page: a map of 111 financial relationships among 23 companies at the centre of the AI trade, each with its size, its status and its source, 78 of them from an SEC filing. The search found no schedule of updates, no download and no measured accuracy. It shows much of what the map of Phase 4 would show, and it carries the working title of this project.
+
 ## Packages
 
 Only packages with a spec have a number. Later packages get a number when their spec is written, so nothing has to be renumbered when the plan changes.

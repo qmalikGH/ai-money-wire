@@ -22,7 +22,12 @@ What the page has to say about its data, from `docs/extraction.md`:
 - The reference labels of the measurement are Claude's. Q's 15 labels of package 001 are the only check against a person.
 - 22 of the 25 reference "yes" are large deals that were in the news. The measurement says little about small deals.
 
-What already exists: a web search on 2026-12-06 found "EDGAR Radar", a series of posts on aiweekly.co about what public companies tell the SEC about AI, with a link to the original document for every quote. Its post of 2026-12-04 reports Zeta Global's purchase of Tealium, which the model answered "borderline" in the filing of 2026-12-02. The search did not show whether the series reads every filing, by which rule, or how often it is right. This project adds what the roadmap says: every 8-K of every filing day under a written rule, measured accuracy, open code, and numbers anyone can recompute.
+What already exists, found by web searches on 2026-12-06:
+
+- "EDGAR Radar", a series of posts on aiweekly.co about what public companies tell the SEC about AI, with a link to the original document for every quote. Its post of 2026-12-04 reports Zeta Global's purchase of Tealium, which the model answered "borderline" in the filing of 2026-12-02. The search did not show whether the series reads every filing, by which rule, or how often it is right.
+- "The AI money map: every deal in the circular AI trade" by The Research Note (`https://www.theresearchnote.com/ai-money-map`). The cloud session cannot open the page, so this comes from search results: a map of 111 financial relationships among 23 companies at the centre of the AI trade, among them Nvidia, OpenAI, Microsoft and Oracle, each with its size, its status and its source. 78 of them come from an SEC filing. The search found no schedule of updates, no download and no measured accuracy. It shows much of what the map of Phase 4 would show.
+
+This project adds what the roadmap says: every 8-K of every company on every filing day under a written rule, measured accuracy, open code, and numbers anyone can recompute.
 
 ## In scope
 
@@ -105,12 +110,12 @@ Decided by Q on 2026-12-06: option A, "yes" and "borderline", each with its labe
 
 ### The name
 
-The working title "AI Money Map" is close to the names of personal-finance products, and it promises a map that comes only in Phase 4. The page carries the name, and so does its address: on GitHub Pages it is `https://qmalikgh.github.io/<repository>/`. When a repository is renamed, GitHub forwards its old addresses, but not that of its page. So the name is decided before the page goes out.
+The working title "AI Money Map" is close to the names of personal-finance products, and it promises a map that comes only in Phase 4. The Research Note already publishes a page titled "The AI money map" (see "Context"). The page carries the name, and so does its address: on GitHub Pages it is `https://qmalikgh.github.io/<repository>/`. When a repository is renamed, GitHub forwards its old addresses, but not that of its page. So the name is decided before the page goes out.
 
 | Option | Repository | For | Against |
 |---|---|---|---|
 | **A, recommended:** "AI Deal Filings" | `ai-deal-filings` | Says what the page shows. A web search on 2026-12-06 found no page of this name | A new name for what you know as AI Money Map |
-| B: keep "AI Money Map" | `AI-Money-Map` | Nothing changes | Close to personal-finance products, and the map comes only in Phase 4 |
+| B: keep "AI Money Map" | `AI-Money-Map` | Nothing changes | The title of The Research Note's page. Close to personal-finance products, and the map comes only in Phase 4 |
 
 Or a name of Q's own.
 
