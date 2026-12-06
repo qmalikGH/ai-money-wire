@@ -8,7 +8,7 @@ State on 2026-12-06, 14:35 UTC.
 
 - **Package 001** is done and on `main` (pull request 7, merged on 2026-12-06).
 - **Package 002** (`specs/002-rule-source-labelled-set.md`) is approved: Q chose the recommended option everywhere on 2026-12-06. The spec is the version a review session corrected: with part P and with T5 as 16 or more of 20. The spec, its approval and this handover reached `main` before the work started.
-- **Done:** step 1 below, `docs/ai-deal-rule.md`, on the branch of the package. No label exists yet, so the rule is older than every label (criterion 2). Next is step 2.
+- **Done:** step 1 below, `docs/ai-deal-rule.md`, on the branch of the package. No label exists yet, so the rule is older than every label (criterion 2). Step 2, `docs/roadmap.md`, except its status line: Q reads the changed roadmap, and his okay is the approval. Only then the status line says "approved", with that date. Next is step 3.
 - **Branch of package 002:** `claude/festive-turing-qdvh2x`. All work of the package goes there, and reaches `main` through one pull request at the end.
 - **Open question 1 of the spec:** when Q labels his 30 filings, about one hour. Ask him once his list exists.
 
