@@ -119,6 +119,8 @@ The working title "AI Money Map" is close to the names of personal-finance produ
 
 Or a name of Q's own.
 
+Decided by Q on 2026-12-06: a name of his own, "AI Money Wire". The public repository is `ai-money-wire`, and the page's address `https://qmalikgh.github.io/ai-money-wire/`. A web search on 2026-12-06 found no page of this name. The closest is "AI Money Weekly", a newsletter about earning money with AI.
+
 ### How the repository becomes public
 
 The page links to the rule, the numbers and the code, so the repository becomes public when the page goes out. GitHub Pages publishes from a private repository only with a paid plan, and the page is public in every plan.
