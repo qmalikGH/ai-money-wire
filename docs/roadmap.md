@@ -44,7 +44,7 @@ Only packages with a spec have a number. Later packages get a number when their 
 | Labelled set | The filings labelled in package 001, extended by labels from Q. Every later accuracy number is measured against this set |
 | Extraction of one field | A language model answers one question per filing: is this an AI deal under the written rule? It gives a quote, and a program checks the quote word for word. The answer is stored, so running again does not change a published row. Accuracy is measured against the labelled set |
 | Page v0 | A public page with one table: date, filer, answer, quote, link to the filing. Next to it the measured accuracy and the time of the last run |
-| Schedule | GitHub Actions runs the chain on every filing day. The log shows every run, also the ones that failed or found nothing. Each run looks back a few days, so a failed run leaves no gap |
+| Schedule | GitHub Actions runs the chain on every filing day. A timer outside GitHub starts it through GitHub's API, because GitHub's own schedule started no run in package 001. Recommended: the timer built into Supabase. The log shows every run, also the ones that failed or found nothing. Each run looks back a few days, so a failed run leaves no gap |
 
 ### Phase 2: Fields and quality
 
@@ -127,7 +127,7 @@ Package 001 measured the source in November 2026. Its answers, with the method b
 | The ledger | 64 deals as of 2026-11-27, CC BY 4.0 | 65 deals, updated 2026-12-04, read 2026-12-05. The file states CC BY 4.0 |
 | Deals of the ledger that an 8-K with item 1.01 reports | "often not under item 1.01" | 11 of 65, 16.9 % (T2: "under 40 %"). In 8 of the 11 the deal stands under item 1.01 itself. Any 8-K: 33 of 65. Any form searched: 52 of 65 |
 | Requests with a contact string from a cloud session | not tested | 887 requests, 883 answered 200. One search request got 500, one full filing got 504 three times before it answered |
-| Scheduled requests from GitHub | not tested | Open: the probe runs until 2026-12-08 07:17 UTC (T4) |
+| Scheduled requests from GitHub | not tested | All three hosts answered 200 in 3 of 3 test runs from GitHub. GitHub's schedule started none of the 6 runs that were due, also after the cron line was rewritten and the workflow switched off and on. T4 not measured. The run gets its start from outside GitHub |
 | Length of a filing | 8,000 tokens assumed | Group A, main document alone: median 13,760 characters, about 3,440 to 4,914 tokens. With all exhibits: median 354,627 characters |
 | Cost of one month with Claude Haiku 5.5, 300 tokens out per filing | 71 filings: 0.07 dollars. 637 filings: 0.61 dollars | 71 filings of group A, main document: 0.07 dollars. All 779 filings with item 1.01: 0.43 dollars for the main document, 2.38 with the press releases, 28.68 with all exhibits |
 

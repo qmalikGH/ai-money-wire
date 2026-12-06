@@ -1,10 +1,8 @@
 # Source check: the results
 
-Package 001, spec `specs/001-source-check.md`. Measured from 2026-12-05 to 2026-12-08, on 8-K filings of November 2026.
+Package 001, spec `specs/001-source-check.md`. Measured from 2026-12-05 to 2026-12-06, on 8-K filings of November 2026.
 
 Every measured number links to its line in `docs/source-check-numbers.md`. A program writes that file from the data files in `source_check/data/` (`python -m source_check.report`), so each number can be recomputed. The thresholds T1 to T4 were fixed in the spec before the first measurement.
-
-The answer to question 4 is complete when the probe has ended on 2026-12-08.
 
 ## The five answers in short
 
@@ -13,7 +11,7 @@ The answer to question 4 is complete when the probe has ended on 2026-12-08.
 | 1 Counts | The reported numbers hold exactly: 754 documents in 637 filings, 71 of them with item 1.01. Without a keyword, 779 filings of type 8-K with item 1.01 were filed in the month | - | [26](source-check-numbers.md?plain=1#L26), [33](source-check-numbers.md?plain=1#L33) |
 | 2 Real deals | 5 of the 71 filings with item 1.01 report a real AI deal, 12 more are borderline. Not reliable, because the rule is not clear enough | T1: 5 of 19 days, "5 or fewer", not reliable. T3: 11 of 15, "11 or fewer" | [54](source-check-numbers.md?plain=1#L54), [57](source-check-numbers.md?plain=1#L57), [63](source-check-numbers.md?plain=1#L63) |
 | 3 Coverage | 11 of the 65 deals of the ledger (16.9 %) are reported in an 8-K with item 1.01. Any 8-K reports 33 of them (outcomes 1 and 2), any form searched 52 (outcomes 1 to 3) | T2: "under 40 %" | [68](source-check-numbers.md?plain=1#L68), [72 to 74](source-check-numbers.md?plain=1#L72-L74), [78](source-check-numbers.md?plain=1#L78), [80](source-check-numbers.md?plain=1#L80) |
-| 4 Access | From cloud sessions, 883 of 887 requests got status 200. The scheduled runs on GitHub: open | T4: open | [7 to 15](source-check-numbers.md?plain=1#L7-L15) |
+| 4 Access | From cloud sessions, 883 of 887 requests got status 200. From GitHub, all three hosts answered 200 in 3 of 3 test runs. But GitHub's schedule started none of the 6 runs that were due | T4: not measured, no scheduled run | [7 to 15](source-check-numbers.md?plain=1#L7-L15), [159](source-check-numbers.md?plain=1#L159), [167 to 178](source-check-numbers.md?plain=1#L167-L178) |
 | 5 Length and cost | The main document of a filing with item 1.01 has a median of 13,760 characters, about 3,440 to 4,914 tokens. Reading all 779 filings of a month with Claude Haiku 5.5 costs 0.43 dollars for the main documents and 28.68 dollars with all exhibits | - | [33](source-check-numbers.md?plain=1#L33), [109](source-check-numbers.md?plain=1#L109), [123](source-check-numbers.md?plain=1#L123), [143 to 147](source-check-numbers.md?plain=1#L143-L147) |
 
 What follows from the thresholds is decided by Q in the specs after this package. See "What the thresholds say" at the end.
@@ -109,11 +107,20 @@ Each deal got the first of the five outcomes in the spec that fits. A filing rep
 
 **Method.** Every request goes through one program part, `source_check/sec_client.py`, which keeps the rules under "Talking to the SEC" in `CLAUDE.md`: the contact string in every request, at least one second between two requests, nothing fetched twice in one run, a pause after a refusal. Every request from a cloud session has a row in `source_check/data/requests.csv`. The check command tests the rules against that log.
 
-The probe is a temporary GitHub workflow. Each run sends one request to each of the three SEC hosts (`www.sec.gov`, `data.sec.gov`, `efts.sec.gov`) and is green only if all three answer with status 200. Counted for T4 are the runs that the schedule started. Runs started by a push to a branch, to test the workflow, are not counted.
+The probe is a temporary GitHub workflow. Each run sends one request to each of the three SEC hosts (`www.sec.gov`, `data.sec.gov`, `efts.sec.gov`) and is green only if all three answer with status 200. Counted for T4 are the runs that the schedule started. Runs started by a push to a branch, to test the workflow, are not counted. The schedule was to start the probe once an hour from 2026-12-06 08:17 to 2026-12-08 07:17 UTC. The times at which it was due are computed from the cron lines on `main` and the time each line was in force there (`source_check/data/probe_schedule.csv`, taken from the history of `main`). The statuses of every run are in `source_check/data/probe_runs.csv`, because GitHub deletes the logs after a while.
 
 **Answer, cloud sessions.** 887 requests in 16 runs, 883 of them with status 200 ([line 7](source-check-numbers.md?plain=1#L7), [lines 11 to 15](source-check-numbers.md?plain=1#L11-L15)). One request to the full-text search got 500 and was answered in a later run. One full submission, 0001213900-26-116431, got 504 three times on 2026-12-06, when the filings with a quote were fetched again for the quote check, and 200 on the fourth try, in a run eight minutes later.
 
-**Answer, the probe on GitHub.** Open until the probe has ended.
+**Answer, the probe on GitHub.** The SEC answers requests from GitHub: in all 3 test runs, all three hosts answered 200 ([line 159](source-check-numbers.md?plain=1#L159), [lines 161 to 165](source-check-numbers.md?plain=1#L161-L165)). But GitHub's schedule did not start the probe once. From the merge of the workflow on 2026-12-05 at 19:22 UTC until Q switched it off on 2026-12-06 at 13:51 UTC, a run was due 6 times, and 0 runs started ([lines 167 to 178](source-check-numbers.md?plain=1#L167-L178)).
+
+What Q tried on `main` in that time:
+
+- At 09:46 UTC, a new cron line that Q wrote himself, in case GitHub ties a schedule to the account that last changed it. The runs due at 10:49 and 11:49 did not start.
+- At 12:24 UTC, the workflow switched off and on again in the "Actions" tab, and at 12:27 a cron line without dates, `30 * * * *`. The runs due at 12:30 and 13:30 did not start. The one at 12:30 was due three minutes after the change.
+
+Others report the same. Since July 2026, several threads in GitHub's community forum describe a schedule that never starts in a new, mostly private repository, while a push or a start by hand works, for example [#201436](https://github.com/orgs/community/discussions/201436), [#203822](https://github.com/orgs/community/discussions/203822) and [#213232](https://github.com/orgs/community/discussions/213232). None of them has an answer from GitHub. In one, the schedule started by itself after about two days. In another, switching the workflow off and on did not help, and the author moved to an outside timer that starts the workflow through GitHub's API. Workflow files of open-source projects that fetch from EDGAR, found with GitHub's code search, use the same kind of cron line, for example in `dgunning/edgartools` and `JerBouma/FinanceDatabase`. Whether their scheduled runs start was not checked.
+
+Q decided on 2026-12-06 to take this as the answer to question 4, without waiting for the rest of the planned 48 hours.
 
 ## 5 Length and cost
 
@@ -141,6 +148,7 @@ The price list is the table "Current Models" of the Claude API reference that co
 - Whether a request without a contact string is refused. Every request of this project carries one.
 - Whether the full-text search stays available. It is not a documented interface.
 - That Q labelled blind rests on his word.
+- How often the SEC answers a scheduled run from GitHub over two days, Monday included. Only 3 test runs reached the SEC from GitHub. The schedule started none, so T4 has no share.
 
 ## What the thresholds say
 
@@ -149,4 +157,4 @@ The spec fixed what follows from each band. These are the bands that were measur
 - **T1, "5 or fewer", not reliable:** item 1.01 with this keyword cannot carry a page that updates every filing day. Widening the source comes before the page.
 - **T2, "under 40 %":** item 1.01 is the wrong first net. Phase 1 starts from the form and item with the largest share. The roadmap says it changes first.
 - **T3, "11 or fewer":** the rule is not clear enough. T1 and the shares of question 2 are not reliable. The rule is revised and the labelling repeated before Phase 1.
-- **T4:** open until the probe has ended.
+- **T4, not measured:** the schedule started none of the 6 runs that were due, so there is no share. What follows is the same as in the band "under 50 %": the scheduled run needs another home. Here it needs another trigger: the runs themselves can stay on GitHub, because all three hosts answered GitHub's test runs with 200. A timer outside GitHub starts the workflow through GitHub's API. Q chose on 2026-12-06 the recommended timer, the one built into Supabase, if no fix within GitHub is found. The spec of "Schedule" says how.
