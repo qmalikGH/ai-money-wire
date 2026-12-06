@@ -133,7 +133,7 @@ All of these are Q's to make. The second column says where the facts for the dec
 | Storage: files in this repository, or a database such as Supabase | Spec of "Collector" |
 | Web hosting | Spec of "Page v0" |
 | Name of the project and the page | Before "Page v0". The working title is close to the names of personal-finance products |
-| When the repository becomes public | Before "Page v0". To check first: no contact detail in any file or commit, including the e-mail address GitHub writes into commits made in the browser. Two such commits exist since 2026-12-06 (1cdf882 on `main`, 698ce33 on the branch of 001) |
+| When the repository becomes public | Before "Page v0". To check first: no contact detail in any file or commit, including the e-mail address GitHub writes into commits made in the browser. Ten such commits exist on 2026-12-06: the six merges of pull requests, two commits for a README, and two for the probe (1cdf882 on `main`, 698ce33 on the branch of 001) |
 | Which legal notices the page needs (who publishes it, privacy notice) | Before "Page v0". Depends on the country Q publishes from. Q checks |
 
 ## What we know so far
