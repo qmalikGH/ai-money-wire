@@ -1,13 +1,16 @@
 """Tests for package 005: the page.
 
-None of them sends a request. The last test reads the data files of this
-repository, as the build does.
+None of them sends a request. Two tests read the data files of this
+repository, as the build and the check do: the last test of the build and
+the last test of the check.
 """
 
 from collections import Counter
 
+import pytest
+
 from extraction.files import ANSWER_COLUMNS, write_rows
-from page import build
+from page import build, check
 
 
 def filing(accession, day, company="Alpha Corp", cik="1"):
@@ -43,18 +46,23 @@ def failed(accession):
     }
 
 
-def page_with(rows):
-    """The page with the given rows of the table and one filing day."""
-    counts = [
-        {
-            "day": "2026-12-01",
-            "filings": 1,
-            "yes": 1,
-            "borderline": 0,
-            "no": 0,
-            "failed": 0,
-        }
-    ]
+ONE_DAY = [
+    {
+        "day": "2026-12-01",
+        "filings": 1,
+        "yes": 1,
+        "borderline": 0,
+        "no": 0,
+        "failed": 0,
+    }
+]
+
+
+def page_with(rows, counts=None):
+    """The page with the given rows and counts. One filing labelled "yes" was
+    measured, and its quote was found."""
+    if counts is None:
+        counts = ONE_DAY
     result = {
         "filings": 1,
         "counts": Counter({("yes", "yes"): 1}),
@@ -227,3 +235,165 @@ def test_a_page_without_rows_says_so():
 def test_the_committed_page_is_what_the_build_writes():
     """Criterion 1: the checks on every push fail when the page was not built again."""
     assert build.PAGE_PATH.read_text() == build.build_page()
+
+
+# The check
+
+
+def small_world():
+    """Three filings of two days, and the answers of one model."""
+    filings = {
+        "a": filing("a", "2026-12-01", "Alpha Corp", cik="1"),
+        "b": filing("b", "2026-12-02", "Beta Corp", cik="2"),
+        "c": filing("c", "2026-12-02", "Gamma Corp", cik="3"),
+    }
+    answers = [answer("a", "yes"), answer("b", "borderline"), answer("c", "no")]
+    return answers, filings
+
+
+# The parts of a numbers file that the check reads, for the page of page_with
+NUMBERS = """# The numbers
+
+## Claude Haiku 5.5 on the measurement set
+
+| Reference | Answer yes | Answer borderline | Answer no | Answer failed | All |
+|---|---|---|---|---|---|
+| yes | 1 | 0 | 0 | 0 | 1 |
+| borderline | 0 | 0 | 0 | 0 | 0 |
+| no | 0 | 0 | 0 | 0 | 0 |
+
+### Thresholds
+
+| | Measured number | Band | Result |
+|---|---|---|---|
+| T8 | 1 of 1 quotes of a "yes" or "borderline" found word for word (100.0 %) | x |
+
+## The filings of 2026-12-01 to 12-04
+
+Answered by Claude Haiku 5.5.
+
+| Filing day | Filings | yes | borderline | no | Failed | Quotes found |
+|---|---|---|---|---|---|---|
+| 2026-12-01 | 1 | 1 | 0 | 0 | 0 | 1 of 1 |
+| 2026-12-02 | 2 | 0 | 1 | 1 | 0 | 1 of 1 |
+
+## Cost of the package
+"""
+
+
+def test_the_check_finds_a_row_or_a_link_that_differs_from_the_data():
+    answers, filings = small_world()
+    expected = check.expected_rows(answers, filings)
+    html = page_with(build.table_rows(answers, filings))
+
+    def rows_of(html):
+        return check.Page(html).table(check.FILINGS_HEADER)[1:]
+
+    rows = rows_of(html)
+    assert check.rows_match(rows, expected) == (
+        True,
+        "2 rows on the page, 2 in the data",
+    )
+    assert check.links_match(rows, expected)[0]
+
+    ok, detail = check.rows_match(
+        rows_of(html.replace("Beta Corp", "Beta Ltd")), expected
+    )
+    assert not ok and "row 1 is ['2026-12-02', 'Beta Ltd'," in detail
+    ok, detail = check.rows_match(rows[:1], expected)
+    assert not ok and "the numbers of rows differ" in detail
+
+    moved = html.replace("/2/b/ex991.htm", "/2/b/ex992.htm")
+    ok, detail = check.links_match(rows_of(moved), expected)
+    assert not ok and "row 1 links to" in detail
+
+
+def test_the_check_compares_the_counts_with_the_data_and_the_numbers_file():
+    answers, filings = small_world()
+    page = check.Page(page_with([], build.counts_per_day(answers, filings)))
+    table = page.table(check.COUNTS_HEADER)
+    from_data = check.counts_from_data(answers, filings)
+    from_numbers = check.december_counts(NUMBERS, "Claude Haiku 5.5")
+    assert from_numbers == {
+        "2026-12-01": ["1", "1", "0", "0", "0"],
+        "2026-12-02": ["2", "0", "1", "1", "0"],
+    }
+    assert check.counts_match(table, from_data, from_numbers)[0]
+
+    wrong = from_numbers | {"2026-12-02": ["2", "0", "2", "0", "0"]}
+    ok, detail = check.counts_match(table, from_data, wrong)
+    assert not ok and "2026-12-02 is ['2', '0', '1', '1', '0'] on the page" in detail
+    ok, detail = check.counts_match(table, from_data | {"2026-12-03": ["1"]}, {})
+    assert not ok and "the data give" in detail and "has no table" in detail
+
+
+def test_the_check_compares_the_accuracy_with_the_numbers_file():
+    page = check.Page(page_with([]))
+    assert check.accuracy_matches(page, NUMBERS, "Claude Haiku 5.5")[0]
+
+    other_t8 = NUMBERS.replace("1 of 1 quotes", "1 of 2 quotes")
+    ok, detail = check.accuracy_matches(page, other_t8, "Claude Haiku 5.5")
+    assert not ok and "T8 is ('1', '1', '100.0 %') on the page" in detail
+    other_table = NUMBERS.replace(
+        "| no | 0 | 0 | 0 | 0 | 0 |", "| no | 0 | 1 | 0 | 0 | 1 |"
+    )
+    ok, detail = check.accuracy_matches(page, other_table, "Claude Haiku 5.5")
+    assert not ok and "the table is" in detail
+
+
+def test_the_last_run_of_the_check_is_the_newest_run_for_a_filing_day():
+    answers, filings = small_world()
+    runs = [
+        {"run": "answer-20261206T190554Z", "filings": "2026-12-01"},
+        {"run": "answer-20261206T193548Z", "filings": "2026-12-02"},
+        {"run": "answer-20261207T080000Z", "filings": "measurement-set"},
+    ]
+    sentence = check.run_sentence(runs, answers, filings)
+    assert sentence == (
+        "Last run: 2026-12-06 19:35 UTC. Filing days read: 2, 2026-12-01 to 2026-12-02."
+    )
+    page = check.Page(page_with([], build.counts_per_day(answers, filings)))
+    assert check.run_matches(page, sentence)[0]
+    assert not check.run_matches(check.Page(page_with([])), sentence)[0]
+
+
+@pytest.mark.parametrize(
+    ("html", "problem"),
+    [
+        ("<script>alert(1)</script>", "<script>"),
+        ('<form action="https://example.com/"></form>', "<form>"),
+        ('<iframe src="https://example.com/"></iframe>', "<iframe>"),
+        ('<img src="https://example.com/a.png">', "<img>"),
+        ('<link rel="stylesheet" href="https://example.com/a.css">', "<link>"),
+        ("<style>body { background: url(a.png); }</style>", "an address in the style"),
+        ("<style>@import 'a.css';</style>", "an address in the style"),
+        ('<p style="background: url( a.png )">x</p>', "an address in the style"),
+        ('<meta http-equiv="refresh" content="0">', "http-equiv in <meta>"),
+        ('<a href="javascript:alert(1)">x</a>', "the link 'javascript:alert(1)'"),
+        ('<a href="http://example.com/">x</a>', "the link 'http://example.com/'"),
+    ],
+)
+def test_the_check_finds_what_the_browser_runs_or_fetches_by_itself(html, problem):
+    ok, detail = check.nothing_fetched(check.Page(html))
+    assert not ok and problem in detail
+
+
+def test_the_check_finds_a_missing_part_of_the_text_or_a_link():
+    html = page_with([])
+    assert check.nothing_fetched(check.Page(html))[0]
+    assert check.text_parts(check.Page(html), "Claude Haiku 5.5")[0]
+
+    page = check.Page(html.replace("investment advice", "advice"))
+    ok, detail = check.text_parts(page, "Claude Haiku 5.5")
+    assert not ok and "'Nothing on this page is investment advice.'" in detail
+    ok, detail = check.text_parts(check.Page(html), "Claude Sonnet 5.5")
+    assert not ok and "'read by a language model, Claude Sonnet 5.5.'" in detail
+    ok, detail = check.text_parts(check.Page(html.replace(">Privacy<", ">Data<")), "x")
+    assert not ok and "the link 'Privacy' to legal.html#privacy" in detail
+
+
+def test_the_committed_page_passes_every_check(capsys):
+    assert check.main() == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == 9
+    assert all(line.endswith("... ok") for line in lines)
