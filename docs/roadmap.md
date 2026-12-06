@@ -15,8 +15,9 @@ State on 2026-12-06. This section is updated at the end of every package.
 | 0 | 000 Setup | Done |
 | 0 | 001 Source check | Done, on `main` since 2026-12-06 (pull request 7). Results in `docs/source-check.md` |
 | 0 | 002 Rule, source and labelled set | Done. Source A: every 8-K, every item, no keyword, 6,256 filings in November 2026. The rule as a document of its own (`docs/ai-deal-rule.md`), the labelled set of 337 filings, and the results (`docs/labelled-set.md`). T5 is not measured: Q decided on 2026-12-06 not to label his 30 filings, and his 15 labels of package 001 are compared instead |
-| 1 | 003 Collector | Built, waits for Q's review and the pull request. Spec approved on 2026-12-06 (`specs/003-collector.md`): files in this repository, no text kept beyond the run, test days from 2026-12-01, runs by hand in a cloud session. `python -m collector.collect <day>` collected 2026-12-01 to 12-04: 802 filings, all fetched, none failed. Every line of `python -m collector.check` is ok |
-| 1 | Extraction of one field, Page v0, Schedule | Not started. The language model is set up in "Extraction of one field". Until "Schedule", every run is started by hand |
+| 1 | 003 Collector | Done, on `main` since 2026-12-06 (pull request 11). `python -m collector.collect <day>` collected 2026-12-01 to 12-04: 802 filings, all fetched, none failed. Data in `collector/data/` |
+| 1 | 004 Extraction of one field | Spec drafted on 2026-12-06 (`specs/004-extraction.md`), waits for Q's decisions: the instructions to the model, which models are measured, the thresholds T6 to T8, how the model is chosen and the budget, the key and the data sent to the model's service |
+| 1 | Page v0, Schedule | Not started. Until "Schedule", every run is started by hand |
 
 What package 001 changed in the plan (details in `docs/source-check.md`):
 
@@ -33,8 +34,9 @@ What package 002 found (details in `docs/labelled-set.md`):
 
 Next steps:
 
-1. Q reviews package 003 and its pull request.
-2. Then the spec of "Extraction of one field": the language model and the monthly budget.
+1. Q decides the parts of spec 004 under "Decisions needed".
+2. Q creates a key for the model's service with a spend limit, and saves it in the form Claude opens in the cloud session.
+3. Claude builds package 004, measures the models on the labelled set, and the chosen model answers the 802 filings of 2026-12-01 to 12-04.
 
 What package 003 found (data in `collector/data/`):
 
@@ -77,8 +79,8 @@ Only packages with a spec have a number. Later packages get a number when their 
 
 | Package | Result |
 |---|---|
-| Collector | On every filing day, every 8-K and 8-K/A of that day is listed from the SEC's daily index, and its main document and press releases (exhibits 99) are fetched. Sets the pattern for all collectors: fetch, validate, write so that running twice is safe (the accession number is the key), one log entry per run |
-| Extraction of one field | A language model answers one question per filing: is this an AI deal under the rule in `docs/ai-deal-rule.md`? It gives a quote, and a program checks the quote word for word. The answer is stored, so running again does not change a published row. Accuracy is measured against the labelled set of package 002 |
+| 003 Collector | Spec: `specs/003-collector.md`. On every filing day, every 8-K and 8-K/A of that day is listed from the SEC's daily index, and its main document and press releases (exhibits 99) are fetched. Sets the pattern for all collectors: fetch, validate, write so that running twice is safe (the accession number is the key), one log entry per run |
+| 004 Extraction of one field | Spec: `specs/004-extraction.md`, a draft. A language model answers one question per filing: is this an AI deal under the rule in `docs/ai-deal-rule.md`? It gives a quote, and a program checks the quote word for word. The answer is stored, so running again does not change a published row. Accuracy is measured against the labelled set of package 002 |
 | Page v0 | A public page with one table: date, filer, answer, quote, link to the filing. Next to it the measured accuracy and the time of the last run |
 | Schedule | GitHub Actions runs the chain on every filing day. A timer outside GitHub starts it through GitHub's API, because GitHub's own schedule started no run in package 001. Recommended: the timer built into Supabase. The log shows every run, also the ones that failed or found nothing. Each run looks back a few days, so a failed run leaves no gap |
 
@@ -138,7 +140,7 @@ All of these are Q's to make. None is needed now: each one is asked in the spec 
 | How often the page updates: every filing day, or less often | "Page v0" | Real deals per filing day, measured in 002 |
 | Web hosting | "Page v0" | - |
 | Name of the project and the page | "Page v0" | The working title is close to the names of personal-finance products |
-| When the repository becomes public | "Page v0" | To check first: no contact detail in any file or commit, including the e-mail address GitHub writes into commits made in the browser. Sixteen such commits are on `main` on 2026-12-06: the merges of pull requests 1 to 10, two commits for a README, and four edits of the probe's workflow (1cdf882, 698ce33, 06ba0b9, 1c286dd). Every merge in the browser adds one, until "Keep my email addresses private" is on in GitHub's settings |
+| When the repository becomes public | "Page v0" | To check first: no contact detail in any file or commit, including the e-mail address GitHub writes into commits made in the browser. Seventeen such commits are on `main` on 2026-12-06: the merges of pull requests 1 to 11, two commits for a README, and four edits of the probe's workflow (1cdf882, 698ce33, 06ba0b9, 1c286dd). Every merge in the browser adds one, until "Keep my email addresses private" is on in GitHub's settings |
 | Which legal notices the page needs (who publishes it, privacy notice) | "Page v0" | Depends on the country Q publishes from. Q checks |
 
 ## Decisions made
