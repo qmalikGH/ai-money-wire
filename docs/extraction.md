@@ -11,8 +11,8 @@ Every number comes from `docs/extraction-numbers.md`. A program writes that file
 | Can a model label filings under the rule? | Yes. Claude Haiku 5.5 passes all three thresholds. T6: it answers "yes" for 22 of the 25 reference "yes", and "borderline" for the other 3. T7: it answers "yes" for none of the 288 reference "no". T8: 49 of its 51 quotes stand word for word in the document they name (96.1 %). No answer failed | [Haiku on the measurement set](extraction-numbers.md#claude-haiku-55-on-the-measurement-set) |
 | Which model answers the daily run? | Claude Haiku 5.5, by the rule Q decided: the cheapest model that passes, at most 25 dollars a month. One month is estimated at 6.65 dollars with the Batch API. Sonnet and Opus were not measured, because Haiku passed in the first round | [The choice of the model](extraction-numbers.md#the-choice-of-the-model) |
 | How often is a filing day's "yes" wrong? | In part R, Haiku answers "yes" for the one reference "yes" and for none of the other 199 filings: 1.6 right "yes" per filing day (95 % interval 0.3 to 9.1) and 0.0 wrong ones (interval 0.0 to 6.2) | [Right and wrong "yes"](extraction-numbers.md#right-and-wrong-yes-per-filing-day-from-part-r) |
-| DECEMBER | DECEMBER | DECEMBER |
-| What did the package cost? | COST | [Cost of the package](extraction-numbers.md#cost-of-the-package) |
+| What did Haiku answer for December? | Of the 802 filings of 2026-12-01 to 12-04: 4 "yes", 15 "borderline", 782 "no", and 1 failed. All 19 quotes stand word for word in their documents. Nobody labelled these filings, so whether the answers are right is not measured (see "Not measured") | [The filings of 2026-12-01 to 12-04](extraction-numbers.md#the-filings-of-2026-12-01-to-12-04) |
+| What did the package cost? | 1.02 dollars of the 60 budgeted: 0.05 for the trial, 0.35 for the measurement, 0.61 for December and less than a cent for asking the failed filing again. From December's answers, one month costs about 4.76 dollars with the Batch API | [Cost of the package](extraction-numbers.md#cost-of-the-package) |
 
 ## Method
 
@@ -26,7 +26,9 @@ Every number comes from `docs/extraction-numbers.md`. A program writes that file
 
 **The quote check.** As in package 002: a quote counts as found when it stands word for word in the document it names, where only the kind and the number of spaces and line breaks may differ. Claude read all 51 quotes of a "yes" or "borderline" before they were committed. None names a person. "Jane Street" in one quote is the trading firm. The two quotes not found both copy a straight apostrophe (') where the filing has a curly one (’): "Technologies’" and "Humanyze’s".
 
-DECEMBER METHOD
+**December.** Claude Haiku 5.5 answered every filing that the Collector fetched for 2026-12-01 to 12-04, one run per day, with the same instructions and settings: 802 filings. 785 cuts were fetched from the SEC again, all with status 200. The other 17 were in the cache: the 16 of the trial, and one filing of 2026-12-01 that is also in part K of the measurement set (Hut 8's lease, "yes" in both). With the trial and the measurement, the package sent 1,133 requests to the SEC, at most 332 in one run. An answer in December took 53 tokens out on average. Claude read the 19 quotes of December before they were committed. None names a person.
+
+**The failed answer.** Snowflake's results of the quarter (2026-12-02) failed in the first run because the quote had more than 30 words. The program asked for it twice more, and each time the quote was too long. It stays failed with this reason, as criterion 4 allows.
 
 ## Where Haiku and the reference differ
 
@@ -46,5 +48,5 @@ One of the eight is a question for the reference rather than for Haiku. Dropbox 
 - **Agreement with a person.** The reference labels are Claude's, and a Claude model may agree with them more than it would with a person. Q's 15 labels of package 001 are the only check against a person, and four of them are examples given in the instructions.
 - **Small deals.** 22 of the 25 reference "yes" are large deals of part K, which were in the news. Only 3 "yes" lie outside part K. T6 says little about small deals.
 - **Filings the readings were made on.** The readings in the instructions were made on filings of the measurement set. On new filings Haiku may do less well.
-- **The cost of one month** is estimated from the measurement set, whose filings are longer than those of a filing day, so it is an upper estimate. DECEMBER COST
-- **DECEMBER NOT MEASURED**
+- **The cost of one month** is estimated from the measurement set at 6.65 dollars. Its filings are longer than those of a filing day, so that is an upper estimate. December's answers give 4.76 dollars.
+- **Whether the December answers are right.** Nobody labelled these filings. Claude read the four "yes" in their filings, without labelling them formally. Hut 8's lease with a developer of frontier AI models is a deal of the ledger and "yes" in part K too. Soluna's agreements move two projects to AI data centres, with money prepaid or lent, and Nexscient's subsidiary was paid by a described robotics AI customer for AI training video: both can be read as "yes". DataMeds AI licenses an AI-based care management platform to use it for patients. The reading "Buying a business or software" would label that "no", so it is likely a wrong "yes".

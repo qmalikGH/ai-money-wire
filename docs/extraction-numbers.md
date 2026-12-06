@@ -76,7 +76,19 @@ The cheapest of them is Claude Haiku 5.5, at 6.65 dollars a month with the Batch
 
 ## The filings of 2026-12-01 to 12-04
 
-No answers yet.
+Answered by Claude Haiku 5.5.
+
+| Filing day | Filings | yes | borderline | no | Failed | Quotes found |
+|---|---|---|---|---|---|---|
+| 2026-12-01 | 216 | 1 | 8 | 207 | 0 | 9 of 9 |
+| 2026-12-02 | 164 | 2 | 2 | 159 | 1 | 4 of 4 |
+| 2026-12-03 | 219 | 1 | 0 | 218 | 0 | 1 of 1 |
+| 2026-12-04 | 203 | 0 | 5 | 198 | 0 | 5 of 5 |
+
+- Tokens in: 8,553,872, 10,666 per answer
+- Tokens out, thinking included: 42,112, 53 per answer
+- Cost of these answers with the Batch API: 0.61 dollars
+- One month of the source (6,256 filings): 4.76 dollars with the Batch API, 9.51 without it
 
 ## Cost of the package
 
@@ -86,5 +98,11 @@ From the run log, at the prices of the Batch API. It holds the runs of the trial
 |---|---|---|---|---|---|
 | answer-20261206T184622Z | haiku | trial | 5 | 0 | 0.05 |
 | answer-20261206T185318Z | haiku | measurement-set | 332 | 0 | 0.35 |
+| answer-20261206T190554Z | haiku | 2026-12-01 | 216 | 0 | 0.25 |
+| answer-20261206T191314Z | haiku | 2026-12-02 | 163 | 1 | 0.11 |
+| answer-20261206T191908Z | haiku | 2026-12-03 | 219 | 0 | 0.16 |
+| answer-20261206T192643Z | haiku | 2026-12-04 | 203 | 0 | 0.09 |
+| answer-20261206T193405Z | haiku | 2026-12-02 | 0 | 1 | 0.00 |
+| answer-20261206T193548Z | haiku | 2026-12-02 | 0 | 1 | 0.00 |
 
-Total: 0.40 dollars. Budget: 60 dollars (within the budget).
+Total: 1.02 dollars. Budget: 60 dollars (within the budget).
