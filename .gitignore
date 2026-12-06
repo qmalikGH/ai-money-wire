@@ -3,6 +3,7 @@
 
 # Files fetched from the SEC. Never committed (see "Personal data" in CLAUDE.md)
 source_check/cache/
+labelled_set/cache/
 
 # Python environment and tool caches
 .venv/
