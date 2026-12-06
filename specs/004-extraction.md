@@ -188,6 +188,8 @@ Decided by Q on 2026-12-06: the recommended choice, the cheapest model that pass
 | On GitHub | Not now. Package "Schedule" puts the key into GitHub Secrets | - |
 | What is sent | The cut of each filing. Filings are public, but their text can name people, for example the officer who signs. These names go to Anthropic. What comes back and is stored holds no names (see "The quote check"). Q checks in Anthropic's terms for the API how long it keeps what is sent and whether it trains on it | Remove names before sending. No program can find every name, so a check would still be needed |
 
+Decided by Q on 2026-12-06: the recommended choice, with two additions. Each place gets a key of its own: the cloud environment, Q's machine, and later GitHub. A key that leaks is revoked alone, and the others keep working. The spend limit in the Claude Console caps what a leaked key can cost. A key in GitHub Secrets stays hidden also when the repository becomes public. The spec of "Schedule" makes sure that no workflow hands it to code from outside.
+
 ### Other decisions
 
 | Decision | Recommended | Reason | Alternative |
