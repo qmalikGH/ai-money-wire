@@ -133,6 +133,8 @@ To store its label, the model has to be asked once more: one request to the SEC,
 | **A, recommended:** the next run for 2026-12-02 asks again, in the package that makes the next run | This package needs no key and no service | Until then the page shows 1 failed for 2026-12-02 |
 | B: ask again in this package | The page is right at once | Q creates a key in the Claude Console and saves it in the settings of the cloud environment, for one request |
 
+Decided by Q on 2026-12-06: option A, the next run for 2026-12-02 asks again. This package sends no request to the model.
+
 ### The licence
 
 A public repository without a licence can be read by anyone, but nobody may reuse it. The roadmap promises "open code, and numbers anyone can recompute". This is not legal advice. Q checks.
