@@ -92,6 +92,8 @@ Decided by Q on 2026-12-06: the recommended choice, keep nothing beyond the run.
 
 **Recommended:** every filing day from 2026-12-01 until the package is done, about one week, about 2,000 filings. New days, so the runs test the program and not data that package 002 already has. **Alternative:** one filing day only. Fewer requests, but no test of a run that continues a stored month.
 
+Decided by Q on 2026-12-06: the recommended choice, every filing day from 2026-12-01 until the package is done.
+
 ### Where the runs of this package happen
 
 **Recommended:** by hand, in a cloud session on the branch of the package, as in packages 001 and 002. The cloud environment has the SEC contact string already. **Alternative:** a GitHub Actions workflow started by hand (`workflow_dispatch`). That tests a piece of "Schedule" early, but the run then has to commit its files to a branch.
