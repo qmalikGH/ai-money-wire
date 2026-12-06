@@ -1,6 +1,6 @@
 # 003 Collector
 
-Status: approved
+Status: done
 
 ## Goal
 
