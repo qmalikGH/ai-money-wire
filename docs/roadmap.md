@@ -16,7 +16,7 @@ State on 2026-12-06. This section is updated at the end of every package.
 | 0 | 001 Source check | Done, on `main` since 2026-12-06 (pull request 7). Results in `docs/source-check.md` |
 | 0 | 002 Rule, source and labelled set | Done. Source A: every 8-K, every item, no keyword, 6,256 filings in November 2026. The rule as a document of its own (`docs/ai-deal-rule.md`), the labelled set of 337 filings, and the results (`docs/labelled-set.md`). T5 is not measured: Q decided on 2026-12-06 not to label his 30 filings, and his 15 labels of package 001 are compared instead |
 | 1 | 003 Collector | Done, on `main` since 2026-12-06 (pull request 11). `python -m collector.collect <day>` collected 2026-12-01 to 12-04: 802 filings, all fetched, none failed. Data in `collector/data/` |
-| 1 | 004 Extraction of one field | Spec drafted on 2026-12-06 (`specs/004-extraction.md`), waits for Q's decisions: the instructions to the model, which models are measured, the thresholds T6 to T8, how the model is chosen and the budget, the key and the data sent to the model's service |
+| 1 | 004 Extraction of one field | Spec approved on 2026-12-06 (`specs/004-extraction.md`). The programs and their tests are built in `extraction/`. No model has answered yet: the trial and the measurement come next. The state of the work is in `docs/handover.md` |
 | 1 | Page v0, Schedule | Not started. Until "Schedule", every run is started by hand |
 
 What package 001 changed in the plan (details in `docs/source-check.md`):
@@ -34,9 +34,8 @@ What package 002 found (details in `docs/labelled-set.md`):
 
 Next steps:
 
-1. Q decides the parts of spec 004 under "Decisions needed".
-2. Q creates a key for the model's service with a spend limit, and saves it in the form Claude opens in the cloud session.
-3. Claude builds package 004, measures the models on the labelled set, and the chosen model answers the 802 filings of 2026-12-01 to 12-04.
+1. A new cloud session, which reads the key from the settings of the cloud environment, continues package 004 from `docs/handover.md`: the trial with Claude Haiku 5.5, the measurement on the labelled set, the choice of the model, and the answers for the 802 filings of 2026-12-01 to 12-04.
+2. Q reviews package 004 and merges it.
 
 What package 003 found (data in `collector/data/`):
 
@@ -136,7 +135,6 @@ All of these are Q's to make. None is needed now: each one is asked in the spec 
 
 | Decision | Asked in the spec of | Facts come from |
 |---|---|---|
-| Language model and monthly budget | "Extraction of one field" | Length and cost, measured in 001 and 002 |
 | How often the page updates: every filing day, or less often | "Page v0" | Real deals per filing day, measured in 002 |
 | Web hosting | "Page v0" | - |
 | Name of the project and the page | "Page v0" | The working title is close to the names of personal-finance products |
@@ -153,6 +151,7 @@ All of these are Q's to make. None is needed now: each one is asked in the spec 
 | Storage: files in this repository, or a database such as Supabase | On 2026-12-06 in spec 003: files in this repository, one file of filings per month in `collector/data/`. The text of a filing is kept only in the ignored cache, and not beyond the package |
 | Whether Q labels 30 filings to check Claude's labels (threshold T5) | On 2026-12-06 in spec 002, after Claude's labels: no. Claude's labels are the reference of the labelled set. The rule was checked on Q's 15 labels of package 001 |
 | Where the scheduled run lives | On 2026-12-06, after package 001: the run stays on GitHub Actions, and a timer outside GitHub starts it through GitHub's API, the one built into Supabase, if no fix within GitHub is found. The spec of "Schedule" says how |
+| Language model and monthly budget | On 2026-12-06 in spec 004: only Claude models, through Anthropic's Batch API. Claude Haiku 5.5 is measured first. The cheapest model that passes T6 to T8 is chosen, if one month of it costs at most 25 dollars. The package may cost 60 dollars. Each place has a key of its own; in the cloud session it is an environment variable of the cloud environment |
 | How a package reaches `main` | In 000 Setup: through a pull request |
 | A copy of the ledger in this repository, or only the numbers | On 2026-12-05 in spec 001: a copy, because the ledger states CC BY 4.0 |
 

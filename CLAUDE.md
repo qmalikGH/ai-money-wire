@@ -67,7 +67,7 @@ Filings are public, but they contain names of people, and some contain contact d
 - Python for collecting, extracting and measuring
 - Checks and scheduled runs: GitHub Actions. A timer outside GitHub starts the scheduled runs (see "Schedule" in `docs/roadmap.md`)
 - Storage: files in this repository, decided in package 003. The Collector writes one file of filings per month
-- The language model and its budget are asked in `specs/004-extraction.md`. Web hosting is asked in the spec of "Page v0". See "Open decisions" in `docs/roadmap.md`
+- Language model: a Claude model through Anthropic's API, with the Batch API, decided in `specs/004-extraction.md`. Which model, is decided by the measurement of package 004. Web hosting is asked in the spec of "Page v0". See "Open decisions" in `docs/roadmap.md`
 
 ## Layout
 
@@ -79,6 +79,7 @@ A folder appears with its first file.
 - `source_check/cache/` the fetched files. Git ignores it, and a new cloud session starts without it
 - `labelled_set/` the programs of package 002, with their data files in `labelled_set/data/`. Its cache `labelled_set/cache` is ignored by git, as every cache of a package is
 - `collector/` the Collector of package 003. One file of filings per month, the run log and the request log in `collector/data/`. Its cache `collector/cache` is ignored by git
+- `extraction/` the extraction of package 004: the instructions to the model, the programs, and in `extraction/data/` the answers, the run log and the request log. Its cache `extraction/cache` is ignored by git
 - `tests/`
 - `.github/workflows/` the checks on every push
 

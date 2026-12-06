@@ -797,7 +797,8 @@ def test_a_quote_is_checked_again_against_its_cut_while_the_cut_is_cached(
 
 def test_contact_details_and_keys_are_found_but_not_reserved_examples():
     assert check.contact_detail_in("Write to " + "ir" + "@company.com today")
-    assert check.contact_detail_in("Call (212) 555-2368")
+    # Built from parts, so this file holds no number outside the reserved ones
+    assert check.contact_detail_in("Call (212) 555-" + "2368")
     assert not check.contact_detail_in("Test Project test@example.com")
     assert not check.contact_detail_in("Call (212) 555-0100")
     # Built from parts, so this file holds no key

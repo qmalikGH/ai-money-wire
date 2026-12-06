@@ -191,6 +191,8 @@ Decided by Q on 2026-12-06: the recommended choice, the cheapest model that pass
 
 Decided by Q on 2026-12-06: the recommended choice, with two additions. Each place gets a key of its own: the cloud environment, Q's machine, and later GitHub. A key that leaks is revoked alone, and the others keep working. The spend limit in the Claude Console caps what a leaked key can cost. A key in GitHub Secrets stays hidden also when the repository becomes public. The spec of "Schedule" makes sure that no workflow hands it to code from outside.
 
+Decided by Q on 2026-12-06, after the approval and before the first answer: in the cloud session the key lives in the environment variable `ANTHROPIC_API_KEY` in the settings of the cloud environment. The form that Claude was to open cannot save a key for `api.anthropic.com`, and the environment's network adds no key to requests to it. This replaces the recommended row "Where the key lives in the cloud session" and the step "save it in the form" of Q's part. Every command in a session of the environment can read the variable. No program prints the key or writes it to a file or a log. The key is the cloud environment's own, with a small amount for testing, and Q revokes it at the end of the package. The address `api.anthropic.com` answered from the cloud session without a change to the network.
+
 ### Other decisions
 
 | Decision | Recommended | Reason | Alternative |

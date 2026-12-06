@@ -3,11 +3,10 @@
 The requests of a run go out together through the Batch API, at half the
 usual price. A batch is answered within 24 hours, mostly within an hour.
 
-The key comes from the environment variable ANTHROPIC_API_KEY. In the cloud
-session the variable holds only a placeholder: the network of the cloud
-environment puts the real key into each request to api.anthropic.com, so the
-key never appears in the session. A program that finds the variable empty
-sends nothing. The key is never written to a file or a log.
+The key comes from the environment variable ANTHROPIC_API_KEY: on Q's machine
+from .env, in the cloud session from the settings of the cloud environment.
+A program that finds the variable empty sends nothing. No program prints the
+key or writes it to a file or a log.
 """
 
 import os
@@ -61,8 +60,7 @@ def check_key(environ=None) -> None:
     environ = os.environ if environ is None else environ
     if not environ.get("ANTHROPIC_API_KEY", "").strip():
         raise KeyMissing(
-            "ANTHROPIC_API_KEY is not set. In the cloud session, set it to any "
-            "placeholder: the network adds the real key (see .env.example)."
+            "ANTHROPIC_API_KEY is not set, see .env.example. No request was sent."
         )
 
 
