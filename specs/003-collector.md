@@ -75,6 +75,8 @@ Q decides every part of this section when he approves the spec.
 | **A, recommended:** files in this repository. One CSV file per month in `collector/data/`, one row per filing, about 50 KB per filing day | No new service, no new key, no new dependency. Every number on the page can be recomputed from files in this repository, as "Data rules" in `CLAUDE.md` asks. Every change shows in a pull request | The daily run has to commit its rows. How, is decided in "Schedule". A page that queries the data needs a step that builds it from the files |
 | B: a database in Supabase. One table, the accession number as the key | Q's plan for the timer is Supabase already. A page could read from it directly. A run commits nothing | A new service, a key in three places (`.env`, GitHub Secrets, the cloud environment) and a new dependency. The numbers on the page are no longer in this repository, unless a program exports them |
 
+Decided by Q on 2026-12-06: option A, files in this repository.
+
 ### What happens to the full text of the filings
 
 The text of a filing can contain names of people. `CLAUDE.md` says that a package that keeps such data says which data, why, where and for how long.
