@@ -157,6 +157,8 @@ Decided by Q on 2026-12-06: option A, the MIT licence for everything of ours, in
 
 **Recommended:** 24 hours. A run that starts within 24 hours after a refusal in a request log of the project waits until ten minutes after it, keeps two seconds between its requests, and ends at its first refusal. The scheduled run comes once a day, so the run after a refusal is the careful one. **Alternative:** one hour. Enough for runs started by hand one after the other, but the next daily run would start at full speed.
 
+Decided by Q on 2026-12-06: the recommended choice, 24 hours.
+
 ### Whether Claude may open the page
 
 The cloud environment "ai-money-map" cannot reach `qmalikgh.github.io`. So nobody has compared the page on the web with the committed file (criterion 12 of spec 005).
