@@ -68,8 +68,11 @@ Filings are public, but they contain names of people, and some contain contact d
 A folder appears with its first file.
 
 - `specs/` one file per work package
-- `docs/` roadmap and results
+- `docs/` roadmap and results. `docs/handover.md`, while it exists, holds the state of unfinished work for the next session
+- `source_check/` the programs of package 001, with their data files in `source_check/data/`
+- `source_check/cache/` the fetched files. Git ignores it, and a new cloud session starts without it
 - `tests/`
+- `.github/workflows/` the checks on every push, and the probe of package 001 until that package removes it
 
 ## Conventions
 

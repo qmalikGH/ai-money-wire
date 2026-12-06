@@ -1,0 +1,58 @@
+party,cik,reason
+Akamai,1086222,In company_tickers.json as AKAMAI TECHNOLOGIES INC (AKAM)
+Amazon,1018724,In company_tickers.json as AMAZON COM INC (AMZN)
+AMD,2488,In company_tickers.json as ADVANCED MICRO DEVICES INC (AMD)
+Anthropic,2130357,"In company_tickers.json as Anthropic, PBC (ANT). Listed in November 2026: prospectus (424B4) on 2026-11-19, first report of the forms searched on 2026-11-25"
+Apollo Global Management,1858681,"In company_tickers.json as Apollo Global Management, Inc. (APO)"
+Applied Digital,1144879,In company_tickers.json as Applied Digital Corp. (APLD)
+Atlas Energy Solutions,1984060,In company_tickers.json as Atlas Energy Solutions Inc. (AESI)
+Axe Compute,1446159,In company_tickers.json as AXE COMPUTE INC. (AGPU)
+Bitdeer Technologies,1899123,In company_tickers.json as Bitdeer Technologies Group (BTDR)
+BlackRock,2012383,"In company_tickers.json as BlackRock, Inc. (BLK)"
+Blackstone,1393818,In company_tickers.json as Blackstone Inc. (BX)
+Broadcom,1730168,In company_tickers.json as Broadcom Inc. (AVGO)
+Brookfield Asset Management,1937926,In company_tickers.json as Brookfield Asset Management Ltd. (BAM)
+Cerebras,2021728,In company_tickers.json as Cerebras Systems Inc. (CBRS). First report of the forms searched on 2026-05-15
+Cohere,none,No entry in company_tickers.json
+Core Scientific,1839341,"In company_tickers.json as Core Scientific, Inc./tx (CORZ)"
+CoreWeave,1769628,"In company_tickers.json as CoreWeave, Inc. (CRWV)"
+Dell,1571996,In company_tickers.json as Dell Technologies Inc. (DELL)
+Digi Power X,1854368,In company_tickers.json as Digi Power X Inc. (DGXX)
+Duos Technologies,1396536,"In company_tickers.json as DUOS TECHNOLOGIES GROUP, INC. (DUOT)"
+Galaxy Digital,1859392,In company_tickers.json as Galaxy Digital Inc. (GLXY). First report of the forms searched on 2025-05-13
+Goldman Sachs,886982,In company_tickers.json as GOLDMAN SACHS GROUP INC (GS)
+Google,1652044,In company_tickers.json as Alphabet Inc. (GOOGL). The filer is Google's parent company
+HIVE Digital Technologies,1720424,In company_tickers.json as HIVE Digital Technologies Ltd. (HIVE)
+Hut 8,1964789,In company_tickers.json as Hut 8 Corp. (HUT)
+IBM,51143,In company_tickers.json as INTERNATIONAL BUSINESS MACHINES CORP (IBM)
+IREN,1878848,In company_tickers.json as IREN Ltd (IREN)
+Jane Street,none,No entry in company_tickers.json
+KKR,1404912,In company_tickers.json as KKR & Co. Inc. (KKR)
+Lambda,none,No entry in company_tickers.json
+Meta,1326801,"In company_tickers.json as Meta Platforms, Inc. (META)"
+MGX,none,No entry in company_tickers.json. The entry MGX Resources Limited is a different company
+Microsoft,789019,In company_tickers.json as MICROSOFT CORP (MSFT)
+Nebius,1513845,In company_tickers.json as Nebius Group N.V. (NBIS)
+Nscale,2110365,"In company_tickers.json as Nscale plc (NSCL). Has filed a registration statement (S-1) in 2026, and no report of the forms searched"
+Nvidia,1045810,In company_tickers.json as NVIDIA CORP (NVDA)
+OpenAI,none,No entry in company_tickers.json
+Oracle,1341439,In company_tickers.json as ORACLE CORP (ORCL)
+Qualcomm,804328,In company_tickers.json as QUALCOMM INC/DE (QCOM)
+Reflection AI,none,No entry in company_tickers.json
+Riot Platforms,1167419,"In company_tickers.json as Riot Platforms, Inc. (RIOT)"
+SB Energy,2133037,"In company_tickers.json as SB Energy, Inc. (SBE). Has filed a registration statement (S-1) in 2026, and no report of the forms searched"
+Sharon AI,2068385,In company_tickers.json as SharonAI Holdings Inc. (SHAZ). First report of the forms searched on 2025-12-22
+SoftBank,1065521,"In company_tickers.json as SOFTBANK GROUP CORP. (SFTBF). Files ownership and holdings reports (forms 3, 4, 13D, 13G, 13F), and none of the forms searched"
+SpaceX,1181412,In company_tickers.json as SPACE EXPLORATION TECHNOLOGIES CORP (SPCX). First report of the forms searched on 2026-06-15
+Super Micro Computer,1375365,"In company_tickers.json as Super Micro Computer, Inc. (SMCI)"
+TeraWulf,1083301,In company_tickers.json as TERAWULF INC. (WULF)
+Together AI,none,No entry in company_tickers.json
+Undisclosed frontier AI lab (Atlas Energy Solutions),none,Not named in the ledger
+Undisclosed frontier AI model developer (Hut 8),none,Not named in the ledger
+Undisclosed global AI platform (Sharon AI),none,Not named in the ledger
+Undisclosed hyperscaler (Applied Digital),none,Not named in the ledger
+Undisclosed investment-grade enterprise customer (HIVE),none,Not named in the ledger
+Undisclosed investment-grade tenant (Hut 8),none,Not named in the ledger
+Various AI developers,none,Not one company
+Various compute providers,none,Not one company
+Volta Infra,none,No entry in company_tickers.json

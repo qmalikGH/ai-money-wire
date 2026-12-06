@@ -125,3 +125,109 @@ def test_labels_are_marked_not_reliable_below_12_agreements(agreements, marked):
 def test_the_numbers_file_matches_the_data_files():
     # Fails if a data file changed and the report was not run again.
     assert report.NUMBERS_PATH.read_text() == report.build_report()
+
+
+# Coverage
+
+
+DEAL = {
+    "id": "d1",
+    "announced": "2026-06-15",
+    "providers": "Acme",
+    "buyers": "Private Lab",
+    "financiers": "",
+}
+CIKS = {"Acme": "123", "Private Lab": "none"}
+CANDIDATES = {("d1", "a1")}
+
+
+def outcome(number, form="8-K", items="1.01,9.01", filed="2026-06-20", **rest):
+    row = {
+        "deal": "d1",
+        "outcome": number,
+        "accession": "a1",
+        "form": form,
+        "items": items,
+        "filed": filed,
+        "party_not_named": "no",
+        "quote": "Acme entered into a lease with Private Lab.",
+    }
+    row.update(rest)
+    return row
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        outcome("1"),
+        outcome("2", items="7.01,9.01"),
+        outcome("3", form="10-Q", items="", filed="2026-10-13"),
+        outcome("3", form="424B4", items="", filed="2026-10-13"),  # a prospectus
+        outcome("4", accession="", form="", items="", filed="", quote=""),
+    ],
+)
+def test_outcomes_that_keep_the_rules(row):
+    assert check.outcome_problems(row, DEAL, CIKS, CANDIDATES) == []
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        outcome("1", items="7.01,9.01"),  # no item 1.01
+        outcome("1", filed="2026-07-16"),  # 31 days after
+        outcome("2"),  # has item 1.01, so it is outcome 1
+        outcome("3", form="10-Q", items="", filed="2026-10-14"),  # 121 days after
+        outcome("3"),  # an 8-K is not another form
+        outcome("3", form="424B5", items=""),  # a prospectus for debt
+        outcome("1", accession="a2"),  # not a filing searched for the deal
+        outcome("1", quote=""),  # no quote
+        outcome("1", party_not_named=""),  # not marked
+        outcome(
+            "5", accession="", form="", items="", filed="", quote=""
+        ),  # Acme has a CIK
+        outcome("6"),  # not an outcome
+    ],
+)
+def test_outcomes_that_break_the_rules(row):
+    assert check.outcome_problems(row, DEAL, CIKS, CANDIDATES)
+
+
+def test_outcome_4_needs_a_party_with_a_cik():
+    row = outcome("4", accession="", form="", items="", filed="", quote="")
+    assert check.outcome_problems(
+        row, DEAL, {"Acme": "none", "Private Lab": "none"}, set()
+    )
+
+
+def test_every_deal_needs_exactly_one_outcome():
+    searched = [{"deal": "d1", "accession": "a1"}]
+    assert check.coverage_complete([DEAL], CIKS, searched, [outcome("1")])[0]
+    assert not check.coverage_complete([DEAL], CIKS, searched, [])[0]
+    assert not check.coverage_complete(
+        [DEAL], CIKS, searched, [outcome("1"), outcome("1")]
+    )[0]
+
+
+@pytest.mark.parametrize(
+    "share, start",
+    [
+        (0.70, "70 % or more"),
+        (0.6999, "40 % to"),
+        (0.40, "40 % to"),
+        (0.3999, "under 40"),
+    ],
+)
+def test_bands_of_t2(share, start):
+    assert report.band_t2(share).startswith(start)
+
+
+def test_every_party_is_mapped_once():
+    mapping = [
+        {"party": "Acme", "cik": "123", "reason": "In the list"},
+        {"party": "Private Lab", "cik": "none", "reason": "No entry"},
+    ]
+    assert check.parties_mapped([DEAL], mapping)[0]
+    assert not check.parties_mapped([DEAL], mapping[:1])[0]
+    assert not check.parties_mapped(
+        [DEAL], [mapping[0], {"party": "Private Lab", "cik": "?", "reason": "x"}]
+    )[0]
