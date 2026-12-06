@@ -1,6 +1,6 @@
 # 005 Page v0
 
-Status: draft
+Status: approved
 
 ## Goal
 
