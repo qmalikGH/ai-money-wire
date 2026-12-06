@@ -1,9 +1,11 @@
 """The probe: one request to each of the three SEC hosts, to see whether access works.
 
-It runs once an hour for 48 hours on GitHub (.github/workflows/sec-probe.yml),
-and from a cloud session. It prints one line per host with the status of the
-answer, and never the contact string. The exit code is 0 if all three hosts
-answered with status 200, and 1 otherwise, so each run on GitHub is green or red.
+It ran on GitHub in package 001, from the workflow .github/workflows/sec-probe.yml,
+which that package removed again: GitHub's schedule started no run, only a push
+did (see docs/source-check.md, question 4). It can also run from a cloud session.
+It prints one line per host with the status of the answer, and never the contact
+string. The exit code is 0 if all three hosts answered with status 200, and 1
+otherwise, so each run on GitHub was green or red.
 
 Usage:
     python -m source_check.probe

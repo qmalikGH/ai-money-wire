@@ -221,6 +221,99 @@ def test_bands_of_t2(share, start):
     assert report.band_t2(share).startswith(start)
 
 
+# The probe on GitHub
+
+
+def probe_row(run_id, conclusion="success", statuses=("200", "200", "200"), **rest):
+    hosts = ["www.sec.gov", "data.sec.gov", "efts.sec.gov"]
+    return (
+        {
+            "run_id": run_id,
+            "event": "schedule",
+            "started_at": f"2026-12-06T{run_id}:49:30Z",
+            "conclusion": conclusion,
+        }
+        | dict(zip(hosts, statuses))
+        | rest
+    )
+
+
+SCHEDULE = [
+    {
+        "cron": "17 * 6 12 *",
+        "in_force_from": "2026-12-06T08:00:00Z",
+        "in_force_until": "2026-12-06T10:00:00Z",
+    },
+    {
+        "cron": "30 * * * *",
+        "in_force_from": "2026-12-06T10:00:00Z",
+        "in_force_until": "2026-12-06T11:00:00Z",
+    },
+]
+
+
+@pytest.mark.parametrize(
+    "share, start",
+    [
+        (0.90, "90 % or more"),
+        (0.8999, "50 % to"),
+        (0.50, "50 % to"),
+        (0.4999, "under 50"),
+    ],
+)
+def test_bands_of_t4(share, start):
+    assert report.band_t4(share).startswith(start)
+
+
+def test_probe_runs_that_keep_the_rules():
+    rows = [
+        probe_row("08", event="push"),
+        probe_row("09"),
+        probe_row("10", "failure", ("200", "503", "200")),
+    ]
+    assert check.probe_runs_complete(rows)[0]
+
+
+@pytest.mark.parametrize(
+    "last_row",
+    [
+        probe_row("08"),  # listed twice
+        probe_row("10", "success", ("200", "503", "200")),  # green, but a 503
+        probe_row("10", "failure"),  # red, but three times 200
+        probe_row("10", event="workflow_dispatch"),  # started by hand
+    ],
+)
+def test_probe_runs_that_break_the_rules(last_row):
+    rows = [probe_row("08"), probe_row("09")]
+    assert not check.probe_runs_complete(rows + [last_row])[0]
+
+
+def test_the_probe_schedule_has_no_gap():
+    assert check.probe_schedule_complete(SCHEDULE)[0]
+    gap = [SCHEDULE[0], SCHEDULE[1] | {"in_force_from": "2026-12-06T10:05:00Z"}]
+    assert not check.probe_schedule_complete(gap)[0]
+    backwards = [SCHEDULE[0] | {"in_force_until": "2026-12-06T07:00:00Z"}]
+    assert not check.probe_schedule_complete(backwards)[0]
+    assert not check.probe_schedule_complete([])[0]
+
+
+def test_probe_part_without_scheduled_runs_measures_no_t4():
+    runs = [probe_row("08", event="push")]
+    text = "\n".join(report.probe_part(runs, SCHEDULE))
+    assert "Test runs started by a push: 1. All three hosts answered 200" in text
+    assert "was due to start the probe: 3," in text  # 08:17, 09:17, 10:30
+    assert "Runs started by the schedule: 0." in text
+    assert "Threshold T4 is not measured" in text
+
+
+def test_probe_part_counts_runs_with_200_from_all_three_hosts():
+    runs = [probe_row("10"), probe_row("11", "failure", ("200", "", ""))]
+    text = "\n".join(report.probe_part(runs, SCHEDULE))
+    assert "All three hosts answered 200 in 1 of 2 runs (50.0 %)." in text
+    assert "| data.sec.gov | - | 1 |" in text
+    assert "Threshold T4: 50 % to under 90 %" in text
+
+
 def test_every_party_is_mapped_once():
     mapping = [
         {"party": "Acme", "cik": "123", "reason": "In the list"},
