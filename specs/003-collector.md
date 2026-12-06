@@ -98,6 +98,8 @@ Decided by Q on 2026-12-06: the recommended choice, every filing day from 2026-1
 
 **Recommended:** by hand, in a cloud session on the branch of the package, as in packages 001 and 002. The cloud environment has the SEC contact string already. **Alternative:** a GitHub Actions workflow started by hand (`workflow_dispatch`). That tests a piece of "Schedule" early, but the run then has to commit its files to a branch.
 
+Decided by Q on 2026-12-06: the recommended choice, by hand in a cloud session.
+
 ## Open questions
 
 None.
