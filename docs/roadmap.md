@@ -14,7 +14,7 @@ State on 2026-12-06. This section is updated at the end of every package.
 |---|---|---|
 | 0 | 000 Setup | Done |
 | 0 | 001 Source check | Done, on `main` since 2026-12-06 (pull request 7). Results in `docs/source-check.md` |
-| 0 | 002 Rule, source and labelled set | Spec approved on 2026-12-06 (`specs/002-rule-source-labelled-set.md`). Source A: every 8-K, every item, no keyword. Work starts on the branch `claude/determined-wright-ft06xt`, state in `docs/handover.md` |
+| 0 | 002 Rule, source and labelled set | Spec approved on 2026-12-06 (`specs/002-rule-source-labelled-set.md`). Source A: every 8-K, every item, no keyword. Nothing built yet. State in `docs/handover.md` |
 | 1 | Collector, Extraction of one field, Page v0, Schedule | Not started. The storage (a database such as Supabase, or files in this repository) is decided in the spec of "Collector". The language model is set up in "Extraction of one field". Until "Schedule", every run is started by hand |
 
 What package 001 changed in the plan (details in `docs/source-check.md`):

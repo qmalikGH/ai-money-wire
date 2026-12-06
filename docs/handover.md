@@ -2,13 +2,13 @@
 
 The state of unfinished work, for the next session. Read it after `CLAUDE.md` and before the spec it names. It changes when a session ends with work left over, and it is deleted when that work is merged.
 
-State on 2026-12-06, 14:25 UTC.
+State on 2026-12-06, 14:40 UTC.
 
 ## Where things stand
 
-- **Package 001** is done and on `main` (pull request 7, merged on 2026-12-06). This branch holds `main` as it stands (merge bfae430), so it needs no merge before work starts.
-- **Package 002** (`specs/002-rule-source-labelled-set.md`) is approved: Q chose the recommended option everywhere on 2026-12-06. The spec is the version a review session corrected (branch `claude/confident-brown-218y4r`, merged here in be03fdd): with part P and with T5 as 16 or more of 20. Nothing of the package is built yet.
-- **Branch of package 002:** `claude/determined-wright-ft06xt`. Pull request 8 brought its first commits (the draft spec, the roadmap's "Where we stand") to `main`. The rest is on this branch only: Q's corrections of the spec, its approval, this handover, the rule in `CLAUDE.md` to run `git fetch` at the start. It reaches `main` with the pull request of package 002.
+- **Package 001** is done and on `main` (pull request 7, merged on 2026-12-06).
+- **Package 002** (`specs/002-rule-source-labelled-set.md`) is approved: Q chose the recommended option everywhere on 2026-12-06. The spec is the version a review session corrected: with part P and with T5 as 16 or more of 20. The spec, its approval and this handover reached `main` before the work started. Nothing of the package is built yet.
+- **Branch of package 002:** the branch the session that builds it was given. All work of the package goes there, and reaches `main` through one pull request at the end.
 - **Open question 1 of the spec:** when Q labels his 30 filings, about one hour. Ask him once his list exists.
 
 ## Order of the work
