@@ -176,6 +176,8 @@ Decided by Q on 2026-12-06: T6, T7 and T8 as in the table.
 
 **Recommended:** the cheapest model that passes T6, T7 and T8, if one month of it costs at most 25 dollars with the Batch API, as the numbers file estimates it from the measurement set. If only models above 25 dollars pass, Q decides. The budget of this package is 60 dollars: about 21 for the measurement, up to about 25 for December, the rest for more tokens out than estimated. Q sets a spend limit in the Claude Console. **Alternative:** Q picks a model after seeing the numbers, among those that pass.
 
+Decided by Q on 2026-12-06: the recommended choice, the cheapest model that passes, at most 25 dollars a month, and 60 dollars for this package.
+
 ### The service, the key and the data sent
 
 | Part | Recommended | Alternative |
