@@ -170,6 +170,8 @@ If no model passes all three, no filing of December is answered, and Q decides t
 
 Why these numbers: T7 matters most for the page. In part R, 1 filing in 200 is a "yes". 3 wrong "yes" among 288 "no" is about 1 %, and on a filing day with about 327 "no" that could be about 3 wrong "yes" next to about 1.6 right ones. The set's "no" are harder than a filing day's, so the real number is likely lower. The expected wrong "yes" per filing day from part R is reported next to T7. Alternative: T6 at 23 or more of 25, and T7 at 1 or fewer of 288. Stricter, and likely no model passes on a first try.
 
+Decided by Q on 2026-12-06: T6, T7 and T8 as in the table.
+
 ### How the model is chosen, and the budget
 
 **Recommended:** the cheapest model that passes T6, T7 and T8, if one month of it costs at most 25 dollars with the Batch API, as the numbers file estimates it from the measurement set. If only models above 25 dollars pass, Q decides. The budget of this package is 60 dollars: about 21 for the measurement, up to about 25 for December, the rest for more tokens out than estimated. Q sets a spend limit in the Claude Console. **Alternative:** Q picks a model after seeing the numbers, among those that pass.
