@@ -1,6 +1,6 @@
 # Roadmap
 
-The order in which AI Money Map gets built. Each row below is one work package: one spec, one branch, one small change.
+The order in which AI Money Wire gets built. Each row below is one work package: one spec, one branch, one small change.
 
 This file is a plan, not a promise. It changes when we learn something. A package gets a detailed spec in `specs/` shortly before it starts.
 
@@ -17,7 +17,7 @@ State on 2026-12-06. This section is updated at the end of every package.
 | 0 | 002 Rule, source and labelled set | Done. Source A: every 8-K, every item, no keyword, 6,256 filings in November 2026. The rule as a document of its own (`docs/ai-deal-rule.md`), the labelled set of 337 filings, and the results (`docs/labelled-set.md`). T5 is not measured: Q decided on 2026-12-06 not to label his 30 filings, and his 15 labels of package 001 are compared instead |
 | 1 | 003 Collector | Done, on `main` since 2026-12-06 (pull request 11). `python -m collector.collect <day>` collected 2026-12-01 to 12-04: 802 filings, all fetched, none failed. Data in `collector/data/` |
 | 1 | 004 Extraction of one field | Done, on `main` since 2026-12-06 (pull request 12). Claude Haiku 5.5 passed T6 (22 of 25 "yes"), T7 (0 wrong "yes" of 288) and T8 (96.1 % of quotes found) and is the chosen model. It answered the 802 filings of 2026-12-01 to 12-04. The package cost 1.02 dollars. Results in `docs/extraction.md` |
-| 1 | 005 Page v0 | Spec drafted (`specs/005-page-v0.md`). It waits for Q's decisions |
+| 1 | 005 Page v0 | Built, not yet on `main`. `python -m page.build` writes the page, "AI Money Wire", from the data files: 19 rows (4 "yes", 15 "borderline"), the counts per filing day, the accuracy and the time of the last run. `python -m page.check` finds criteria 2 to 9 met. The privacy notice, the workflow that publishes the page and the check of the history (`python -m page.history`) are built too. The page goes out from the public repository `ai-money-wire`, see "Next steps" |
 | 1 | Schedule | Not started. Until then, every run is started by hand |
 
 What package 001 changed in the plan (details in `docs/source-check.md`):
@@ -35,9 +35,12 @@ What package 002 found (details in `docs/labelled-set.md`):
 
 Next steps:
 
-1. Q decides the spec of "Page v0" (`specs/005-page-v0.md`), and revokes the key of the cloud environment of package 004.
-2. Claude builds the page, and Q reviews it.
-3. The repository becomes public and the page goes out, as the spec decides.
+1. Q reviews package 005, and its pull request goes to `main`.
+2. Q switches on "Keep my email addresses private" in GitHub's settings, creates the private repository `ai-money-wire`, and gives Claude access to it.
+3. Claude copies the history of `main` into it, without the address of Q's account, and updates the commit numbers that the files name. `python -m page.history` checks the copy (criteria 10 and 11 of spec 005).
+4. Q makes `ai-money-wire` public, sets its Pages source to "GitHub Actions", and saves the legal notice as its secret `LEGAL_NOTICE`. The workflow "Page" publishes the page, and Claude checks it (criteria 12 to 14).
+5. Q revokes the key of package 004 in Anthropic's console, if not done yet. It is no longer in the cloud environment.
+6. The spec of "Schedule".
 
 What package 003 found (data in `collector/data/`):
 
@@ -50,6 +53,11 @@ What package 004 found (details in `docs/extraction.md`):
 - Claude Haiku 5.5 gives the same label as the reference to 320 of the 332 filings of the measurement set, and never "yes" where the reference says "no". In 8 of the 12 others, a business described with AI is bought, merged or invested in: Haiku says "borderline", the reference "no".
 - One month of the source costs about 5 dollars with the Batch API: 4.76 from December's answers, 6.65 from the longer filings of the measurement set.
 - In the 802 filings of 2026-12-01 to 12-04, Haiku found 4 "yes" and 15 "borderline". Nobody labelled them. Claude read the 4 "yes": one, a licence to use an AI care platform, is likely wrong under the rule.
+
+What package 005 found:
+
+- 18 of the 128 commits on `main` on 2026-12-06 carry the e-mail address of Q's account, all made in the browser. A rehearsal of the copy in a cloud session replaced it in these 18 commits and nowhere else, and `python -m page.history` found every line ok: each copied commit holds the same files, message and dates as its original.
+- The copy gives every commit a new number. Seven numbers named in the files change: two in `docs/source-check.md` and five in `source_check/data/probe_schedule.csv`.
 
 ## Principles
 
@@ -72,7 +80,7 @@ What this project adds:
 
 Found on 2026-12-06 by a web search: "EDGAR Radar", a series of posts on aiweekly.co about what public companies tell the SEC about AI, with a link to the original document for every quote. Its post of 2026-12-04 reports a deal that the run of package 004 answered "borderline" (Zeta Global's purchase of Tealium). The search did not show whether the series reads every filing, by which rule, or how often it is right.
 
-Found on 2026-12-06 by a web search, after Q pointed to it: "The AI money map: every deal in the circular AI trade" by The Research Note (`https://www.theresearchnote.com/ai-money-map`). From search results, because the cloud session cannot open the page: a map of 111 financial relationships among 23 companies at the centre of the AI trade, each with its size, its status and its source, 78 of them from an SEC filing. The search found no schedule of updates, no download and no measured accuracy. It shows much of what the map of Phase 4 would show, and it carries the working title of this project.
+Found on 2026-12-06 by a web search, after Q pointed to it: "The AI money map: every deal in the circular AI trade" by The Research Note (`https://www.theresearchnote.com/ai-money-map`). From search results, because the cloud session cannot open the page: a map of 111 financial relationships among 23 companies at the centre of the AI trade, each with its size, its status and its source, 78 of them from an SEC filing. The search found no schedule of updates, no download and no measured accuracy. It shows much of what the map of Phase 4 would show, and it carries the working title this project had until spec 005.
 
 ## Packages
 
@@ -92,7 +100,7 @@ Only packages with a spec have a number. Later packages get a number when their 
 |---|---|
 | 003 Collector | Spec: `specs/003-collector.md`. On every filing day, every 8-K and 8-K/A of that day is listed from the SEC's daily index, and its main document and press releases (exhibits 99) are fetched. Sets the pattern for all collectors: fetch, validate, write so that running twice is safe (the accession number is the key), one log entry per run |
 | 004 Extraction of one field | Spec: `specs/004-extraction.md`, approved on 2026-12-06. A language model answers one question per filing: is this an AI deal under the rule in `docs/ai-deal-rule.md`? It gives a quote, and a program checks the quote word for word. The answer is stored, so running again does not change a published row. Accuracy is measured against the labelled set of package 002 |
-| 005 Page v0 | Spec: `specs/005-page-v0.md`, draft. A public page with one table: date, filer, answer, quote, link to the filing. Next to it the measured accuracy and the time of the last run |
+| 005 Page v0 | Spec: `specs/005-page-v0.md`, approved on 2026-12-06. A public page, "AI Money Wire", on GitHub Pages: the answers "yes" and "borderline" with their quotes and links to the filings, the counts per filing day, the measured accuracy and the time of the last run. A program builds it from the files in this repository |
 | Schedule | GitHub Actions runs the chain on every filing day. A timer outside GitHub starts it through GitHub's API, because GitHub's own schedule started no run in package 001. Recommended: the timer built into Supabase. The log shows every run, also the ones that failed or found nothing. Each run looks back a few days, so a failed run leaves no gap. Its spec decides how often the page updates |
 
 ### Phase 2: Fields and quality
@@ -144,15 +152,11 @@ The chain stays the same for every later source: collect, read, check, publish. 
 
 ## Open decisions
 
-All of these are Q's to make. Each one is asked in the spec named in the second column, as a question with options under "Decisions needed". Those of "Page v0" are asked now, in `specs/005-page-v0.md`. The other one waits for its spec.
+This one is Q's to make. It is asked in the spec named in the second column, as a question with options under "Decisions needed".
 
 | Decision | Asked in the spec of | Facts come from |
 |---|---|---|
 | How often the page updates: every filing day, or less often | "Schedule". Until then every run is started by hand | Real deals per filing day, measured in 002. December's answers in 004: 4 "yes" and 15 "borderline" on 4 filing days |
-| Web hosting | "Page v0", under "Other decisions" | - |
-| Name of the project and the page | "Page v0" | The working title is close to the names of personal-finance products |
-| When the repository becomes public | "Page v0" | To check first: no contact detail in any file or commit, including the e-mail address GitHub writes into commits made in the browser. Eighteen such commits are on `main` on 2026-12-06: the merges of pull requests 1 to 12, two commits for a README, and four edits of the probe's workflow (1cdf882, 698ce33, 06ba0b9, 1c286dd). Every merge in the browser adds one, until "Keep my email addresses private" is on in GitHub's settings |
-| Which legal notices the page needs (who publishes it, privacy notice) | "Page v0" | Depends on the country Q publishes from. Q checks. The facts from a web search are in the spec |
 
 ## Decisions made
 
@@ -165,6 +169,12 @@ All of these are Q's to make. Each one is asked in the spec named in the second 
 | Whether Q labels 30 filings to check Claude's labels (threshold T5) | On 2026-12-06 in spec 002, after Claude's labels: no. Claude's labels are the reference of the labelled set. The rule was checked on Q's 15 labels of package 001 |
 | Where the scheduled run lives | On 2026-12-06, after package 001: the run stays on GitHub Actions, and a timer outside GitHub starts it through GitHub's API, the one built into Supabase, if no fix within GitHub is found. The spec of "Schedule" says how |
 | Language model and monthly budget | On 2026-12-06 in spec 004: only Claude models, through Anthropic's Batch API. Claude Haiku 5.5 is measured first. The cheapest model that passes T6 to T8 is chosen, if one month of it costs at most 25 dollars. The package may cost 60 dollars. Each place has a key of its own; in the cloud session it is an environment variable of the cloud environment. Package 004 measured it: Claude Haiku 5.5 passed and is the chosen model, at about 5 dollars a month |
+| Which answers the page shows | On 2026-12-06 in spec 005: "yes" and "borderline", each with its label, and only with a quote found word for word |
+| Name of the project and the page | On 2026-12-06 in spec 005: AI Money Wire. The page's address is `https://qmalikgh.github.io/ai-money-wire/` |
+| When and how the repository becomes public | On 2026-12-06 in spec 005: when the page goes out, as a new repository, `ai-money-wire`, with a copy of the history of `main`. In the copy, the address of Q's account is replaced with his GitHub no-reply address in every commit that carries it. `AI-Money-Map` stays private, as the archive, with its pull requests |
+| Web hosting | On 2026-12-06 in spec 005: GitHub Pages, published by a workflow on every push to `main` and by hand, never from a pull request. The page is written with Python's own functions, committed, and in English |
+| Legal notice and privacy notice | On 2026-12-06 in spec 005: the legal notice is Q's text, kept as a secret of the public repository and written into a page of its own when the page is published. It is never committed. The privacy notice is drafted by Claude, committed, and checked by Q |
+| The look of the page | On 2026-12-06 in spec 005: plain for v0. The design gets a package of its own, "Design" in Phase 4 |
 | How a package reaches `main` | In 000 Setup: through a pull request |
 | A copy of the ledger in this repository, or only the numbers | On 2026-12-05 in spec 001: a copy, because the ledger states CC BY 4.0 |
 
