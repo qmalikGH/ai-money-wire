@@ -165,6 +165,8 @@ The cloud environment "ai-money-map" cannot reach `qmalikgh.github.io`. So nobod
 
 **Recommended:** Q allows the address `qmalikgh.github.io` in the network settings of the cloud environment. Claude asks for it with a form that Q approves with one click. The address is the project's own public page. **Alternative:** leave it. Criterion 12 stays "not checked" in the status of spec 005.
 
+Decided by Q on 2026-12-06: the recommended choice. Q allows the address `qmalikgh.github.io` in the network settings of the cloud environment, and Claude compares the page.
+
 ### Other decisions
 
 | Decision | Recommended | Reason | Alternative |
