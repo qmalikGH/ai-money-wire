@@ -32,6 +32,7 @@ The owner, Q, is building this as a portfolio project. Claude writes the specs, 
 - GitHub runs the tests and the linter on every push. A pull request shows the result for its newest commit.
 - Commits made in GitHub's web editor carry the e-mail address of Q's account, unless "Keep my email addresses private" is on in GitHub's settings. Before Claude pushes, it checks the author and committer of every new commit, and tells Q if one carries a personal address.
 - A schedule in a workflow file runs only from `main`, and its times are in UTC. Times in this project are given in UTC.
+- In this repository GitHub's own schedule started no run: 0 of 6 in package 001, on 2026-12-06, also after Q rewrote the cron line and switched the workflow off and on. A run that has to start on time gets its start from outside GitHub, through GitHub's API (`workflow_dispatch`). Before relying on a schedule, check with `gh api` that its runs started.
 
 ## Data rules
 
@@ -63,7 +64,7 @@ Filings are public, but they contain names of people, and some contain contact d
 ## Stack
 
 - Python for collecting, extracting and measuring
-- Schedules and checks: GitHub Actions
+- Checks and scheduled runs: GitHub Actions. A timer outside GitHub starts the scheduled runs (see "Schedule" in `docs/roadmap.md`)
 - Storage, web hosting and the language model are not decided yet. See "Open decisions" in `docs/roadmap.md`
 
 ## Layout

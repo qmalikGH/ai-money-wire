@@ -14,7 +14,7 @@ Package 001 measured the source (`docs/source-check.md`). Three of its threshold
 - **T2:** an 8-K with item 1.01 reports 11 of the ledger's 65 deals (16.9 %). The roadmap says what follows: Phase 1 starts from the form and item that cover the most, and the roadmap changes first. Any 8-K, whatever its items, reports 33 of the 65.
 - **T1:** with item 1.01 and the keyword, only 5 of 19 filing days had a "yes". The page could not update every filing day from that source.
 
-T4, the probe on GitHub, is still open. It concerns the package "Schedule" at the end of Phase 1, not this one.
+T4, the probe on GitHub, was not measured: GitHub's schedule started none of its runs. It concerns the package "Schedule" at the end of Phase 1, not this one.
 
 This package also does the work of the package "Labelled set" of Phase 1, so Phase 1 has one package fewer. The roadmap is still a draft. At the end of this package it is the plan Q approved.
 

@@ -13,20 +13,21 @@ State on 2026-12-06. This section is updated at the end of every package.
 | Phase | Package | State |
 |---|---|---|
 | 0 | 000 Setup | Done |
-| 0 | 001 Source check | Measured, except the probe on GitHub (T4). The probe runs until 2026-12-08 07:17 UTC. Then the results are complete and the pull request follows |
+| 0 | 001 Source check | Done. Results in `docs/source-check.md`. Pull request 7 waits for Q's review |
 | 0 | 002 Rule, source and labelled set | Spec in draft (`specs/002-rule-source-labelled-set.md`), waiting for Q's decisions |
-| 1 | Collector, Extraction of one field, Page v0, Schedule | Not started. The storage (a database such as Supabase, or files in this repository) is decided in the spec of "Collector". The language model is set up in "Extraction of one field" |
+| 1 | Collector, Extraction of one field, Page v0, Schedule | Not started. The storage (a database such as Supabase, or files in this repository) is decided in the spec of "Collector". The language model is set up in "Extraction of one field". Until "Schedule", every run is started by hand |
 
 What package 001 changed in the plan (details in `docs/source-check.md`):
 
 - An 8-K with item 1.01 reports only 11 of the 65 deals of the ledger (T2). Any 8-K reports 33. So Phase 1 does not start from item 1.01 alone. Package 002 decides which filings it reads.
 - Q and Claude gave the same label to only 11 of 15 filings (T3). The rule is not clear enough. Package 002 makes it clear and repeats the labelling.
 - With item 1.01 and the keyword, only 5 of 19 filing days had a real AI deal (T1, not reliable). A daily page needs a wider source.
+- GitHub's schedule started none of the 6 runs of the probe that were due, while the SEC answered all 3 test runs from GitHub with 200 (T4 not measured). The daily run stays on GitHub Actions, but a timer outside GitHub starts it through GitHub's API. Q chose on 2026-12-06 the timer built into Supabase, if no fix within GitHub is found. The package "Schedule" builds it.
 
 Next steps:
 
-1. Q decides the open parts of spec 002 and approves it.
-2. Package 001 ends after the probe, on 2026-12-08: the answer on access, the pull request.
+1. Q reviews pull request 7 and merges it. Package 001 is then on `main`.
+2. Q decides the open parts of spec 002 and approves it.
 3. Package 002: the rule as a document of its own, the size of the source, the labelled set. Q labels 30 filings, about one hour.
 4. Phase 1 starts with the spec of "Collector".
 
@@ -127,7 +128,7 @@ All of these are Q's to make. The second column says where the facts for the dec
 | Which filings the run reads: item 1.01 only, more items, more forms | Measured in 001. Decided in spec 002 |
 | Keyword filter, or read every filing of the source | Measured in 001. Decided in spec 002 |
 | How often the page updates: every filing day, or less often | 001 and 002 (real deals per filing day). Decided in the spec of "Page v0" |
-| Where the scheduled run lives | 001 (probe from GitHub, until 2026-12-08). Decided in the spec of "Schedule" |
+| Where the scheduled run lives | 001: the run can stay on GitHub Actions, but GitHub's own schedule started no run. Q chose on 2026-12-06 a timer outside GitHub, the one built into Supabase, if no fix within GitHub is found. Fixed in the spec of "Schedule" |
 | A copy of the ledger in this repository, or only the numbers | Decided on 2026-12-05 in spec 001: a copy, because the ledger states CC BY 4.0 |
 | Language model and monthly budget | 001 (length and cost). Decided in the spec of "Extraction of one field" |
 | Storage: files in this repository, or a database such as Supabase | Spec of "Collector" |
