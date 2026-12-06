@@ -214,6 +214,16 @@ td.number, th.number { text-align: right; }
 .label { font-weight: bold; white-space: nowrap; }
 .day { white-space: nowrap; }
 footer { border-top: 1px solid #d0d0d0; margin-top: 2rem; padding-top: 0.5rem; }
+/* On a phone, each filing becomes a block, with the quote on a line of its own */
+@media (max-width: 40rem) {
+  body { padding: 0.75rem; }
+  th, td { padding: 0.3rem 0.4rem; }
+  table.filings, table.filings tbody, table.filings tr { display: block; }
+  table.filings thead { display: none; }
+  table.filings tr { border-bottom: 1px solid #d0d0d0; padding: 0.5rem 0; }
+  table.filings td { display: inline; border: 0; padding: 0 0.5rem 0 0; }
+  table.filings td.quote { display: block; padding: 0.25rem 0; }
+}
 """
 
 
@@ -264,7 +274,7 @@ def rows_part(rows: list[dict]) -> list[str]:
     lines = [
         '<h2>Filings labelled "yes" or "borderline"</h2>',
         '<div class="scroll">',
-        "<table>",
+        '<table class="filings">',
         (
             "<thead><tr><th>Filing day</th><th>Company</th><th>Answer</th>"
             "<th>Quote</th><th>Filing</th></tr></thead>"
@@ -278,7 +288,7 @@ def rows_part(rows: list[dict]) -> list[str]:
             f'<td class="day">{escape(row["day"])}</td>'
             f"<td>{escape(row['company'])}</td>"
             f'<td class="label">{escape(row["label"])}</td>'
-            f"<td>{link(row['quote_address'], quote)}</td>"
+            f'<td class="quote">{link(row["quote_address"], quote)}</td>'
             f"<td>{link(row['filing_address'], row['form'])}</td>"
             "</tr>"
         )
