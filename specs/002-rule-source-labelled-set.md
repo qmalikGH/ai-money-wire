@@ -1,6 +1,6 @@
 # 002 Rule, source and labelled set
 
-Status: approved
+Status: done
 
 ## Goal
 

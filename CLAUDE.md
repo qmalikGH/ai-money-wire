@@ -76,6 +76,8 @@ A folder appears with its first file.
 - `docs/` roadmap and results. The section "Where we stand" in `docs/roadmap.md` says where the project is. `docs/handover.md`, while it exists, holds the state of unfinished work for the next session
 - `source_check/` the programs of package 001, with their data files in `source_check/data/`
 - `source_check/cache/` the fetched files. Git ignores it, and a new cloud session starts without it
+- `labelled_set/` the programs of package 002, with their data files in `labelled_set/data/`. Its cache `labelled_set/cache` is ignored by git, as every cache of a package is
+- `collector/` the Collector of package 003. One file of filings per month, the run log and the request log in `collector/data/`. Its cache `collector/cache` is ignored by git
 - `tests/`
 - `.github/workflows/` the checks on every push
 

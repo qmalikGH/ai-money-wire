@@ -15,7 +15,8 @@ State on 2026-12-06. This section is updated at the end of every package.
 | 0 | 000 Setup | Done |
 | 0 | 001 Source check | Done, on `main` since 2026-12-06 (pull request 7). Results in `docs/source-check.md` |
 | 0 | 002 Rule, source and labelled set | Done. Source A: every 8-K, every item, no keyword, 6,256 filings in November 2026. The rule as a document of its own (`docs/ai-deal-rule.md`), the labelled set of 337 filings, and the results (`docs/labelled-set.md`). T5 is not measured: Q decided on 2026-12-06 not to label his 30 filings, and his 15 labels of package 001 are compared instead |
-| 1 | Collector, Extraction of one field, Page v0, Schedule | Not started. The storage (a database such as Supabase, or files in this repository) is decided in the spec of "Collector". The language model is set up in "Extraction of one field". Until "Schedule", every run is started by hand |
+| 1 | 003 Collector | Built, waits for Q's review and the pull request. Spec approved on 2026-12-06 (`specs/003-collector.md`): files in this repository, no text kept beyond the run, test days from 2026-12-01, runs by hand in a cloud session. `python -m collector.collect <day>` collected 2026-12-01 to 12-04: 802 filings, all fetched, none failed. Every line of `python -m collector.check` is ok |
+| 1 | Extraction of one field, Page v0, Schedule | Not started. The language model is set up in "Extraction of one field". Until "Schedule", every run is started by hand |
 
 What package 001 changed in the plan (details in `docs/source-check.md`):
 
@@ -32,7 +33,14 @@ What package 002 found (details in `docs/labelled-set.md`):
 
 Next steps:
 
-1. Phase 1 starts with the spec of "Collector".
+1. Q reviews package 003 and its pull request.
+2. Then the spec of "Extraction of one field": the language model and the monthly budget.
+
+What package 003 found (data in `collector/data/`):
+
+- The first four filing days of December held 164 to 219 filings, 802 in all, like the last days of November (180 to 260). The 329 per filing day of November came from its first half, with the quarterly results.
+- The cut held 17,498 characters per filing on average, the median 8,979. 399 of the 802 filings have a press release (exhibit 99).
+- Two runs started one right after the other sent their requests 0.434 and 0.375 seconds apart. Since then a run waits a second after the last request in its request log.
 
 ## Principles
 
@@ -126,12 +134,11 @@ All of these are Q's to make. None is needed now: each one is asked in the spec 
 
 | Decision | Asked in the spec of | Facts come from |
 |---|---|---|
-| Storage: files in this repository, or a database such as Supabase | "Collector" | - |
 | Language model and monthly budget | "Extraction of one field" | Length and cost, measured in 001 and 002 |
 | How often the page updates: every filing day, or less often | "Page v0" | Real deals per filing day, measured in 002 |
 | Web hosting | "Page v0" | - |
 | Name of the project and the page | "Page v0" | The working title is close to the names of personal-finance products |
-| When the repository becomes public | "Page v0" | To check first: no contact detail in any file or commit, including the e-mail address GitHub writes into commits made in the browser. Fifteen such commits are on `main` on 2026-12-06: the merges of pull requests 1 to 9, two commits for a README, and four edits of the probe's workflow (1cdf882, 698ce33, 06ba0b9, 1c286dd). Every merge in the browser adds one, until "Keep my email addresses private" is on in GitHub's settings |
+| When the repository becomes public | "Page v0" | To check first: no contact detail in any file or commit, including the e-mail address GitHub writes into commits made in the browser. Sixteen such commits are on `main` on 2026-12-06: the merges of pull requests 1 to 10, two commits for a README, and four edits of the probe's workflow (1cdf882, 698ce33, 06ba0b9, 1c286dd). Every merge in the browser adds one, until "Keep my email addresses private" is on in GitHub's settings |
 | Which legal notices the page needs (who publishes it, privacy notice) | "Page v0" | Depends on the country Q publishes from. Q checks |
 
 ## Decisions made
@@ -141,6 +148,7 @@ All of these are Q's to make. None is needed now: each one is asked in the spec 
 | What counts as an "AI deal", and whether there is a minimum size | On 2026-12-05 in spec 001: the rule as written there, no minimum size. On 2026-12-06 in spec 002: three parts of the rule made clear. The rule as it stands: `docs/ai-deal-rule.md` |
 | Which filings the run reads | On 2026-12-06 in spec 002: every 8-K and 8-K/A, every item. Of each filing the main document and the press releases (exhibits 99). See "Why every 8-K comes first" |
 | Keyword filter, or read every filing of the source | On 2026-12-06 in spec 002: no keyword |
+| Storage: files in this repository, or a database such as Supabase | On 2026-12-06 in spec 003: files in this repository, one file of filings per month in `collector/data/`. The text of a filing is kept only in the ignored cache, and not beyond the package |
 | Whether Q labels 30 filings to check Claude's labels (threshold T5) | On 2026-12-06 in spec 002, after Claude's labels: no. Claude's labels are the reference of the labelled set. The rule was checked on Q's 15 labels of package 001 |
 | Where the scheduled run lives | On 2026-12-06, after package 001: the run stays on GitHub Actions, and a timer outside GitHub starts it through GitHub's API, the one built into Supabase, if no fix within GitHub is found. The spec of "Schedule" says how |
 | How a package reaches `main` | In 000 Setup: through a pull request |
