@@ -149,7 +149,8 @@ def access_part(log: list[dict]) -> list[str]:
         "",
         (
             f"Requests from cloud sessions: {len(log)}, in "
-            f"{len({row['run'] for row in log})} runs."
+            f"{len({row['run'] for row in log})} runs. "
+            f"{sum(row['status'] == '200' for row in log)} of them got status 200."
         ),
         "",
         "| Host | Status | Requests |",

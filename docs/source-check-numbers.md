@@ -4,7 +4,7 @@ Written by `python -m source_check.report` from the files in `source_check/data/
 
 ## Access
 
-Requests from cloud sessions: 886, in 15 runs.
+Requests from cloud sessions: 886, in 15 runs. 882 of them got status 200.
 
 | Host | Status | Requests |
 |---|---|---|
