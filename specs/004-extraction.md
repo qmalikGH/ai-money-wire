@@ -26,7 +26,7 @@ Known limits:
 1. The instructions to the model, `extraction/instructions.md`, as decided below.
 2. A program in a new folder `extraction/`, `python -m extraction.answer`. For the measurement set, or for one filing day of `collector/data`, it fetches the cut of each filing from the SEC, sends it with the instructions to the model, checks the answer and stores it: the label, the quote and its document, whether the quote was found, the model, the tokens in and out, and a checksum of the instructions. A filing that has an answer from this model with these instructions gets no new request. A failed answer is stored with the reason and asked for again by the next run. One log entry per run.
 3. A trial on 5 filings of 2026-12-01 before the measurement (see "How things are measured").
-4. The measurement: every model decided below answers the 332 filings of the measurement set.
+4. The measurement: Claude Haiku 5.5 answers the 332 filings of the measurement set. If it does not pass, Claude Sonnet 5.5 and Claude Opus 5.5 answer them in a second round (see "The models measured").
 5. The choice of the model, by the rule decided below. The chosen model answers every fetched filing of 2026-12-01 to 12-04 in `collector/data`, 802 filings.
 6. `docs/extraction.md`: the answers in words, the method and what was not measured. `docs/extraction-numbers.md`: every number, written by a report program from the data files in `extraction/data/`.
 7. A check program, `python -m extraction.check`, and tests for everything new.
@@ -35,7 +35,8 @@ Known limits:
 Q's part:
 
 - Decide the parts of this spec under "Decisions needed". About 25 minutes
-- Create a key for the API in the Claude Console with a spend limit, and save it in the form that Claude opens in the cloud session. About 10 minutes
+- Check in Anthropic's terms for the API how long it keeps what is sent and whether it trains on it (see "The service, the key and the data sent")
+- Set a spend limit in the Claude Console, create a key for the cloud environment, and save it in the form that Claude opens in the cloud session. About 10 minutes
 
 ## Out of scope
 
@@ -199,6 +200,8 @@ Decided by Q on 2026-12-06: the recommended choice, with two additions. Each pla
 | One request at a time, or the Batch API | The Batch API: the requests of a run go out together | Half the price. The answers come within 24 hours, mostly within an hour | One request at a time: simpler code and answers at once, at twice the price |
 | Effort, how much the model thinks before it answers | Medium for every model | The same setting for all keeps them comparable. It is the default of Opus and Haiku | The default of each model: Sonnet's is high, with more tokens out |
 | Which filings the chosen model answers | The 802 filings of 2026-12-01 to 12-04 | "Page v0" then has rows to show, and the model is tried on filings that nobody labelled | None. "Page v0" answers its first days itself |
+
+Decided by Q on 2026-12-06: the recommended choice in every row.
 
 ## Open questions
 
