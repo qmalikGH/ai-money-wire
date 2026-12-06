@@ -103,6 +103,8 @@ With this choice Q approves these readings for the extraction. The rule document
 
 **Alternative:** the rule document alone, without the readings. Claude's reference labels followed the readings, so the model would differ from the reference in these cases because of what it was told, not because of what it can do.
 
+Decided by Q on 2026-12-06: the recommended choice, the rule document with its examples and the readings without the names of companies.
+
 ### How things are measured
 
 **The measurement set.** The 337 filings of the labelled set, without the five examples of the rule (Nocera, Valor Energy, GridAI Power, Aether Holdings, Tempus AI): 332 filings. The reference is Claude's labels of package 002 (`labelled_set/data/labels_claude.csv`).
