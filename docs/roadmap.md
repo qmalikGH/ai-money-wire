@@ -16,8 +16,9 @@ State on 2026-12-06. This section is updated at the end of every package.
 | 0 | 001 Source check | Done, on `main` since 2026-12-06 (pull request 7). Results in `docs/source-check.md` |
 | 0 | 002 Rule, source and labelled set | Done. Source A: every 8-K, every item, no keyword, 6,256 filings in November 2026. The rule as a document of its own (`docs/ai-deal-rule.md`), the labelled set of 337 filings, and the results (`docs/labelled-set.md`). T5 is not measured: Q decided on 2026-12-06 not to label his 30 filings, and his 15 labels of package 001 are compared instead |
 | 1 | 003 Collector | Done, on `main` since 2026-12-06 (pull request 11). `python -m collector.collect <day>` collected 2026-12-01 to 12-04: 802 filings, all fetched, none failed. Data in `collector/data/` |
-| 1 | 004 Extraction of one field | Done, on the branch `claude/affectionate-curie-bg054z`, not yet on `main`. Claude Haiku 5.5 passed T6 (22 of 25 "yes"), T7 (0 wrong "yes" of 288) and T8 (96.1 % of quotes found) and is the chosen model. It answered the 802 filings of 2026-12-01 to 12-04. The package cost 1.02 dollars. Results in `docs/extraction.md` |
-| 1 | Page v0, Schedule | Not started. Until "Schedule", every run is started by hand |
+| 1 | 004 Extraction of one field | Done, on `main` since 2026-12-06 (pull request 12). Claude Haiku 5.5 passed T6 (22 of 25 "yes"), T7 (0 wrong "yes" of 288) and T8 (96.1 % of quotes found) and is the chosen model. It answered the 802 filings of 2026-12-01 to 12-04. The package cost 1.02 dollars. Results in `docs/extraction.md` |
+| 1 | 005 Page v0 | Spec drafted (`specs/005-page-v0.md`). It waits for Q's decisions |
+| 1 | Schedule | Not started. Until then, every run is started by hand |
 
 What package 001 changed in the plan (details in `docs/source-check.md`):
 
@@ -29,13 +30,14 @@ What package 001 changed in the plan (details in `docs/source-check.md`):
 What package 002 found (details in `docs/labelled-set.md`):
 
 - The source of Phase 1, every 8-K and 8-K/A, held 6,256 filings in November 2026, 329 per filing day.
-- About 1.6 of them per filing day report a real AI deal, with a wide interval from 0.3 to 9.1. The spec of "Page v0" uses this to decide how often the page updates.
+- About 1.6 of them per filing day report a real AI deal, with a wide interval from 0.3 to 9.1. The spec of "Schedule" uses this to decide how often the page updates.
 - Reading one month of the source costs about 9 dollars with Claude Haiku 5.5, before instructions to the model. The spec of "Extraction of one field" uses this for the model and the budget.
 
 Next steps:
 
-1. Q reviews package 004 and merges it, and revokes the key of the cloud environment.
-2. The spec of "Page v0".
+1. Q decides the spec of "Page v0" (`specs/005-page-v0.md`), and revokes the key of the cloud environment of package 004.
+2. Claude builds the page, and Q reviews it.
+3. The repository becomes public and the page goes out, as the spec decides.
 
 What package 003 found (data in `collector/data/`):
 
@@ -68,6 +70,8 @@ What this project adds:
 - measured quality: how much of what the page shows is right, and how much is missing
 - open code, and numbers anyone can recompute
 
+Found on 2026-12-06 by a web search: "EDGAR Radar", a series of posts on aiweekly.co about what public companies tell the SEC about AI, with a link to the original document for every quote. Its post of 2026-12-04 reports a deal that the run of package 004 answered "borderline" (Zeta Global's purchase of Tealium). The search did not show whether the series reads every filing, by which rule, or how often it is right.
+
 ## Packages
 
 Only packages with a spec have a number. Later packages get a number when their spec is written, so nothing has to be renumbered when the plan changes.
@@ -86,8 +90,8 @@ Only packages with a spec have a number. Later packages get a number when their 
 |---|---|
 | 003 Collector | Spec: `specs/003-collector.md`. On every filing day, every 8-K and 8-K/A of that day is listed from the SEC's daily index, and its main document and press releases (exhibits 99) are fetched. Sets the pattern for all collectors: fetch, validate, write so that running twice is safe (the accession number is the key), one log entry per run |
 | 004 Extraction of one field | Spec: `specs/004-extraction.md`, approved on 2026-12-06. A language model answers one question per filing: is this an AI deal under the rule in `docs/ai-deal-rule.md`? It gives a quote, and a program checks the quote word for word. The answer is stored, so running again does not change a published row. Accuracy is measured against the labelled set of package 002 |
-| Page v0 | A public page with one table: date, filer, answer, quote, link to the filing. Next to it the measured accuracy and the time of the last run |
-| Schedule | GitHub Actions runs the chain on every filing day. A timer outside GitHub starts it through GitHub's API, because GitHub's own schedule started no run in package 001. Recommended: the timer built into Supabase. The log shows every run, also the ones that failed or found nothing. Each run looks back a few days, so a failed run leaves no gap |
+| 005 Page v0 | Spec: `specs/005-page-v0.md`, draft. A public page with one table: date, filer, answer, quote, link to the filing. Next to it the measured accuracy and the time of the last run |
+| Schedule | GitHub Actions runs the chain on every filing day. A timer outside GitHub starts it through GitHub's API, because GitHub's own schedule started no run in package 001. Recommended: the timer built into Supabase. The log shows every run, also the ones that failed or found nothing. Each run looks back a few days, so a failed run leaves no gap. Its spec decides how often the page updates |
 
 ### Phase 2: Fields and quality
 
@@ -137,15 +141,15 @@ The chain stays the same for every later source: collect, read, check, publish. 
 
 ## Open decisions
 
-All of these are Q's to make. None is needed now: each one is asked in the spec named in the second column, as a question with options under "Decisions needed".
+All of these are Q's to make. Each one is asked in the spec named in the second column, as a question with options under "Decisions needed". Those of "Page v0" are asked now, in `specs/005-page-v0.md`. The other one waits for its spec.
 
 | Decision | Asked in the spec of | Facts come from |
 |---|---|---|
-| How often the page updates: every filing day, or less often | "Page v0" | Real deals per filing day, measured in 002 |
-| Web hosting | "Page v0" | - |
+| How often the page updates: every filing day, or less often | "Schedule". Until then every run is started by hand | Real deals per filing day, measured in 002. December's answers in 004: 4 "yes" and 15 "borderline" on 4 filing days |
+| Web hosting | "Page v0", under "Other decisions" | - |
 | Name of the project and the page | "Page v0" | The working title is close to the names of personal-finance products |
-| When the repository becomes public | "Page v0" | To check first: no contact detail in any file or commit, including the e-mail address GitHub writes into commits made in the browser. Seventeen such commits are on `main` on 2026-12-06: the merges of pull requests 1 to 11, two commits for a README, and four edits of the probe's workflow (1cdf882, 698ce33, 06ba0b9, 1c286dd). Every merge in the browser adds one, until "Keep my email addresses private" is on in GitHub's settings |
-| Which legal notices the page needs (who publishes it, privacy notice) | "Page v0" | Depends on the country Q publishes from. Q checks |
+| When the repository becomes public | "Page v0" | To check first: no contact detail in any file or commit, including the e-mail address GitHub writes into commits made in the browser. Eighteen such commits are on `main` on 2026-12-06: the merges of pull requests 1 to 12, two commits for a README, and four edits of the probe's workflow (1cdf882, 698ce33, 06ba0b9, 1c286dd). Every merge in the browser adds one, until "Keep my email addresses private" is on in GitHub's settings |
+| Which legal notices the page needs (who publishes it, privacy notice) | "Page v0" | Depends on the country Q publishes from. Q checks. The facts from a web search are in the spec |
 
 ## Decisions made
 
