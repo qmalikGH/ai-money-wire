@@ -14,7 +14,7 @@ The owner, Q, is building this as a portfolio project. Claude writes the specs, 
 4. Build only what the spec asks for. Put other ideas in the summary of the change, not in the code.
 5. Prefer the simplest solution that meets the acceptance criteria. Readability beats cleverness: Q must be able to follow every line when he reviews it.
 6. Ask before adding a dependency, a service or a tool. Give the reason and one alternative.
-7. Every package ends with a check Q can run himself (a test or a command), and you show its output.
+7. Every package ends with a check that anyone can run again (a test or a command). You run it and show its output, and GitHub runs the tests on every push. Q looks at the results in the browser. Ask him to run something on his own machine only when nothing else works, and then name the folder and the exact command.
 8. Never commit secrets or contact details. Keys, the SEC contact string and the legal notice live in `.env` locally and in GitHub Secrets, keys and the contact string also in the settings of the cloud environment. Keep `.env.example` up to date.
 
 ## Who does what
@@ -23,6 +23,7 @@ The owner, Q, is building this as a portfolio project. Claude writes the specs, 
 - Q approves specs, reviews changes, and makes every choice listed under "Decisions needed" in a spec. Nothing listed there gets decided by writing code.
 - Claude labels the filings of the labelled set under the rule in `docs/ai-deal-rule.md`, which Q decides. Q checked the rule on the 15 filings he labelled in package 001 without seeing Claude's labels. The numbers file of the labelled set compares them with Claude's labels.
 - Every change comes with a short summary: what was built, how it was checked, open questions, and the order in which to read the files.
+- Claude writes to Q in German, with "du", in a few short sentences: about results and what he has to decide, not about the rules in this file. At most one decision per message, as a plain question with the options. Where a decision refers to a document, quote the passage and name the file and its section heading, never a line number. Say plainly when nothing is needed from him.
 - At the end of every package, Claude updates the section "Where we stand" in `docs/roadmap.md`, so Q can see at any time where the project is and what comes next. Claude also brings this file up to date wherever it no longer matches the project.
 
 ## Git
@@ -32,10 +33,11 @@ The owner, Q, is building this as a portfolio project. Claude writes the specs, 
 - Small commits with messages that say what changed and why.
 - At the start of a session, run `git fetch` and `git branch -r`. Another session may have pushed work that `main` lacks, as the review of spec 002 did on 2026-12-06. Ask Q before building on it or leaving it out.
 - A package reaches `main` through a pull request. Claude pushes the branch. Q reads the files or the changes, then opens and merges the pull request, or tells Claude to open it.
-- GitHub runs the tests and the linter on every push. A pull request shows the result for its newest commit.
-- Commits made in GitHub's web editor carry the e-mail address of Q's account, unless "Keep my email addresses private" is on in GitHub's settings. Before Claude pushes, it checks the author and committer of every new commit, and tells Q if one carries a personal address.
+- The project lives in the public repository `ai-money-wire`. Its history up to package 005 is a copy of the private repository `AI-Money-Map`, which stays unchanged as the archive, with the pull requests up to package 005.
+- GitHub runs the tests and the linter on every push (the workflow "Checks"). On every push to `main` it also publishes the committed page (the workflow "Page"). A pull request shows the result of the checks for its newest commit.
+- Commits made in GitHub's web editor carry the e-mail address of Q's account, unless "Keep my email addresses private" is on in GitHub's settings. It has been on since 2026-12-06. Before Claude pushes, it checks the author and committer of every new commit, and tells Q if one carries a personal address.
 - A schedule in a workflow file runs only from `main`, and its times are in UTC. Times in this project are given in UTC.
-- In this repository GitHub's own schedule started no run: 0 of 6 in package 001, on 2026-12-06, also after Q rewrote the cron line and switched the workflow off and on. A run that has to start on time gets its start from outside GitHub, through GitHub's API (`workflow_dispatch`). Before relying on a schedule, check with `gh api` that its runs started.
+- In the repository `AI-Money-Map`, GitHub's own schedule started no run: 0 of 6 in package 001, on 2026-12-06, also after Q rewrote the cron line and switched the workflow off and on. A run that has to start on time gets its start from outside GitHub, through GitHub's API (`workflow_dispatch`). Before relying on a schedule, check with `gh api` that its runs started.
 
 ## Data rules
 
@@ -68,10 +70,10 @@ Filings are public, but they contain names of people, and some contain contact d
 ## Stack
 
 - Python for collecting, extracting and measuring
-- Checks and scheduled runs: GitHub Actions. A timer outside GitHub starts the scheduled runs (see "Schedule" in `docs/roadmap.md`)
+- Checks and scheduled runs: GitHub Actions. From the package "Schedule" on, a timer outside GitHub starts the scheduled runs (see "Schedule" in `docs/roadmap.md`). Until then every run is started by hand
 - Storage: files in this repository, decided in package 003. The Collector writes one file of filings per month
 - Language model: Claude Haiku 5.5 through Anthropic's Batch API, decided in `specs/004-extraction.md` and chosen by the measurement of package 004 (`docs/extraction.md`)
-- The page: a static site in `page/site/`, written with Python's standard library and committed. GitHub Pages publishes it from the public repository `ai-money-wire` through `.github/workflows/page.yml`, decided in spec 005
+- The page: a static site in `page/site/`, written with Python's standard library and committed. GitHub Pages publishes it at `https://qmalikgh.github.io/ai-money-wire/` through `.github/workflows/page.yml`, decided in spec 005
 
 ## Layout
 

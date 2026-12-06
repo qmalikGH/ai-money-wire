@@ -1,6 +1,6 @@
 # 005 Page v0
 
-Status: approved
+Status: done
 
 ## Goal
 
