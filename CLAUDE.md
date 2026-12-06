@@ -32,10 +32,11 @@ The owner, Q, is building this as a portfolio project. Claude writes the specs, 
 - Small commits with messages that say what changed and why.
 - At the start of a session, run `git fetch` and `git branch -r`. Another session may have pushed work that `main` lacks, as the review of spec 002 did on 2026-12-06. Ask Q before building on it or leaving it out.
 - A package reaches `main` through a pull request. Claude pushes the branch. Q reads the files or the changes, then opens and merges the pull request, or tells Claude to open it.
+- The project lives in the public repository `ai-money-wire`. Its history up to package 005 is a copy of the private repository `AI-Money-Map`, which stays unchanged as the archive, with the pull requests up to package 005.
 - GitHub runs the tests and the linter on every push. A pull request shows the result for its newest commit.
-- Commits made in GitHub's web editor carry the e-mail address of Q's account, unless "Keep my email addresses private" is on in GitHub's settings. Before Claude pushes, it checks the author and committer of every new commit, and tells Q if one carries a personal address.
+- Commits made in GitHub's web editor carry the e-mail address of Q's account, unless "Keep my email addresses private" is on in GitHub's settings. It has been on since 2026-12-06. Before Claude pushes, it checks the author and committer of every new commit, and tells Q if one carries a personal address.
 - A schedule in a workflow file runs only from `main`, and its times are in UTC. Times in this project are given in UTC.
-- In this repository GitHub's own schedule started no run: 0 of 6 in package 001, on 2026-12-06, also after Q rewrote the cron line and switched the workflow off and on. A run that has to start on time gets its start from outside GitHub, through GitHub's API (`workflow_dispatch`). Before relying on a schedule, check with `gh api` that its runs started.
+- In the repository `AI-Money-Map`, GitHub's own schedule started no run: 0 of 6 in package 001, on 2026-12-06, also after Q rewrote the cron line and switched the workflow off and on. A run that has to start on time gets its start from outside GitHub, through GitHub's API (`workflow_dispatch`). Before relying on a schedule, check with `gh api` that its runs started.
 
 ## Data rules
 

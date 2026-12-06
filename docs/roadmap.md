@@ -17,8 +17,10 @@ State on 2026-12-06. This section is updated at the end of every package.
 | 0 | 002 Rule, source and labelled set | Done. Source A: every 8-K, every item, no keyword, 6,256 filings in November 2026. The rule as a document of its own (`docs/ai-deal-rule.md`), the labelled set of 337 filings, and the results (`docs/labelled-set.md`). T5 is not measured: Q decided on 2026-12-06 not to label his 30 filings, and his 15 labels of package 001 are compared instead |
 | 1 | 003 Collector | Done, on `main` since 2026-12-06 (pull request 11). `python -m collector.collect <day>` collected 2026-12-01 to 12-04: 802 filings, all fetched, none failed. Data in `collector/data/` |
 | 1 | 004 Extraction of one field | Done, on `main` since 2026-12-06 (pull request 12). Claude Haiku 5.5 passed T6 (22 of 25 "yes"), T7 (0 wrong "yes" of 288) and T8 (96.1 % of quotes found) and is the chosen model. It answered the 802 filings of 2026-12-01 to 12-04. The package cost 1.02 dollars. Results in `docs/extraction.md` |
-| 1 | 005 Page v0 | Built, not yet on `main`. `python -m page.build` writes the page, "AI Money Wire", from the data files: 19 rows (4 "yes", 15 "borderline"), the counts per filing day, the accuracy and the time of the last run. `python -m page.check` finds criteria 2 to 9 met. The privacy notice, the workflow that publishes the page and the check of the history (`python -m page.history`) are built too. The page goes out from the public repository `ai-money-wire`, see "Next steps" |
+| 1 | 005 Page v0 | Done, on `main` since 2026-12-06. The page is online at `https://qmalikgh.github.io/ai-money-wire/`, published by the workflow "Page" from the public repository `ai-money-wire`: 19 rows (4 "yes", 15 "borderline"), the counts per filing day, the accuracy and the time of the last run. `python -m page.check` finds criteria 2 to 9 met, `python -m page.history` criteria 10 and 11. Not checked: whether the page on the web is the committed file byte for byte (criterion 12), and Q's search for his street in both histories (criterion 13). The cloud session cannot open the page, and Q did not run the two commands |
 | 1 | Schedule | Not started. Until then, every run is started by hand |
+
+The pull requests named above are those of the private repository `AI-Money-Map`, which stays unchanged as the archive. Since the copy, the work happens in `ai-money-wire`.
 
 What package 001 changed in the plan (details in `docs/source-check.md`):
 
@@ -35,12 +37,9 @@ What package 002 found (details in `docs/labelled-set.md`):
 
 Next steps:
 
-1. Q reviews package 005, and its pull request goes to `main`.
-2. Q switches on "Keep my email addresses private" in GitHub's settings, creates the private repository `ai-money-wire`, and gives Claude access to it.
-3. Claude copies the history of `main` into it, without the address of Q's account, and updates the commit numbers that the files name. `python -m page.history` checks the copy (criteria 10 and 11 of spec 005).
-4. Q makes `ai-money-wire` public, sets its Pages source to "GitHub Actions", and saves the legal notice as its secret `LEGAL_NOTICE`. The workflow "Page" publishes the page, and Claude checks it (criteria 12 to 14).
-5. Q revokes the key of package 004 in Anthropic's console, if not done yet. It is no longer in the cloud environment.
-6. The spec of "Schedule".
+1. The spec of "Schedule".
+2. Q revokes the key of package 004 in Anthropic's console, if not done yet. It is no longer in the cloud environment.
+3. Cloud sessions start with the repository `ai-money-wire` from now on.
 
 What package 003 found (data in `collector/data/`):
 
@@ -57,7 +56,10 @@ What package 004 found (details in `docs/extraction.md`):
 What package 005 found:
 
 - 18 of the 128 commits on `main` on 2026-12-06 carry the e-mail address of Q's account, all made in the browser. A rehearsal of the copy in a cloud session replaced it in these 18 commits and nowhere else, and `python -m page.history` found every line ok: each copied commit holds the same files, message and dates as its original.
-- The copy gives every commit a new number. Seven numbers named in the files change: two in `docs/source-check.md` and five in `source_check/data/probe_schedule.csv`.
+- The copy gave every commit a new number. Pull request 1 of `ai-money-wire` updated the seven that the files name: two in `docs/source-check.md` and five in `source_check/data/probe_schedule.csv`.
+- `ai-money-wire` was created public, so the copy was public from its first push. Before that push, `python -m page.history` had found every line ok: 146 commits, the address replaced in 19.
+- The first run of "Page", started by that push, stopped before it published, because the secret `LEGAL_NOTICE` was still empty. The run after pull request 1 published the page. Its log shows the secret only as `***`.
+- The cloud session can open neither `qmalikgh.github.io` nor the storage from which GitHub hands out the files of a run. The network refuses both.
 
 ## Principles
 
