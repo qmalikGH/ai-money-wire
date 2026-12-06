@@ -20,6 +20,8 @@ SOURCE_PATH = DATA_FOLDER / "source.csv"
 SET_PATH = DATA_FOLDER / "labelled_set.csv"
 CUT_PATH = DATA_FOLDER / "cut.csv"
 Q_LIST_PATH = DATA_FOLDER / "q_list.csv"
+LABELS_CLAUDE_PATH = DATA_FOLDER / "labels_claude.csv"
+LABELS_Q_PATH = DATA_FOLDER / "labels_q.csv"
 
 # The files of package 001 that this package reads
 COVERAGE_PATH = Path("source_check") / "data" / "coverage.csv"

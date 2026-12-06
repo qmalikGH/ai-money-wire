@@ -2,7 +2,7 @@
 
 import pytest
 
-from labelled_set import fetch, sample, source
+from labelled_set import fetch, quotes, sample, source
 from source_check.text import Document
 
 # The source
@@ -144,3 +144,44 @@ def test_an_ai_word_is_found(text):
 )
 def test_a_word_that_only_looks_like_one_is_not_an_ai_word(text):
     assert not fetch.holds_ai_word(text)
+
+
+# The quote check
+
+DOCS = [
+    Document(
+        "8-K", "main.htm", "The Company signed an agreement\nwith Example AI Lab."
+    ),
+    Document("EX-99.1", "ex99.htm", "A press release."),
+]
+
+
+def label_row(quote, document="main.htm"):
+    return {"accession": "0000000001-26-000001", "quote": quote, "document": document}
+
+
+def test_a_quote_is_found_across_a_line_break():
+    assert (
+        quotes.quote_problem(label_row("agreement with Example AI Lab"), DOCS) is None
+    )
+
+
+def test_a_quote_from_another_document_is_not_found():
+    row = label_row("agreement with Example AI Lab", document="ex99.htm")
+    assert quotes.quote_problem(row, DOCS) == "quote not found"
+
+
+def test_a_quote_that_is_not_word_for_word_is_not_found():
+    row = label_row("agreement with the Example AI Lab")
+    assert quotes.quote_problem(row, DOCS) == "quote not found"
+
+
+def test_a_quote_of_more_than_30_words_is_refused():
+    row = label_row(" ".join(["word"] * 31))
+    assert quotes.quote_problem(row, DOCS) == "the quote has more than 30 words"
+
+
+def test_a_filing_that_was_not_fetched_is_reported():
+    assert (
+        quotes.quote_problem(label_row("x"), None) == "the filing is not in the cache"
+    )
