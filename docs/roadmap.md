@@ -14,7 +14,7 @@ State on 2026-12-06. This section is updated at the end of every package.
 |---|---|---|
 | 0 | 000 Setup | Done |
 | 0 | 001 Source check | Done, on `main` since 2026-12-06 (pull request 7). Results in `docs/source-check.md` |
-| 0 | 002 Rule, source and labelled set | Spec approved on 2026-12-06 (`specs/002-rule-source-labelled-set.md`). Source A: every 8-K, every item, no keyword. Done: the rule as a document of its own (`docs/ai-deal-rule.md`), this roadmap, the count of the source (6,256 filings in November 2026), Claude's labels of the 337 filings of the set, and the results (`docs/labelled-set.md`). Waits for Q's 30 labels and threshold T5. State in `docs/handover.md` |
+| 0 | 002 Rule, source and labelled set | Spec approved on 2026-12-06 (`specs/002-rule-source-labelled-set.md`). Source A: every 8-K, every item, no keyword. Done: the rule as a document of its own (`docs/ai-deal-rule.md`), this roadmap, the count of the source (6,256 filings in November 2026), Claude's labels of the 337 filings of the set, and the results (`docs/labelled-set.md`). T5 is not measured: Q decided on 2026-12-06 not to label his 30 filings. Waits for the pull request |
 | 1 | Collector, Extraction of one field, Page v0, Schedule | Not started. The storage (a database such as Supabase, or files in this repository) is decided in the spec of "Collector". The language model is set up in "Extraction of one field". Until "Schedule", every run is started by hand |
 
 What package 001 changed in the plan (details in `docs/source-check.md`):
@@ -26,7 +26,7 @@ What package 001 changed in the plan (details in `docs/source-check.md`):
 
 Next steps:
 
-1. Package 002: Q labels his 30 filings, about one hour. Then the numbers file gives T5, and the package goes to `main` through one pull request.
+1. Package 002 goes to `main` through one pull request.
 2. Phase 1 starts with the spec of "Collector".
 
 ## Principles
@@ -123,6 +123,7 @@ All of these are Q's to make. None is needed now: each one is asked in the spec 
 |---|---|---|
 | Storage: files in this repository, or a database such as Supabase | "Collector" | - |
 | Language model and monthly budget | "Extraction of one field" | Length and cost, measured in 001 and 002 |
+| How a person checks the reference labels before an accuracy number is published | "Extraction of one field" | No person has checked Claude's labels of the labelled set: Q decided on 2026-12-06 in spec 002 not to label his 30 filings. `CLAUDE.md` asks for reference values a person has checked |
 | How often the page updates: every filing day, or less often | "Page v0" | Real deals per filing day, measured in 002 |
 | Web hosting | "Page v0" | - |
 | Name of the project and the page | "Page v0" | The working title is close to the names of personal-finance products |
@@ -136,6 +137,7 @@ All of these are Q's to make. None is needed now: each one is asked in the spec 
 | What counts as an "AI deal", and whether there is a minimum size | On 2026-12-05 in spec 001: the rule as written there, no minimum size. On 2026-12-06 in spec 002: three parts of the rule made clear. The rule as it stands: `docs/ai-deal-rule.md` |
 | Which filings the run reads | On 2026-12-06 in spec 002: every 8-K and 8-K/A, every item. Of each filing the main document and the press releases (exhibits 99). See "Why every 8-K comes first" |
 | Keyword filter, or read every filing of the source | On 2026-12-06 in spec 002: no keyword |
+| Whether Q labels 30 filings to check Claude's labels (threshold T5) | On 2026-12-06 in spec 002, after Claude's labels: no. Claude's labels are the reference of the labelled set |
 | Where the scheduled run lives | On 2026-12-06, after package 001: the run stays on GitHub Actions, and a timer outside GitHub starts it through GitHub's API, the one built into Supabase, if no fix within GitHub is found. The spec of "Schedule" says how |
 | How a package reaches `main` | In 000 Setup: through a pull request |
 | A copy of the ledger in this repository, or only the numbers | On 2026-12-05 in spec 001: a copy, because the ledger states CC BY 4.0 |

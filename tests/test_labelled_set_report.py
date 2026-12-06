@@ -59,31 +59,10 @@ def test_a_no_with_a_quote_is_reported():
 # The report program
 
 
-def test_t5_needs_16_of_20():
-    assert report.band_t5(16).startswith("16 or more")
-    assert report.band_t5(15).startswith("15 or fewer")
-
-
-def test_the_report_waits_for_q_without_his_labels():
-    lines = report.agreement_part([set_row("a", for_q="yes")], {"a": "no"}, None, {})
-    assert lines[-1] == "Q's labels are not in yet."
-
-
-def test_t5_counts_only_filings_of_part_k_or_with_an_ai_word():
-    labelled_set = [
-        set_row("k", part_k="yes", for_q="yes"),
-        set_row("word", part_r="yes", for_q="yes"),
-        set_row("plain", part_r="yes", for_q="yes"),
-        set_row("not_for_q", part_r="yes"),
-    ]
-    claude = {"k": "yes", "word": "no", "plain": "no", "not_for_q": "no"}
-    q = {"k": "yes", "word": "borderline", "plain": "no"}
-    words = {"k": True, "word": True, "plain": False, "not_for_q": False}
-    lines = report.agreement_part(labelled_set, claude, q, words)
-    assert "1 of 2 with the same label" in lines[2]
-    assert "The other filings: 1 of 1" in lines[3]
-    assert "All of Q's filings: 2 of 3" in lines[4]
-    assert "15 or fewer" in lines[-1]
+def test_the_report_says_that_t5_is_not_measured():
+    assert (
+        "## Agreement with Q (threshold T5)\n\nNot measured." in report.build_report()
+    )
 
 
 def test_part_p_counts_the_labels_that_differ_from_package_001():

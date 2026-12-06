@@ -15,7 +15,6 @@ from pathlib import Path
 from labelled_set.files import (
     CUT_PATH,
     LABELS_CLAUDE_PATH,
-    LABELS_Q_PATH,
     SET_PATH,
     SOURCE_PATH,
     read_rows,
@@ -34,7 +33,6 @@ LABELS_001_PATH = Path("source_check") / "data" / "labels_claude.csv"
 
 LABELS = ("yes", "borderline", "no")
 OUTPUT_TOKENS = 300
-T5_NEEDED = 16
 
 
 def in_part(labelled_set: list[dict], part: str) -> list[str]:
@@ -215,48 +213,16 @@ def length_part(
     return lines
 
 
-def band_t5(same: int) -> str:
-    if same >= T5_NEEDED:
-        return "16 or more: Claude's labels are the reference of the labelled set"
-    return (
-        "15 or fewer: the rule is still not clear enough. Q decides between a third "
-        "round and a reference that holds only labels Q has checked"
-    )
-
-
-def same_labels(accessions: list[str], labels: dict, q_labels: dict) -> int:
-    return sum(labels[a] == q_labels[a] for a in accessions)
-
-
-def agreement_part(
-    labelled_set: list[dict],
-    labels: dict[str, str],
-    q_labels: dict[str, str] | None,
-    ai_words: dict[str, bool],
-) -> list[str]:
-    lines = ["## Agreement with Q (threshold T5, criterion 7)", ""]
-    if q_labels is None:
-        return lines + ["Q's labels are not in yet."]
-    for_q = [row for row in labelled_set if row["for_q"] == "yes"]
-    # T5 counts the filings of Q's 30 that come from part K or hold an AI word
-    of_t5 = [
-        row["accession"]
-        for row in for_q
-        if row["part_k"] == "yes" or ai_words[row["accession"]]
-    ]
-    others = [row["accession"] for row in for_q if row["accession"] not in of_t5]
-    same = same_labels(of_t5, labels, q_labels)
-    same_others = same_labels(others, labels, q_labels)
-    return lines + [
-        (
-            f"- From part K or with an AI word: {same} of {len(of_t5)} with the "
-            "same label from Q and Claude"
-        ),
-        f"- The other filings: {same_others} of {len(others)}",
-        f"- All of Q's filings: {same + same_others} of {len(for_q)}",
-        "",
-        f"Threshold T5: {band_t5(same)}.",
-    ]
+# Spec 002, "Thresholds": Q decided on 2026-12-06 not to label his 30 filings
+AGREEMENT_PART = [
+    "## Agreement with Q (threshold T5)",
+    "",
+    (
+        "Not measured. Q decided on 2026-12-06, after Claude's labels, not to label "
+        'his 30 filings (spec 002, "Thresholds"). Claude\'s labels are the '
+        "reference of the set, without a check by a person."
+    ),
+]
 
 
 def build_report() -> str:
@@ -267,9 +233,6 @@ def build_report() -> str:
     cut = read_rows(CUT_PATH)
     characters = {row["accession"]: int(row["characters"]) for row in cut}
     ai_words = {row["accession"]: row["ai_word"] == "yes" for row in cut}
-    q_labels = None
-    if LABELS_Q_PATH.exists():
-        q_labels = {row["accession"]: row["label"] for row in read_rows(LABELS_Q_PATH)}
 
     parts = [
         [
@@ -287,7 +250,7 @@ def build_report() -> str:
         part_k_part(labelled_set, labels),
         part_p_part(labelled_set, labels, labels_001),
         length_part(labelled_set, characters, read_rows(PRICES_PATH), len(source)),
-        agreement_part(labelled_set, labels, q_labels, ai_words),
+        AGREEMENT_PART,
     ]
     return "\n\n".join("\n".join(part) for part in parts) + "\n"
 

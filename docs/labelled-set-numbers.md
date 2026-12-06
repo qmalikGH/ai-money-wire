@@ -83,6 +83,6 @@ Cost of one month in dollars: the mean cost of a filing of part R times the 6,25
 | Claude Sonnet 5.5 | 2026-11-03 | 0.0206 | 128.90 |
 | Claude Opus 5.5 | 2026-11-03 | 0.0412 | 257.81 |
 
-## Agreement with Q (threshold T5, criterion 7)
+## Agreement with Q (threshold T5)
 
-Q's labels are not in yet.
+Not measured. Q decided on 2026-12-06, after Claude's labels, not to label his 30 filings (spec 002, "Thresholds"). Claude's labels are the reference of the set, without a check by a person.

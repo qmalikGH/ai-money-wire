@@ -2,9 +2,7 @@
 
 Package 002, spec `specs/002-rule-source-labelled-set.md`. Measured on 2026-12-06, on the filings of type 8-K and 8-K/A of November 2026.
 
-Every number comes from `docs/labelled-set-numbers.md`. A program writes that file from the data files in `labelled_set/data/` (`python -m labelled_set.report`), so each number can be recomputed. The links below go to the section of that file. Threshold T5 was fixed in the spec before the first label.
-
-Q labels his 30 filings before he reads this file. The section "How the rule was read" shows how Claude applied the rule, and that would steer his labels. The numbers file shows no label of a single filing.
+Every number comes from `docs/labelled-set-numbers.md`. A program writes that file from the data files in `labelled_set/data/` (`python -m labelled_set.report`), so each number can be recomputed. The links below go to the section of that file.
 
 ## The answers in short
 
@@ -15,7 +13,7 @@ Q labels his 30 filings before he reads this file. The section "How the rule was
 | Does the label find the known large deals? | Of the 31 filings of part K, 22 are "yes", 8 "borderline" and 1 "no" | [Part K](labelled-set-numbers.md#part-k-criterion-8) |
 | What does the new rule change? | Of the 111 filings of part P, 6 get another label than in package 001. Each change follows from one of the three parts that version 2 of the rule made clear | [Part P](labelled-set-numbers.md#part-p-criterion-8) |
 | What does one month cost to read? | The cut of a filing of part R has a median of 12,742 characters, about 4,551 tokens. One month of the source costs about 8.63 dollars with Claude Haiku 5.5, 128.90 with Claude Sonnet 5.5 and 257.81 with Claude Opus 5.5, before instructions to the model | [Length and cost](labelled-set-numbers.md#length-and-cost-criterion-9) |
-| Do Q and Claude apply the rule the same way (T5)? | Not measured yet: Q's labels are not in | [Agreement](labelled-set-numbers.md#agreement-with-q-threshold-t5-criterion-7) |
+| Do Q and Claude apply the rule the same way (T5)? | Not measured. Q decided on 2026-12-06 not to label his 30 filings. Claude's labels are the reference of the set, without a check by a person | [Agreement](labelled-set-numbers.md#agreement-with-q-threshold-t5) |
 
 ## Method
 
@@ -27,11 +25,11 @@ Q labels his 30 filings before he reads this file. The section "How the rule was
 - part K: the 31 filings of type 8-K that report a deal of the ledger in package 001
 - part P: the 111 filings labelled in package 001
 
-Five filings are in two parts. Each is labelled once, so the set holds 337 filings. Q's 30 are drawn with the same seed: 10 from part K, 10 from part R with an AI word in the cut, 10 from part R without one. None of them was labelled in package 001. Q's list gives the accession number and a link, sorted by accession number, so it does not show the part.
+Five filings are in two parts. Each is labelled once, so the set holds 337 filings. Q's 30 are drawn with the same seed: 10 from part K, 10 from part R with an AI word in the cut, 10 from part R without one. None of them was labelled in package 001. Q's list gives the accession number and a link, sorted by accession number, so it does not show the part. Q decided on 2026-12-06 not to label them (spec 002, "Thresholds").
 
 **The cut.** For each filing, the main document and the press releases (exhibits 99), as plain text. The 337 filings were fetched once, with 357 requests to the SEC, all answered with status 200 (`labelled_set/data/requests.csv`). The lengths are in `labelled_set/data/cut.csv`.
 
-**How Claude labelled.** Under `docs/ai-deal-rule.md`, version 2, which was committed before the first label. Helper agents labelled 8 to 20 filings each, from the cut, with the rule quoted word for word. A script checked every row: the allowed values, a quote for each "yes" and "borderline", the quote word for word in its document, no quote for a "no", and no e-mail address or telephone number. Claude then read the filing text of every "yes" and "borderline", of every filing of part P whose label differs from package 001, and of the one "no" in part K. Claude changed five labels of the helpers in that review. Four of them:
+**How Claude labelled.** Under `docs/ai-deal-rule.md`, version 2, which was committed before the first label. Helper agents labelled 8 to 20 filings each, from the cut, with the rule quoted word for word. A script checked every row: the allowed values, a quote for each "yes" and "borderline", the quote word for word in its document, no quote for a "no", and no e-mail address or telephone number. Claude then read the filing text of every "yes" and "borderline", of every filing of part P whose label differs from package 001, and of the one "no" in part K. Claude changed five labels of the helpers in that review:
 
 | Filing | Helper | Claude | Why |
 |---|---|---|---|
@@ -39,8 +37,7 @@ Five filings are in two parts. Each is labelled once, so the set holds 337 filin
 | Reliance Global, assets of the GPU cloud Oblivus | yes | borderline | The money buys a business. AI appears in describing it. Package 001 said the same |
 | VisionWave, AI software bought from SofTech | no | borderline | The same case as Foldlab, borderline here and in package 001 |
 | Dell, results of the quarter | no | borderline | Booked AI orders, the same case as Oracle's booked AI cloud contracts (see below) |
-
-The fifth is one of Q's 30. It is named here once Q's labels are in.
+| NVIDIA, results of the quarter of 2026-08-26 | yes | borderline | Partnerships with named financial firms aim to raise over $500 billion from third parties. No party to them commits money itself |
 
 **The quote check.** `python -m labelled_set.quotes` found all 47 quotes word for word in the document they name. Only the kind and the number of spaces and line breaks may differ, as in package 001.
 
@@ -59,13 +56,13 @@ The rule leaves some cases open. These readings decided labels in this set. Q ca
 
 ## Not measured
 
-- **T5.** Q's 30 labels are not in yet. Until they are, Claude's labels are not checked by a person, and they are not yet the reference of the set.
+- **T5.** Q decided on 2026-12-06 not to label his 30 filings: in package 001 he had labelled very strictly and partly not correctly, so the agreement of T3 was probably higher than 11 of 15. So no person has checked Claude's labels in this package. Whether the three parts made clear in version 2 make the rule clear enough for another reader is not measured.
 - **The "no" of the helpers.** Of the 290 "no", Claude read the reason of each that mentions data centres, GPUs, computing or cloud, and the filing of the one "no" in part K. The others were checked by the script for form, not read one by one.
 - **Only one month.** The source and part R come from November 2026, a month with many quarterly results. Another month can have fewer filings and another share of "yes".
 - **The share of "yes" rests on one filing.** With 1 "yes" in 200, the interval for the expected "yes" per filing day runs from 0.3 to 9.1.
 - **The cost.** It counts the text of the filings and 300 tokens out per filing. Instructions to the model, caching and the discount of the Batch API are not in it.
 - **What the cut leaves out.** Exhibits other than 99, such as the agreement itself in exhibit 10, were not read. A deal that stands only there is not in these labels.
 
-## What the threshold says
+## What this means for later
 
-T5 is measured once Q's 30 labels are in. The numbers file then gives "x of 20", the agreement on the other 10 and on all 30, and names the band. 16 or more of 20: Claude's labels are the reference of the labelled set. 15 or fewer: the rule is still not clear enough, and Q decides between a third round and a reference that holds only labels Q has checked.
+Claude's labels are the reference of the labelled set. The extraction of Phase 1 is measured against them. No person has checked them, so an accuracy measured against them is a language model graded by a language model. `CLAUDE.md` asks that a published accuracy number rests on reference values a person has checked. How that is done is decided before an accuracy number is published (see "Open decisions" in `docs/roadmap.md`).

@@ -13,7 +13,6 @@ import sys
 from labelled_set.files import (
     DATA_FOLDER,
     LABELS_CLAUDE_PATH,
-    LABELS_Q_PATH,
     Q_LIST_PATH,
     SET_PATH,
     read_rows,
@@ -27,7 +26,7 @@ from labelled_set.sample import (
     set_rows,
     source_filings,
 )
-from source_check.check import contact_details, label_row_problems, q_labels_complete
+from source_check.check import contact_details, label_row_problems
 
 
 def labels_complete(labelled_set: list[dict], labels: list[dict]) -> tuple[bool, str]:
@@ -76,11 +75,6 @@ def main() -> int:
         results.append(("labels complete", labels_complete(labelled_set, labels)))
     else:
         results.append(("labels complete", (False, "labels_claude.csv is missing")))
-    if LABELS_Q_PATH.exists():
-        q_labels = read_rows(LABELS_Q_PATH)
-        results.append(
-            ("labels of Q complete", q_labels_complete(labelled_set, q_labels))
-        )
     results.append(
         (
             "samples can be drawn again",
