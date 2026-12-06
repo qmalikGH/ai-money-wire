@@ -2,13 +2,14 @@
 
 The state of unfinished work, for the next session. Read it after `CLAUDE.md` and before the spec it names. It changes when a session ends with work left over, and it is deleted when that work is merged.
 
-State on 2026-12-06, 21:31 UTC.
+State on 2026-12-06, 21:53 UTC, after the copy.
 
 ## Where things stand
 
-- **Packages 001 to 004** are done and on `main` (pull requests 7, 10, 11 and 12).
-- **Package 005, Page v0:** `specs/005-page-v0.md` is approved, with every decision in its "Decided by Q" lines. Built on the branch `claude/amazing-hypatia-ebxpme`, not yet on `main`: the page (`page/build.py`, `page/site/index.html`), its check (`page/check.py`), the privacy notice (`page/privacy.py`, `page/site/privacy.html`), the page of the legal notice (`page/legal.py`), the workflow (`.github/workflows/page.yml`) and the check of the history (`page/history.py`). Criteria 1 to 9 and 15 are met in this repository. Criteria 10 to 14 need the public repository.
-- **What is left** is the last step of the package: the public repository `ai-money-wire`. A rehearsal of the copy on 2026-12-06, made from this branch with the commands below, found every line of `page.history` ok: 144 commits, the address replaced in 18.
+- **Packages 001 to 005** are on `main` of the private repository `AI-Money-Map` (pull requests 7, 10, 11, 12 and 13), which stays as the archive.
+- **The copy** is `main` of `ai-money-wire`. Q created the repository public, so it was public from the first push. Before the push, `page.history` found every line ok: 146 commits, the address replaced in 19, the 18 old ones and the merge of pull request 13. Steps 1 to 4 below are done.
+- **The first run of "Page"**, started by the push of the copy, stopped where it should: the secret `LEGAL_NOTICE` is empty, so nothing was published.
+- **What is left:** steps 5 to 8. Step 5 is on the branch `claude/amazing-hypatia-ebxpme` of `ai-money-wire`. Making the repository public in step 6 is no longer needed.
 
 ## Next
 
@@ -21,8 +22,9 @@ State on 2026-12-06, 21:31 UTC.
    git clone -q --single-branch --branch main https://github.com/qmalikGH/AI-Money-Map.git ai-money-wire
    cd ai-money-wire
    git remote rename origin archive
-   export OLD_ADDRESS="$(git log -1 --format=%ae c9b8fa0)"
-   export NEW_ADDRESS="$(gh api users/qmalikGH --jq '"\(.id)+\(.login)@users.noreply.github.com"')"
+   OLD_ADDRESS="$(git log -1 --format=%ae c9b8fa0)"
+   NEW_ADDRESS="$(gh api repos/qmalikGH/ai-money-wire --jq '"\(.owner.id)+\(.owner.login)@users.noreply.github.com"')"
+   export OLD_ADDRESS NEW_ADDRESS
    FILTER_BRANCH_SQUELCH_WARNING=1 git -c commit.gpgsign=false filter-branch --env-filter '
    if [ "$GIT_AUTHOR_EMAIL" = "$OLD_ADDRESS" ]; then GIT_AUTHOR_EMAIL="$NEW_ADDRESS"; fi
    if [ "$GIT_COMMITTER_EMAIL" = "$OLD_ADDRESS" ]; then GIT_COMMITTER_EMAIL="$NEW_ADDRESS"; fi
@@ -31,7 +33,7 @@ State on 2026-12-06, 21:31 UTC.
    /home/user/AI-Money-Map/.venv/bin/python -m page.history
    ```
 
-   Every line must end in `ok`, and the last one must say that the address was replaced in 18 commits, or 19 if Q merged package 005 before he switched on "Keep my email addresses private". If a line fails, stop and tell Q.
+   Every line must end in `ok`, and the last one must say that the address was replaced in 18 commits, or 19 if Q merged package 005 before he switched on "Keep my email addresses private". If a line fails, stop and tell Q. A cloud session may only ask GitHub about its own repositories, so the account's number comes from the owner of `ai-money-wire`. A first try with `users/qmalikGH` was refused, the new address came out empty, and `page.history` failed, as it should.
 4. **Push the copy** as `main` of `ai-money-wire`. Spec 005 asks for this push to `main` (item 6 of "In scope"). Ask Q right before it, then: `git remote add origin https://github.com/qmalikGH/ai-money-wire.git && git push -u origin main`.
 5. **The commit numbers:** the copy gives every commit a new number, because every original carries a signature that the copy drops. Seven old numbers are named in two files. On the branch `claude/amazing-hypatia-ebxpme` of `ai-money-wire`:
 
