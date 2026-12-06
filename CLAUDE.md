@@ -1,6 +1,8 @@
-# AI Money Map (working title)
+# AI Money Wire
 
 A pipeline that reads companies' mandatory SEC filings on every filing day, uses a language model to extract who commits how much money to whom in the AI boom, measures its own accuracy, and publishes every entry with a link to its source.
+
+The name was decided in spec 005. Until then the project was called AI Money Map, which stays the name of its private repository.
 
 The owner, Q, is building this as a portfolio project. Claude writes the specs, the code and the tests. Q's part is the review: he approves every spec, reads every change and makes every decision. Work in a way that makes that review easy.
 
@@ -13,7 +15,7 @@ The owner, Q, is building this as a portfolio project. Claude writes the specs, 
 5. Prefer the simplest solution that meets the acceptance criteria. Readability beats cleverness: Q must be able to follow every line when he reviews it.
 6. Ask before adding a dependency, a service or a tool. Give the reason and one alternative.
 7. Every package ends with a check Q can run himself (a test or a command), and you show its output.
-8. Never commit secrets or contact details. Keys and the SEC contact string live in `.env` locally, in GitHub Secrets, and in the settings of the cloud environment. Keep `.env.example` up to date.
+8. Never commit secrets or contact details. Keys, the SEC contact string and the legal notice live in `.env` locally and in GitHub Secrets, keys and the contact string also in the settings of the cloud environment. Keep `.env.example` up to date.
 
 ## Who does what
 
@@ -58,7 +60,8 @@ The SEC's rules for automated access, as Q listed them on 2026-12-05, and how th
 Filings are public, but they contain names of people, and some contain contact details. On 2026-12-05 Q asked that storing and keeping data follows privacy law such as the GDPR. This project does that by keeping personal data out:
 
 - The project stores and publishes facts about companies, not about people.
-- No name and no contact detail of a person goes into a stored field, a quote, a log or the page. If a party to a deal is a private person, the data says "an individual".
+- No name and no contact detail of a person goes into a stored field, a quote, a log or the page, except in the legal notice (below). If a party to a deal is a private person, the data says "an individual".
+- The one exception, decided by Q in spec 005: the legal notice of the page names the person who publishes it. Its text is the secret `LEGAL_NOTICE` of the repository that publishes the page. The workflow `.github/workflows/page.yml` writes it into `page/site/legal.html` when it publishes, and git ignores that file. The text is never committed, never printed and never written to a log.
 - The full text of a filing is never committed and never published. Fetched files live in a cache outside git and are deleted when the package that needed them is done.
 - If a later package needs personal data after all, its spec says which data, why, where it is stored and when it is deleted. Q decides.
 
@@ -67,7 +70,8 @@ Filings are public, but they contain names of people, and some contain contact d
 - Python for collecting, extracting and measuring
 - Checks and scheduled runs: GitHub Actions. A timer outside GitHub starts the scheduled runs (see "Schedule" in `docs/roadmap.md`)
 - Storage: files in this repository, decided in package 003. The Collector writes one file of filings per month
-- Language model: Claude Haiku 5.5 through Anthropic's Batch API, decided in `specs/004-extraction.md` and chosen by the measurement of package 004 (`docs/extraction.md`). Web hosting is asked in the spec of "Page v0". See "Open decisions" in `docs/roadmap.md`
+- Language model: Claude Haiku 5.5 through Anthropic's Batch API, decided in `specs/004-extraction.md` and chosen by the measurement of package 004 (`docs/extraction.md`)
+- The page: a static site in `page/site/`, written with Python's standard library and committed. GitHub Pages publishes it from the public repository `ai-money-wire` through `.github/workflows/page.yml`, decided in spec 005
 
 ## Layout
 
@@ -80,8 +84,9 @@ A folder appears with its first file.
 - `labelled_set/` the programs of package 002, with their data files in `labelled_set/data/`. Its cache `labelled_set/cache` is ignored by git, as every cache of a package is
 - `collector/` the Collector of package 003. One file of filings per month, the run log and the request log in `collector/data/`. Its cache `collector/cache` is ignored by git
 - `extraction/` the extraction of package 004: the instructions to the model, the programs, and in `extraction/data/` the answers, the run log and the request log. Its cache `extraction/cache` is ignored by git
+- `page/` the page of package 005: the programs that build and check it, and in `page/site/` the site as it is published. `page/site/legal.html`, the legal notice, is written when the page is published, and git ignores it
 - `tests/`
-- `.github/workflows/` the checks on every push
+- `.github/workflows/` the checks on every push, and the publishing of the page
 
 ## Conventions
 
@@ -95,3 +100,4 @@ Run from the repository root. The code runs on Python 3.13 and newer.
 - Setup: `python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt`
 - Test: `.venv/bin/pytest`
 - Lint: `.venv/bin/ruff check . && .venv/bin/ruff format --check .`
+- Build the page, after a change to the data or to `page/`: `.venv/bin/python -m page.build`. The tests fail while a committed page differs from what the build writes

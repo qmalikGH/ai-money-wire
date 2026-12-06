@@ -1,6 +1,10 @@
 # Secret keys and the SEC contact string (see .env.example)
 .env
 
+# The page of the legal notice, written from the secret LEGAL_NOTICE. It names a
+# person, so it is never committed (see "Personal data" in CLAUDE.md)
+page/site/legal.html
+
 # Files fetched from the SEC. Never committed (see "Personal data" in CLAUDE.md)
 source_check/cache/
 labelled_set/cache

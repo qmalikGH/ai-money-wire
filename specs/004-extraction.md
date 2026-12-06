@@ -1,6 +1,6 @@
 # 004 Extraction of one field
 
-Status: approved
+Status: done
 
 ## Goal
 
