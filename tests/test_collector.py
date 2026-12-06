@@ -388,3 +388,24 @@ def test_the_run_log_must_match_the_request_log(run_collector, tmp_path):
     wrong = [{**runs[0], "requests": "9"}] + runs[1:]
     assert not check.run_log_complete(wrong, requests)[0]
     assert not check.run_log_complete(runs[1:], requests)[0]
+
+
+def request(run, sent_at):
+    return {"run": run, "sent_at": f"2026-12-06T16:00:{sent_at}+00:00"}
+
+
+def test_the_seconds_between_requests_count_within_each_run():
+    log = [
+        request("collect-1", "00.000"),
+        request("collect-1", "01.200"),
+        # The next run starts 0.4 seconds after the last request of the first
+        request("collect-2", "01.600"),
+        request("collect-2", "02.700"),
+    ]
+    ok, detail = check.seconds_within_runs(log)
+    assert ok
+    assert "shortest within a run 1.100 seconds" in detail
+    assert "under a second: 0.400" in detail
+
+    too_fast = log + [request("collect-2", "03.200")]
+    assert not check.seconds_within_runs(too_fast)[0]

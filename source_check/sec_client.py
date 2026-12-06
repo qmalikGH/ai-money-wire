@@ -5,7 +5,9 @@ Every request goes through SecClient, which keeps the rules under
 
 - No request without a contact string. It comes from the environment
   variable SEC_USER_AGENT and is never printed or written to a file.
-- At least one second between two requests, across all SEC hosts.
+- At least one second between two requests, across all SEC hosts. Also from
+  one run to the next: a run waits a second after the last request in its
+  request log, so two runs started one right after the other keep the gap.
 - Only the three SEC hosts, only over https. A redirect is not followed.
 - Nothing is fetched twice. An answer with status 200 is kept in the cache,
   and an address that failed is not asked for again in the same run.
@@ -152,6 +154,26 @@ class SecClient:
         self.gap_seconds = MIN_GAP_SECONDS
         # The time on the monotonic clock before which no request may be sent
         self.next_request_at = None
+        self._wait_for_earlier_run()
+
+    def _wait_for_earlier_run(self) -> None:
+        """The first request comes at least a second after the last one in the log."""
+        last_sent_at = self._last_sent_at()
+        if last_sent_at is None:
+            return
+        since_then = (self.clock.utc_now() - last_sent_at).total_seconds()
+        # At most a second, also if the log's time seems to lie ahead of the clock
+        seconds_left = min(self.gap_seconds, self.gap_seconds - since_then)
+        if seconds_left > 0:
+            self.next_request_at = self.clock.monotonic() + seconds_left
+
+    def _last_sent_at(self) -> datetime | None:
+        """When the last request in the request log was sent. Its rows are in time order."""
+        if not self.log_path.exists():
+            return None
+        with self.log_path.open(newline="") as file:
+            rows = list(csv.DictReader(file))
+        return datetime.fromisoformat(rows[-1]["sent_at"]) if rows else None
 
     def fetch(self, address: str) -> Response:
         """The answer for one address: from the cache, or else from the SEC."""

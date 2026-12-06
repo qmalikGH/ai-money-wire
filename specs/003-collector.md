@@ -49,10 +49,12 @@ Q's part:
 2. Every listed filing is fetched, or marked as failed with a reason. A fetched filing has a main document of type 8-K or 8-K/A, the accession number in the file is the one asked for, and its cut holds text.
 3. Running the program again for a day that is complete changes no stored file except the run log, which gets one new entry. A run for a day with failed filings fetches only those.
 4. The run log has one entry per run: the day, how many filings were listed, newly fetched and failed, and how many requests were sent.
-5. The request log shows at most one request per second, at most 1,500 per run, and no address fetched twice in one run.
+5. The request log shows at most one request per second within each run, at most 1,500 per run, and no address fetched twice in one run.
 6. No full text of a filing is in the repository. Git ignores `collector/cache`, and it is deleted at the end of the package, as the decision on the full text below says.
 7. No stored file contains an e-mail address or a telephone number.
 8. The test command and the lint command from `CLAUDE.md` pass.
+
+Decided by Q on 2026-12-06, after the runs: criterion 5 counts the seconds between requests within each run, as "Talking to the SEC" in `CLAUDE.md` sets the limit for each program. Before, it counted them over the whole request log. There it failed, because Claude started the runs for 2026-12-02, 12-03 and 12-04 one right after the other: 0.434 and 0.375 seconds lay between the last request of one run and the first of the next. The check names such gaps. Since then a run waits a second after the last request in its request log.
 
 ## How to check
 

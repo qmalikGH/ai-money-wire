@@ -9,11 +9,12 @@ import http.server
 import threading
 
 import pytest
-from conftest import CONTACT_STRING
+from conftest import CONTACT_STRING, FakeClock, FakeSec
 
 from source_check.sec_client import (
     ContactStringMissing,
     RunEnded,
+    SecClient,
     read_contact_string,
     send_request,
 )
@@ -58,6 +59,37 @@ def test_at_least_one_second_between_two_requests_across_hosts(make_client):
     client.fetch("https://efts.sec.gov/LATEST/search-index?q=test")
     # The fake clock starts at 0 and only moves when the client waits.
     assert sec.times() == [0.0, 1.0, 2.0]
+
+
+def test_a_run_started_right_after_another_waits_a_second(make_client):
+    client, _ = make_client()
+    client.fetch(address(1))
+    # The next run starts at the same moment and shares the request log.
+    next_client, next_sec = make_client()
+    next_client.fetch(address(2))
+    assert next_sec.times() == [1.0]
+
+
+def test_a_run_started_later_than_a_second_after_another_does_not_wait(tmp_path):
+    def client_at(seconds):
+        clock = FakeClock()
+        clock.seconds = seconds
+        sec = FakeSec(clock, [])
+        client = SecClient(
+            "test",
+            CONTACT_STRING,
+            log_path=tmp_path / "requests.csv",
+            cache_folder=tmp_path / "cache",
+            send=sec,
+            clock=clock,
+        )
+        return client, sec
+
+    client, _ = client_at(0.0)
+    client.fetch(address(1))
+    later_client, later_sec = client_at(5.0)
+    later_client.fetch(address(2))
+    assert later_sec.times() == [5.0]
 
 
 # Only the three SEC hosts

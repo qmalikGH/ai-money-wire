@@ -18,7 +18,9 @@ no copy of the file, so this program cannot check it again.
 
 import re
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
+from datetime import datetime
+from itertools import pairwise
 from pathlib import Path
 
 from collector.collect import daily_index_address
@@ -33,7 +35,6 @@ from source_check.check import (
     contact_details,
     repeated_addresses,
     requests_per_run,
-    shortest_gap,
 )
 from source_check.length import MAIN_TYPES
 from source_check.sec_client import ContactStringMissing, read_contact_string
@@ -137,6 +138,42 @@ def run_log_complete(runs: list[dict], request_log: list[dict]) -> tuple[bool, s
     return not problems, detail if not problems else detail + ". " + "; ".join(problems)
 
 
+# Criterion 5
+
+
+def seconds_within_runs(log: list[dict]) -> tuple[bool, str]:
+    """At least one second between two requests of the same run.
+
+    "Talking to the SEC" in CLAUDE.md sets the limit for each program, and Q
+    decided on 2026-12-06 that criterion 5 counts it within each run. Gaps
+    under a second between the last request of one run and the first of the
+    next are named, so they stay visible.
+    """
+    sent = [(datetime.fromisoformat(row["sent_at"]), row["run"]) for row in log]
+    times_of_run = defaultdict(list)
+    for time, run in sent:
+        times_of_run[run].append(time)
+    within = [
+        (later - earlier).total_seconds()
+        for times in times_of_run.values()
+        for earlier, later in pairwise(sorted(times))
+    ]
+    between = [
+        f"{(later - earlier).total_seconds():.3f}"
+        for (earlier, run), (later, next_run) in pairwise(sorted(sent))
+        if run != next_run and (later - earlier).total_seconds() < 1.0
+    ]
+    shortest = min(within, default=None)
+    detail = (
+        "no run sent two requests"
+        if shortest is None
+        else f"shortest within a run {shortest:.3f} seconds"
+    )
+    detail += f", {len(log)} requests in {len(times_of_run)} runs. Between two runs, "
+    detail += f"under a second: {', '.join(between) if between else 'none'}"
+    return shortest is None or shortest >= 1.0, detail
+
+
 def main() -> int:
     rows = stored_filings()
     days = sorted({row["day"] for row in rows})
@@ -165,7 +202,7 @@ def main() -> int:
     results.append(("4 run log", run_log_complete(runs, request_log)))
     if request_log:
         results.append(("5 requests per run", requests_per_run(request_log)))
-        results.append(("5 seconds between requests", shortest_gap(request_log)))
+        results.append(("5 seconds between requests", seconds_within_runs(request_log)))
         results.append(("5 address twice in one run", repeated_addresses(request_log)))
     else:
         results.append(("5 requests", (False, "the request log is missing")))
