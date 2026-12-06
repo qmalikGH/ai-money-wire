@@ -6,11 +6,14 @@ the last test of the check.
 """
 
 from collections import Counter
+from pathlib import Path
 
 import pytest
 
 from extraction.files import ANSWER_COLUMNS, write_rows
-from page import build, check
+from page import build, check, legal, privacy
+
+ROOT = Path(__file__).parent.parent
 
 
 def filing(accession, day, company="Alpha Corp", cik="1"):
@@ -235,6 +238,59 @@ def test_a_page_without_rows_says_so():
 def test_the_committed_page_is_what_the_build_writes():
     """Criterion 1: the checks on every push fail when the page was not built again."""
     assert build.PAGE_PATH.read_text() == build.build_page()
+    assert build.PRIVACY_PATH.read_text() == privacy.privacy_page()
+
+
+# The legal notice and the privacy notice
+
+
+def test_the_privacy_notice_names_no_person_and_points_to_the_legal_notice():
+    page = check.Page(privacy.privacy_page())
+    assert ("legal notice", "legal.html") in page.links
+    assert "GitHub" in page.text and "Art. 6(1)(f) GDPR" in page.text
+    assert check.nothing_fetched(page)[0]
+
+
+@pytest.mark.parametrize("notice", [None, "", "  \n \n"])
+def test_the_legal_page_is_not_written_when_the_secret_is_empty(
+    notice, tmp_path, monkeypatch, capsys
+):
+    """Criterion 13: the workflow stops before it publishes."""
+    monkeypatch.setattr(legal, "LEGAL_PATH", tmp_path / "legal.html")
+    if notice is None:
+        monkeypatch.delenv("LEGAL_NOTICE", raising=False)
+    else:
+        monkeypatch.setenv("LEGAL_NOTICE", notice)
+    assert legal.main() == 1
+    assert not (tmp_path / "legal.html").exists()
+    assert "LEGAL_NOTICE" in capsys.readouterr().out
+
+
+def test_the_legal_page_shows_the_notice_as_written(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(legal, "LEGAL_PATH", tmp_path / "legal.html")
+    monkeypatch.setenv("LEGAL_NOTICE", "A & B <i>\r\nLine two\n\n  \nSecond part\n")
+    assert legal.main() == 0
+    written = (tmp_path / "legal.html").read_text()
+    assert "<p>A &amp; B &lt;i&gt;<br>\nLine two</p>\n<p>Second part</p>" in written
+    assert check.nothing_fetched(check.Page(written))[0]
+    # The program never prints the notice
+    assert "Line two" not in capsys.readouterr().out
+
+
+def test_the_legal_page_is_never_committed():
+    assert "page/site/legal.html" in (ROOT / ".gitignore").read_text().splitlines()
+
+
+def test_the_page_workflow_starts_only_on_a_push_to_main_and_by_hand():
+    """Criterion 14: never from a pull request, which could reach the secret."""
+    workflow = (ROOT / ".github" / "workflows" / "page.yml").read_text()
+    triggers = workflow.split("\non:\n", 1)[1].split("\n\n", 1)[0]
+    assert triggers.splitlines() == [
+        "  push:",
+        "    branches: [main]",
+        "  workflow_dispatch:",
+    ]
+    assert "if: github.event.repository.private == false" in workflow
 
 
 # The check
@@ -389,11 +445,11 @@ def test_the_check_finds_a_missing_part_of_the_text_or_a_link():
     ok, detail = check.text_parts(check.Page(html), "Claude Sonnet 5.5")
     assert not ok and "'read by a language model, Claude Sonnet 5.5.'" in detail
     ok, detail = check.text_parts(check.Page(html.replace(">Privacy<", ">Data<")), "x")
-    assert not ok and "the link 'Privacy' to legal.html#privacy" in detail
+    assert not ok and "the link 'Privacy' to privacy.html" in detail
 
 
 def test_the_committed_page_passes_every_check(capsys):
     assert check.main() == 0
     lines = capsys.readouterr().out.splitlines()
-    assert len(lines) == 9
+    assert {line.split()[0] for line in lines} == set("23456789")
     assert all(line.endswith("... ok") for line in lines)

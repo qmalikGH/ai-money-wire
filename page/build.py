@@ -1,11 +1,12 @@
-"""Writes the page of AI Money Wire from the data files (spec 005).
+"""Writes the pages of AI Money Wire from the data files (spec 005).
 
 Usage:
     python -m page.build
 
 Reads the filings in collector/data and the answers in extraction/data, and
-writes page/site/index.html. It sends no request and needs no key. The page
-holds no time of writing, so building again without new data changes nothing
+writes page/site/index.html. Writes the privacy notice of page/privacy.py into
+page/site/privacy.html. It sends no request and needs no key. The pages hold no
+time of writing, so building again without new data changes nothing
 (criterion 1).
 
 Every value from the data goes through html.escape, so a quote or a company
@@ -31,22 +32,15 @@ from extraction.report import (
     thresholds,
 )
 from labelled_set.files import LABELS_CLAUDE_PATH, SET_PATH
+from page.frame import METHOD, NAME, NUMBERS, RULE, document, footer_part, link
+from page.privacy import privacy_page
 from source_check.coverage import primary_document_address
 from source_check.crosscheck import index_page_address
 from source_check.report import percent
 
 FOLDER = Path(__file__).parent
 PAGE_PATH = FOLDER / "site" / "index.html"
-
-NAME = "AI Money Wire"
-# The public repository and its files, decided in spec 005
-REPOSITORY = "https://github.com/qmalikGH/ai-money-wire"
-RULE = f"{REPOSITORY}/blob/main/docs/ai-deal-rule.md"
-METHOD = f"{REPOSITORY}/blob/main/docs/extraction.md"
-NUMBERS = f"{REPOSITORY}/blob/main/docs/extraction-numbers.md"
-# The page with the legal notice and the privacy notice. The workflow writes it
-# when it publishes the page, because the legal notice is kept as a secret.
-LEGAL_PAGE = "legal.html"
+PRIVACY_PATH = FOLDER / "site" / "privacy.html"
 
 # The answers the table shows, in this order within a filing day (spec 005)
 SHOWN_LABELS = ("yes", "borderline")
@@ -185,46 +179,6 @@ def accuracy(measurement: dict, model: str) -> dict:
 
 
 # The HTML
-
-
-def link(address: str, text: str) -> str:
-    return f'<a href="{escape(address)}">{escape(text)}</a>'
-
-
-STYLE = """\
-body {
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
-  color: #1b1b1b;
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 1rem;
-}
-h1 { margin-bottom: 0.25rem; }
-.scroll { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; margin: 0.5rem 0 1.5rem; }
-th, td {
-  border-bottom: 1px solid #d0d0d0;
-  padding: 0.4rem 0.6rem;
-  text-align: left;
-  vertical-align: top;
-}
-th { background: #f2f2f2; }
-td.number, th.number { text-align: right; }
-.label { font-weight: bold; white-space: nowrap; }
-.day { white-space: nowrap; }
-footer { border-top: 1px solid #d0d0d0; margin-top: 2rem; padding-top: 0.5rem; }
-/* On a phone, each filing becomes a block, with the quote on a line of its own */
-@media (max-width: 40rem) {
-  body { padding: 0.75rem; }
-  th, td { padding: 0.3rem 0.4rem; }
-  table.filings, table.filings tbody, table.filings tr { display: block; }
-  table.filings thead { display: none; }
-  table.filings tr { border-bottom: 1px solid #d0d0d0; padding: 0.5rem 0; }
-  table.filings td { display: inline; border: 0; padding: 0 0.5rem 0 0; }
-  table.filings td.quote { display: block; padding: 0.25rem 0; }
-}
-"""
 
 
 def intro_part(model_name: str) -> list[str]:
@@ -367,22 +321,6 @@ def accuracy_part(result: dict, model_name: str) -> list[str]:
     return lines
 
 
-def footer_part() -> list[str]:
-    links = [
-        link(RULE, "The rule"),
-        link(NUMBERS, "The numbers"),
-        link(REPOSITORY, "The code"),
-        link(LEGAL_PAGE, "Legal notice"),
-        link(LEGAL_PAGE + "#privacy", "Privacy"),
-    ]
-    return [
-        "<footer>",
-        "<p>" + " · ".join(links) + "</p>",
-        "<p>Source of the filings: the SEC's EDGAR system.</p>",
-        "</footer>",
-    ]
-
-
 def render(
     model_name: str,
     rows: list[dict],
@@ -390,18 +328,7 @@ def render(
     run_time: str,
     result: dict,
 ) -> str:
-    lines = [
-        "<!DOCTYPE html>",
-        '<html lang="en">',
-        "<head>",
-        '<meta charset="utf-8">',
-        '<meta name="viewport" content="width=device-width, initial-scale=1">',
-        f"<title>{escape(NAME)}</title>",
-        "<style>",
-        STYLE.rstrip("\n"),
-        "</style>",
-        "</head>",
-        "<body>",
+    body = [
         "<header>",
         f"<h1>{escape(NAME)}</h1>",
         "<p>AI deals in the filings of US companies, with the quote behind every row.</p>",
@@ -414,10 +341,8 @@ def render(
         *accuracy_part(result, model_name),
         "</main>",
         *footer_part(),
-        "</body>",
-        "</html>",
     ]
-    return "\n".join(lines) + "\n"
+    return document(NAME, body)
 
 
 def build_page(
@@ -448,8 +373,9 @@ def build_page(
 
 def main() -> int:
     PAGE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    PAGE_PATH.write_text(build_page())
-    print(f"written: {PAGE_PATH.relative_to(FOLDER.parent)}")
+    for path, page in [(PAGE_PATH, build_page()), (PRIVACY_PATH, privacy_page())]:
+        path.write_text(page)
+        print(f"written: {path.relative_to(FOLDER.parent)}")
     return 0
 
 

@@ -1,0 +1,64 @@
+# Publishes the site on GitHub Pages (spec 005): the folder page/site, with
+# the page of the legal notice, which page.legal writes from the secret
+# LEGAL_NOTICE. Without the secret, the run stops before it publishes.
+#
+# It starts on every push to main and by hand. It never starts from a pull
+# request, so a pull request cannot reach the secret or publish. It runs only
+# in a public repository, because GitHub Pages of a private repository needs a
+# paid plan. In a private repository its jobs are skipped.
+#
+# The page is not built here: it is page/site/index.html as committed, so the
+# page on the web is the file in the repository (criterion 12).
+name: Page
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# The code can be read, nothing more, unless a job asks for more
+permissions:
+  contents: read
+
+# One run publishes at a time, and a run that has started is never cancelled
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Install Python 3.14
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Write the page of the legal notice, or stop if the secret is empty
+        env:
+          LEGAL_NOTICE: ${{ secrets.LEGAL_NOTICE }}
+        run: python -m page.legal
+
+      - name: Hand the site to GitHub Pages
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: page/site
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    # Only this job may publish
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Publish
+        id: deployment
+        uses: actions/deploy-pages@v5

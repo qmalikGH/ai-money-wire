@@ -34,7 +34,11 @@ ACCURACY_HEADER = ["Reference"]
 SEC_FOLDER = "https://www.sec.gov/Archives/edgar/data/{cik}/{folder}"
 REPOSITORY = "https://github.com/qmalikGH/ai-money-wire"
 FILE_IN_REPOSITORY = REPOSITORY + "/blob/main/"
+# The pages of the site, which link to each other. The workflow writes the page
+# of the legal notice when it publishes the site, so it is not committed.
+SITE_FOLDER = PAGE_PATH.parent
 LEGAL_PAGE = "legal.html"
+SITE_PAGES = ["index.html", "privacy.html", LEGAL_PAGE]
 
 # Item 2 of "In scope" in spec 005, part by part. The values (the model, the
 # time of the last run, the numbers) are checked by criteria 2 to 6.
@@ -67,7 +71,7 @@ LINK_PARTS = [
     ("The numbers", FILE_IN_REPOSITORY + "docs/extraction-numbers.md"),
     ("The code", REPOSITORY),
     ("Legal notice", LEGAL_PAGE),
-    ("Privacy", LEGAL_PAGE + "#privacy"),
+    ("Privacy", "privacy.html"),
 ]
 
 # Tags and attributes with which a page runs code, sends a form, or makes the
@@ -414,11 +418,11 @@ def nothing_fetched(page: Page) -> tuple[bool, str]:
     if "url(" in style.replace(" ", "").lower() or "@import" in style.lower():
         problems.append("an address in the style")
     links = [href or "" for _, href in page.links]
-    # A link leads to a page on the web, or to the page of the legal notice
+    # A link leads to a page on the web, or to another page of the site
     problems += [
         f"the link {href!r}"
         for href in links
-        if not href.startswith("https://") and href.split("#")[0] != LEGAL_PAGE
+        if not href.startswith("https://") and href not in SITE_PAGES
     ]
     detail = f"{len(page.tags)} tags, {len(links)} links that the visitor clicks"
     return result(problems, detail)
@@ -436,12 +440,20 @@ def text_parts(page: Page, model_name: str) -> tuple[bool, str]:
         for text, href in LINK_PARTS
         if (text, href) not in page.links
     ]
-    # A link into the repository names a file that is in it
+    # A link into the repository names a file that is in it, and a link to a
+    # page of the site names a committed page
     missing += [
         f"the file {href.removeprefix(FILE_IN_REPOSITORY)}"
         for _, href in LINK_PARTS
         if href.startswith(FILE_IN_REPOSITORY)
         and not (ROOT / href.removeprefix(FILE_IN_REPOSITORY)).is_file()
+    ]
+    missing += [
+        f"the page {href}"
+        for _, href in LINK_PARTS
+        if href in SITE_PAGES
+        and href != LEGAL_PAGE
+        and not (SITE_FOLDER / href).is_file()
     ]
     detail = f"{len(parts)} parts of the text, {len(LINK_PARTS)} links"
     return result(missing, detail)
@@ -462,6 +474,14 @@ def main() -> int:
     page_rows = page.table(FILINGS_HEADER)[1:]
     runs = read_rows(DATA_FOLDER / RUN_LOG_NAME)
     paths = repository_files()
+    # Criterion 7 for every page of the site that is here
+    fetched = [
+        (
+            f"7 nothing the browser runs or fetches by itself, {path.name}",
+            nothing_fetched(Page(path.read_text())),
+        )
+        for path in sorted(SITE_FOLDER.glob("*.html"))
+    ]
     results = [
         ("2 the rows of the table", rows_match(page_rows, expected)),
         ("3 the links of the table", links_match(page_rows, expected)),
@@ -478,7 +498,7 @@ def main() -> int:
             "6 the last run and the filing days",
             run_matches(page, run_sentence(runs, answers, filings)),
         ),
-        ("7 nothing the browser runs or fetches by itself", nothing_fetched(page)),
+        *fetched,
         ("8 the parts of the text", text_parts(page, model_name)),
         ("9 no e-mail address or telephone number", no_contact_details(paths)),
         ("9 no key for the API", no_api_keys(paths)),
