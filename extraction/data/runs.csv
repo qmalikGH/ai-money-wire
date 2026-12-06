@@ -2,3 +2,4 @@ run,filings,model,listed,answered,failed,sec_requests,tokens_in,tokens_out,cost,
 answer-20261206T184622Z,trial,haiku,5,5,0,16,272572,90,0.0521,all answered
 answer-20261206T185318Z,measurement-set,haiku,332,332,0,332,5167211,55170,0.3527,all answered
 answer-20261206T190554Z,2026-12-01,haiku,216,216,0,199,2709881,15544,0.25,all answered
+answer-20261206T191314Z,2026-12-02,haiku,164,163,1,164,1762064,10413,0.1108,the next run asks for the failed ones again
