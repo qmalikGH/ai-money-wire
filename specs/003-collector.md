@@ -1,6 +1,6 @@
 # 003 Collector
 
-Status: draft
+Status: approved
 
 ## Goal
 
