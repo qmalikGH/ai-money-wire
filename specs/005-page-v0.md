@@ -4,7 +4,7 @@ Status: draft
 
 ## Goal
 
-A public web page lists the filings that the chosen model labelled under the rule, as decided below, each with its quote and a link to the filing at the SEC, next to the measured accuracy and the time of the last run. A program builds the page from the files in this repository alone, so every row and every number on it can be recomputed.
+A public web page lists the filings that the chosen model labelled "yes" or "borderline" under the rule, each with its quote and a link to the filing at the SEC, next to the measured accuracy and the time of the last run. A program builds the page from the files in this repository alone, so every row and every number on it can be recomputed.
 
 ## Context
 
@@ -33,23 +33,23 @@ This project adds what the roadmap says: every 8-K of every company on every fil
 
 1. A program in a new folder `page/`: `python -m page.build` writes `page/site/index.html` from the data files in `collector/data/` and `extraction/data/`. It sends no request and needs no key.
 2. The page, in English, from top to bottom:
-   - The name, and a short text: every 8-K and 8-K/A of the filing days below was read by Claude Haiku 5.5, which labelled each one under the rule (linked). What "yes" and "borderline" mean, in the words of the rule. That the page shows what the filings say and does not judge the deals. That nobody checked the answers by hand, and that the accuracy below was measured on other filings. That nothing on the page is investment advice.
+   - The name "AI Money Wire", and a short text: every 8-K and 8-K/A of the filing days below was read by Claude Haiku 5.5, which labelled each one under the rule (linked). What "yes" and "borderline" mean, in the words of the rule. That the page shows what the filings say and does not judge the deals. That nobody checked the answers by hand, and that the accuracy below was measured on other filings. That nothing on the page is investment advice.
    - The time of the last run in UTC, the filing days read, and that runs are started by hand until the package "Schedule".
-   - The table, with the answers decided below. Columns: filing day, company, answer, quote, filing. The quote links to the document it comes from on sec.gov, and the form (8-K or 8-K/A) to the filing's index page. Newest day first, within a day "yes" before "borderline", then by company. A row is shown only when its quote was found word for word.
+   - The table of the answers "yes" and "borderline", each with its label. Columns: filing day, company, answer, quote, filing. The quote links to the document it comes from on sec.gov, and the form (8-K or 8-K/A) to the filing's index page. Newest day first, within a day "yes" before "borderline", then by company. A row is shown only when its quote was found word for word.
    - The counts per filing day: filings, "yes", "borderline", "no", failed.
    - The accuracy: the table of reference label against answer for the 332 filings of the measurement set, the share of quotes found, and in one sentence what was not measured, with links to `docs/extraction.md` and `docs/extraction-numbers.md`.
    - At the end: links to the rule, the numbers, the code, the legal notice and the privacy notice.
 3. The page holds no script and no form, sets no cookie, and makes the visitor's browser load nothing from another address. Links that the visitor clicks are the only way out.
-4. The legal notice and the privacy notice, as decided below.
+4. The privacy notice, drafted by Claude and committed. The legal notice, written by Q and kept as a secret of the repository: the workflow writes it into a page of its own and stops when the secret is empty. The exception in `CLAUDE.md`, as decided below.
 5. A workflow `.github/workflows/page.yml` that publishes the page on GitHub Pages on every push to `main` and when started by hand, only from a public repository and never from a pull request.
-6. The public repository, as decided below. Before it becomes public, a program checks its whole history for contact details: `python -m page.history`.
+6. The public repository `ai-money-wire`, as the last step of the package: a copy of every commit of `main`, made with git's own `filter-branch`, so no new tool is needed. In the copy, the address of Q's account is replaced with his GitHub no-reply address. Before it becomes public, `python -m page.history` checks its whole history for contact details and compares it with this repository.
 7. A check program, `python -m page.check`, and tests for everything new.
 
 Q's part:
 
 - Decide the parts of this spec under "Decisions needed". About 20 minutes
-- Check which legal notices the page needs in the country you publish from, and write their text. About 30 to 60 minutes
-- In GitHub, when Claude asks: switch on "Keep my email addresses private", create or switch the repository as decided, set its Pages source to "GitHub Actions", and save the legal notice as decided. About 15 minutes
+- Check which legal notices the page needs in the country you publish from, write the legal notice, and check Claude's draft of the privacy notice. About 30 to 60 minutes
+- In GitHub, when Claude asks: switch on "Keep my email addresses private", create the private repository `ai-money-wire` and give Claude access to it, make it public after the history check, set its Pages source to "GitHub Actions", and save the legal notice as a secret. About 15 minutes
 
 ## Out of scope
 
@@ -66,7 +66,7 @@ Q's part:
 ## Acceptance criteria
 
 1. Running `python -m page.build` again changes no file. The checks that GitHub runs on every push fail when `page/site/index.html` differs from what the build writes.
-2. The table holds exactly the answers of the chosen model that have a label decided below and a quote found word for word, each once. Filing day, company and form come from `collector/data`, answer, quote and document from `extraction/data`.
+2. The table holds exactly the answers of the chosen model labelled "yes" or "borderline" with a quote found word for word, each once. Filing day, company and form come from `collector/data`, answer, quote and document from `extraction/data`.
 3. Every quote links to `https://www.sec.gov/Archives/edgar/data/`, then the CIK, the accession number without dashes and the document's file name. Every form links to the filing's index page in the same folder.
 4. The counts per filing day equal those computed from the data files. For 2026-12-01 to 12-04 they equal the table "The filings of 2026-12-01 to 12-04" in `docs/extraction-numbers.md`.
 5. The accuracy on the page equals the table "Claude Haiku 5.5 on the measurement set" and the line T8 in `docs/extraction-numbers.md`.
@@ -75,10 +75,11 @@ Q's part:
 8. The page holds every part of the text in item 2 of "In scope".
 9. No file in the repository contains an e-mail address, a telephone number or a key for the API.
 10. Before the repository is public: every commit of its history carries a no-reply address as author and as committer, no commit message carries another e-mail address, and no version of any file holds an e-mail address or a telephone number. The one exception is the made-up number in an earlier version of `tests/test_extraction.py`, which the test of the detector used.
-11. The page is reachable at its address and is `page/site/index.html`, byte for byte. Its legal notice and its privacy notice are one click away.
-12. The legal notice and the privacy notice are as decided below, and `CLAUDE.md` says where the page may name a person.
-13. The workflow starts only on a push to `main` and by hand, and its newest run published the page.
-14. The test command and the lint command from `CLAUDE.md` pass.
+11. Every commit that the public repository copied from this one holds the same files, the same message and the same dates as the original. Only the addresses of Q's 18 commits differ.
+12. The page is reachable at `https://qmalikgh.github.io/ai-money-wire/` and is `page/site/index.html`, byte for byte. Its legal notice and its privacy notice are one click away.
+13. The legal notice stands in no file and no commit of either repository. The privacy notice is committed. `CLAUDE.md` holds the exception decided below. The workflow stops before it publishes when the secret is empty.
+14. The workflow starts only on a push to `main` and by hand, and its newest run published the page.
+15. The test command and the lint command from `CLAUDE.md` pass.
 
 ## How to check
 
@@ -89,11 +90,11 @@ Q's part:
 | 2, 3 | Open the page, pick three rows, and click the quote and the form of each | sec.gov shows the document with the quote, and the filing's index page |
 | 4, 5 | Put the page next to `docs/extraction-numbers.md` | The same numbers |
 | 8 | Read the page | Every part of item 2 of "In scope" is there |
-| 10 | In the repository that becomes public, run `.venv/bin/python -m page.history` | Every line ends in `ok` |
-| 11 | Open the address of the page. Then run `curl -s <address> \| cmp - page/site/index.html` | The page, with working links to the legal notice and the privacy notice. No output from the command |
-| 12 | Open the legal notice and the privacy notice, and read "Personal data" in `CLAUDE.md` | Your text, and the rule as decided |
-| 13 | Open `.github/workflows/page.yml`, then the tab "Actions" of the repository | Under `on:` only `push` to `main` and `workflow_dispatch`. The newest run of "Page" is green |
-| 14 | Run `.venv/bin/pytest -v` and the lint command | No failed test, no findings |
+| 10, 11 | In the repository that becomes public, run `.venv/bin/python -m page.history` | Every line ends in `ok` |
+| 12 | Open `https://qmalikgh.github.io/ai-money-wire/`. Then run `curl -s https://qmalikgh.github.io/ai-money-wire/ \| cmp - page/site/index.html` | The page, with working links to the legal notice and the privacy notice. No output from the command |
+| 13 | Open the legal notice and the privacy notice, and read "Personal data" in `CLAUDE.md`. In both repositories run `git log --all -p \| grep -ci "<your street>"`. Then run `.venv/bin/pytest -v -k legal` | Your text, and the exception as decided. The command prints 0. The test of an empty secret passes |
+| 14 | Open `.github/workflows/page.yml`, then the tab "Actions" of the repository | Under `on:` only `push` to `main` and `workflow_dispatch`. The newest run of "Page" is green |
+| 15 | Run `.venv/bin/pytest -v` and the lint command | No failed test, no findings |
 
 ## Decisions needed
 
@@ -157,6 +158,8 @@ In every option, Claude drafts the privacy notice: what the page processes and w
 | **A, recommended:** a secret of the repository | Q writes it and saves it as a secret of the repository. The workflow writes it into a page of its own, next to the privacy notice. It is in no commit. `CLAUDE.md` gets the exception: the legal notice names the person who publishes the page, and its text is never committed | Name and address are in no commit, so they can be changed or taken down for good, for example after a move. The page is never published without them: the workflow stops when the secret is empty | The legal notice can be read only on the published page, not in the repository |
 | B: a link to another website | The page links to the legal notice of another website of Q's that covers this page too | Nothing about Q in this project | Only if Q has such a website |
 | C: a file in the repository | The legal notice as a committed file. `CLAUDE.md` gets the exception: the legal notice names the person who publishes the page | The simplest | Name and address stay in the history for good, also after a move |
+
+Decided by Q on 2026-12-06: option A, a secret of the repository.
 
 ### The look
 
