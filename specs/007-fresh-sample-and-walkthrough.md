@@ -140,6 +140,8 @@ Decided by Q on 2026-12-07: T9 and T10 as in the table.
 
 The page says "a person", and names nobody.
 
+Decided by Q on 2026-12-07: option A, both labels in each row and a sentence under the accuracy.
+
 ### The walkthrough
 
 Q asked for it to be short, plain and not complete.
