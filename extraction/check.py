@@ -138,6 +138,12 @@ def answers_complete(
 
 # Criterion 5
 
+# The marks of a quote that is not stored (spec 004 and spec 006)
+NOT_STORED = {
+    "names a person": "a quote that names a person is stored",
+    "too long": "a quote that is too long is stored",
+}
+
 
 def quote_problems(row: dict) -> list[str]:
     """What breaks the quote rules of criterion 5 in one stored answer."""
@@ -153,9 +159,9 @@ def quote_problems(row: dict) -> list[str]:
     problems = []
     if not row["document"]:
         problems.append("no document")
-    if row["quote_check"] == "names a person":
+    if row["quote_check"] in NOT_STORED:
         if quote:
-            problems.append("a quote that names a person is stored")
+            problems.append(NOT_STORED[row["quote_check"]])
     elif row["quote_check"] not in ("found", "not found"):
         problems.append("not marked found or not found")
     elif not quote:
@@ -179,9 +185,10 @@ def quotes_follow_rules(files: dict[str, list[dict]]) -> tuple[bool, str]:
         if row["label"] in ("yes", "borderline")
     ]
     held_back = sum(row["quote_check"] == "names a person" for row in quoted)
+    too_long = sum(row["quote_check"] == "too long" for row in quoted)
     detail = (
         f'{len(quoted)} answers "yes" or "borderline", {held_back} quotes taken out '
-        "because they name a person"
+        f"because they name a person, {too_long} not stored because they are too long"
     )
     return not problems, detail if not problems else detail + ". " + "; ".join(problems)
 

@@ -362,10 +362,6 @@ def test_an_answer_in_the_fixed_form_is_read_and_its_quote_checked(
         (json.dumps({"label": "maybe"}), "the answer is not in the fixed form"),
         (reply("yes", "", "main.htm").text, 'no quote for a "yes"'),
         (
-            reply("yes", " ".join(["word"] * 31), "main.htm").text,
-            "the quote has more than 30 words",
-        ),
-        (
             reply("yes", QUOTE_A, "ex101.htm").text,
             "the quote names no document of the cut",
         ),
@@ -472,6 +468,47 @@ def test_a_failed_answer_is_asked_for_again_and_an_answer_is_not(run_answer, wor
     # The cut of B is in the cache, so the SEC is not asked again
     assert requests == []
     assert [r["status"] for r in stored(world)] == ["answered", "answered"]
+
+
+def test_a_too_long_quote_keeps_its_label_and_is_not_stored():
+    words = " ".join(["word"] * 31)
+    stored_answer, problem = answer.read_answer(
+        reply("borderline", words, "main.htm").text, DOCS_A
+    )
+    assert problem == ""
+    assert stored_answer == {
+        "label": "borderline",
+        "quote": "",
+        "document": "main.htm",
+        "quote_check": "too long",
+    }
+    # 30 words are allowed, and checked against the document as before
+    thirty = " ".join(["word"] * 30)
+    stored_answer, _ = answer.read_answer(reply("yes", thirty, "main.htm").text, DOCS_A)
+    assert stored_answer["quote_check"] == "not found"
+
+
+def test_an_answer_with_a_too_long_quote_is_not_asked_for_again(run_answer, world):
+    too_long = reply("yes", " ".join(["word"] * 31), "main.htm")
+    row, _, _ = run_answer(service=FakeService({A: too_long}))
+    assert row["failed"] == 0
+    first = stored(world)[0]
+    assert (first["status"], first["label"]) == ("answered", "yes")
+    assert (first["quote"], first["quote_check"]) == ("", "too long")
+
+    row, requests, fake = run_answer()
+    assert fake.sent == [] and requests == []
+    assert row["note"] == "every filing has an answer, nothing to ask"
+
+
+def test_a_too_long_quote_counts_in_t8_as_not_found():
+    rows = [
+        {"accession": "a", "status": "answered", "label": "yes"},
+        {"accession": "b", "status": "answered", "label": "yes"},
+    ]
+    rows[0]["quote_check"], rows[1]["quote_check"] = "found", "too long"
+    result = report.thresholds(["a", "b"], {"a": "yes", "b": "yes"}, rows)
+    assert result["t8"][:2] == (1, 2)
 
 
 def test_new_instructions_ask_for_every_filing_again(run_answer, world):
@@ -769,6 +806,8 @@ def test_the_check_finds_a_filing_without_answer_and_a_failure_without_reason():
         ({"document": ""}, ["no document"]),
         ({"quote_check": "names a person"}, ["a quote that names a person is stored"]),
         ({"quote_check": "names a person", "quote": ""}, []),
+        ({"quote_check": "too long"}, ["a quote that is too long is stored"]),
+        ({"quote_check": "too long", "quote": ""}, []),
         ({"status": "failed", "label": "", "quote": ""}, []),
     ],
 )

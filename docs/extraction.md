@@ -28,7 +28,7 @@ Every number comes from `docs/extraction-numbers.md`. A program writes that file
 
 **December.** Claude Haiku 5.5 answered every filing that the Collector fetched for 2026-12-01 to 12-04, one run per day, with the same instructions and settings: 802 filings. 785 cuts were fetched from the SEC again, all with status 200. The other 17 were in the cache: the 16 of the trial, and one filing of 2026-12-01 that is also in part K of the measurement set (Hut 8's lease, "yes" in both). With the trial and the measurement, the package sent 1,133 requests to the SEC, at most 332 in one run. An answer in December took 53 tokens out on average. Claude read the 19 quotes of December before they were committed. None names a person.
 
-**The failed answer.** Snowflake's results of the quarter (2026-12-02) failed in the first run because the quote had more than 30 words. The program asked for it twice more, and each time the quote was too long. It stays failed with this reason, as criterion 4 allows.
+**The failed answer.** Snowflake's results of the quarter (2026-12-02) failed in the first run because the quote had more than 30 words. The program asked for it twice more, and each time the quote was too long. It stays failed with this reason, as criterion 4 allows. Since package 006 the answer program keeps the label of such an answer and does not store the quote (spec 006, "A quote of more than 30 words"). This filing keeps its failed answer until the next run for 2026-12-02 asks again.
 
 ## Where Haiku and the reference differ
 

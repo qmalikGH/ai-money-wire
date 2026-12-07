@@ -46,7 +46,8 @@ ANSWER_COLUMNS = [
     "quote",
     # The file name of the document the quote comes from
     "document",
-    # "found", "not found" or "names a person". Empty for "no"
+    # "found", "not found", "names a person" or "too long". The quote of the
+    # last two is not stored. Empty for "no"
     "quote_check",
     # Tokens as the service reports them, also for a failed answer
     "tokens_in",

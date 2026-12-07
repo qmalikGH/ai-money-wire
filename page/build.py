@@ -87,7 +87,8 @@ def table_rows(answers: list[dict], filings: dict[str, dict]) -> list[dict]:
     """The answers "yes" and "borderline" whose quote was found word for word.
 
     Newest filing day first, within a day "yes" before "borderline", then by
-    company. An answer whose quote was not found, or names a person, is left out.
+    company. An answer whose quote was not found, names a person or was too
+    long is left out.
     """
     rows = []
     for answer in answers:
