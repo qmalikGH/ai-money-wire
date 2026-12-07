@@ -737,6 +737,11 @@ def build(world):
     )
 
 
+def test_the_numbers_file_of_package_004_matches_the_data_files():
+    # Fails if a data file changed and the report was not run again (spec 006).
+    assert report.NUMBERS_PATH.read_text() == report.build_report()
+
+
 def test_the_numbers_file_holds_every_number_and_is_the_same_twice(report_world):
     text = build(report_world)
     assert text == build(report_world)
