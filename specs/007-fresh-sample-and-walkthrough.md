@@ -175,6 +175,8 @@ Decided by Q on 2026-12-07: option A, a short document in English and the chat i
 | Where the new files live | A folder `fresh_sample/` with its programs and `fresh_sample/data/`, like every package | The same layout as before | Inside `extraction/` |
 | What the second look shows Q | The model's label, its quote and the link to the document | Q needs the passage to judge it | Only the fact that the two differ |
 
+Decided by Q on 2026-12-07: the recommended choice in every row.
+
 ## Open questions
 
 None.
