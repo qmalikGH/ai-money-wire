@@ -1,4 +1,4 @@
-"""Tests for package 005: the page.
+"""Tests for package 005: the page, and for what package 007 added to it.
 
 None of them sends a request. Two tests read the data files of this
 repository, as the build and the check do: the last test of the build and
@@ -11,6 +11,7 @@ from pathlib import Path
 import pytest
 
 from extraction.files import ANSWER_COLUMNS, write_rows
+from fresh_sample.files import LABEL_COLUMNS, SAMPLE_COLUMNS
 from page import build, check, legal, privacy
 
 ROOT = Path(__file__).parent.parent
@@ -61,6 +62,25 @@ ONE_DAY = [
 ]
 
 
+# What a person found in a sample of three filings: two rows of the page and
+# one answer "no". The person changed one label to the model's.
+PERSON_CHECK = {
+    "labels": {"a": "yes", "b": "no"},
+    "first_day": "2026-12-01",
+    "last_day": "2026-12-02",
+    "filings": 3,
+    "rows": 2,
+    "others": 1,
+    "first_same": 1,
+    "first_same_rows": 0,
+    "differed": 2,
+    "changed_to_model": 1,
+    "final_same": 2,
+    "final_same_rows": 1,
+    "others_yes": 0,
+}
+
+
 def page_with(rows, counts=None):
     """The page with the given rows and counts. One filing labelled "yes" was
     measured, and its quote was found."""
@@ -73,7 +93,7 @@ def page_with(rows, counts=None):
         "quoted": 1,
     }
     return build.render(
-        "Claude Haiku 5.5", rows, counts, "2026-12-06 19:35 UTC", result
+        "Claude Haiku 5.5", rows, counts, "2026-12-06 19:35 UTC", result, PERSON_CHECK
     )
 
 
@@ -122,6 +142,43 @@ def test_the_table_shows_yes_and_borderline_with_a_quote_found_newest_day_first(
     # 2026-12-02 first, "yes" before "borderline", then the company in any case
     assert [row["accession"] for row in rows] == ["c", "b", "d", "a"]
     assert [row["label"] for row in rows] == ["yes", "borderline", "borderline", "yes"]
+    assert {row["person"] for row in rows} == {"not checked"}
+
+
+def sample_files(tmp_path):
+    """The sample and the labels behind PERSON_CHECK, for the answers of small_world."""
+    sample = [
+        filing("a", "2026-12-01") | {"position": 1, "group": "row"},
+        filing("b", "2026-12-02") | {"position": 2, "group": "row"},
+        filing("c", "2026-12-02") | {"position": 3, "group": "no with AI word"},
+    ]
+    labels = [
+        {"position": 1, "accession": "a", "label": "no", "second_look": "yes"},
+        {"position": 2, "accession": "b", "label": "no", "second_look": "no"},
+        {"position": 3, "accession": "c", "label": "no", "second_look": ""},
+    ]
+    write_rows(sample, tmp_path / "sample.csv", SAMPLE_COLUMNS)
+    write_rows(labels, tmp_path / "labels.csv", LABEL_COLUMNS)
+    return tmp_path / "sample.csv", tmp_path / "labels.csv"
+
+
+def test_what_a_person_found_is_counted_before_and_after_the_second_look(tmp_path):
+    answers, filings = small_world()
+    found = build.person_check(answers, *sample_files(tmp_path))
+    assert found == PERSON_CHECK | {"labels": {"a": "yes", "b": "no", "c": "no"}}
+
+    rows = build.table_rows(answers, filings, {"a": "yes"})
+    assert [(row["accession"], row["person"]) for row in rows] == [
+        ("b", "not checked"),
+        ("a", "yes"),
+    ]
+    page = page_with(rows)
+    assert '<td class="label model">yes</td><td class="label person">yes</td>' in page
+    assert (
+        "gave the model's label to 0 of the 2 rows, and to 1 of all 3 filings" in page
+    )
+    assert "the two agree on 1 of the 2 rows, and on 2 of all 3 filings" in page
+    assert "the person labelled none as “yes”" in page
 
 
 def test_the_quote_links_to_its_document_and_the_form_to_the_index_page():
@@ -220,6 +277,7 @@ def test_a_quote_or_a_company_cannot_add_markup_to_the_page():
         "company": "A&B <b>Corp</b>",
         "form": "8-K",
         "label": "yes",
+        "person": "not checked",
         "quote": "<script>alert(1)</script>",
         "quote_address": 'https://www.sec.gov/x.htm"><script>',
         "filing_address": "https://www.sec.gov/y-index.htm",
@@ -364,6 +422,35 @@ def test_the_check_finds_a_row_or_a_link_that_differs_from_the_data():
     assert not ok and "row 1 links to" in detail
 
 
+def test_the_check_finds_a_label_or_a_number_of_the_person_that_differs(tmp_path):
+    answers, filings = small_world()
+    sample_path, labels_path = sample_files(tmp_path)
+    labelled = check.person_labels(
+        check.read_rows(sample_path), check.read_rows(labels_path)
+    )
+    person = {name: entry["final"] for name, entry in labelled.items()}
+    assert person == {"a": "yes", "b": "no", "c": "no"}
+    expected = check.expected_rows(answers, filings, person)
+    html = page_with(build.table_rows(answers, filings, person))
+
+    def rows_of(html):
+        return check.Page(html).table(check.FILINGS_HEADER)[1:]
+
+    assert check.person_column(rows_of(html), expected) == (
+        True,
+        "2 rows with the person's label, 0 not checked",
+    )
+    sentences = check.person_sentences(labelled, answers)
+    assert check.person_matches(check.Page(html), sentences)[0]
+
+    wrong = html.replace('person">no<', 'person">borderline<')
+    ok, detail = check.person_column(rows_of(wrong), expected)
+    assert not ok and "the page shows ['borderline', 'yes']" in detail
+    wrong = html.replace("agree on 1 of the 2 rows", "agree on 2 of the 2 rows")
+    ok, detail = check.person_matches(check.Page(wrong), sentences)
+    assert not ok and "After this second look the two agree on 1 of the 2" in detail
+
+
 def test_the_check_compares_the_counts_with_the_data_and_the_numbers_file():
     answers, filings = small_world()
     page = check.Page(page_with([], build.counts_per_day(answers, filings)))
@@ -451,5 +538,5 @@ def test_the_check_finds_a_missing_part_of_the_text_or_a_link():
 def test_the_committed_page_passes_every_check(capsys):
     assert check.main() == 0
     lines = capsys.readouterr().out.splitlines()
-    assert {line.split()[0] for line in lines} == set("23456789")
+    assert {line.split()[0] for line in lines} == set("23456789") | {"007-8"}
     assert all(line.endswith("... ok") for line in lines)

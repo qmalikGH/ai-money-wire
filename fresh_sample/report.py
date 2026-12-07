@@ -17,11 +17,13 @@ from collections import Counter
 from pathlib import Path
 
 from extraction.files import MODELS
-from fresh_sample.draw import NO_WITH, NO_WITHOUT, ROW
 from fresh_sample.files import (
     CUT_PATH,
     DRAW_PATH,
     LABELS_Q_PATH,
+    NO_WITH,
+    NO_WITHOUT,
+    ROW,
     SAMPLE_PATH,
     read_rows,
 )

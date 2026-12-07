@@ -1,4 +1,4 @@
-"""Tests the page of spec 005 against its criteria 2 to 9.
+"""Tests the page against criteria 2 to 9 of spec 005 and criterion 8 of spec 007.
 
 Usage:
     python -m page.check
@@ -21,13 +21,14 @@ from pathlib import Path
 from extraction.check import no_api_keys, no_contact_details, repository_files
 from extraction.files import DATA_FOLDER, MODELS, RUN_LOG_NAME, read_prices, read_rows
 from extraction.report import chosen_model, model_results, read_measurement
+from fresh_sample.files import LABELS_Q_PATH, SAMPLE_PATH
 from page.build import PAGE_PATH, read_answers, read_filings
 
 ROOT = Path(__file__).parent.parent
 NUMBERS_PATH = ROOT / "docs" / "extraction-numbers.md"
 
 # The first cells of the headers of the three tables of the page
-FILINGS_HEADER = ["Filing day", "Company", "Answer", "Quote", "Filing"]
+FILINGS_HEADER = ["Filing day", "Company", "Model", "Person", "Quote", "Filing"]
 COUNTS_HEADER = ["Filing day", "Filings", "yes", "borderline", "no", "Failed"]
 ACCURACY_HEADER = ["Reference"]
 
@@ -41,7 +42,8 @@ LEGAL_PAGE = "legal.html"
 SITE_PAGES = ["index.html", "privacy.html", LEGAL_PAGE]
 
 # Item 2 of "In scope" in spec 005, part by part. The values (the model, the
-# time of the last run, the numbers) are checked by criteria 2 to 6.
+# time of the last run, the numbers) are checked by criteria 2 to 6. Spec 007
+# replaced the sentence that nobody checked the answers by hand.
 TEXT_PARTS = [
     "AI Money Wire",
     (
@@ -54,19 +56,25 @@ TEXT_PARTS = [
     ),
     "borderline: two of the three are stated, and the third is unclear.",
     "The page shows what the filings say. It does not judge the deals.",
-    "Nobody checked these answers by hand.",
+    "The column “Person” shows that label, after a second look (see below).",
+    "Where it says “not checked”, only the model read the filing.",
     "How often the model is right was measured on other filings",
     "Nothing on this page is investment advice.",
     "For now each run is started by hand.",
     'Filings labelled "yes" or "borderline"',
     "Filings read per filing day",
     "Not measured: how well the model does on small deals",
+    "The reference is Claude's reading of the rule, not a person's.",
+    "What a person found",
+    "Not measured: whether the second look found what the person had overlooked",
 ]
 # The text of each link and the address it leads to
 LINK_PARTS = [
     ("written rule", FILE_IN_REPOSITORY + "docs/ai-deal-rule.md"),
     ("the method", FILE_IN_REPOSITORY + "docs/extraction.md"),
     ("the numbers", FILE_IN_REPOSITORY + "docs/extraction-numbers.md"),
+    ("the results of the check", FILE_IN_REPOSITORY + "docs/fresh-sample.md"),
+    ("its numbers", FILE_IN_REPOSITORY + "docs/fresh-sample-numbers.md"),
     ("The rule", FILE_IN_REPOSITORY + "docs/ai-deal-rule.md"),
     ("The numbers", FILE_IN_REPOSITORY + "docs/extraction-numbers.md"),
     ("The code", REPOSITORY),
@@ -212,12 +220,16 @@ def first_table(text: str) -> list[list[str]]:
 # Criteria 2 and 3
 
 
-def expected_rows(answers: list[dict], filings: dict[str, dict]) -> list[dict]:
+def expected_rows(
+    answers: list[dict], filings: dict[str, dict], person: dict[str, str] | None = None
+) -> list[dict]:
     """The rows of the table as criterion 2 asks for them, in the order of spec 005.
 
     Filing day, company and form from collector/data, answer, quote and document
-    from extraction/data. With the addresses of criterion 3.
+    from extraction/data. The person's label from fresh_sample/data (spec 007),
+    or "not checked". With the addresses of criterion 3.
     """
+    person = person or {}
     rows = []
     for answer in answers:
         if answer["status"] != "answered" or answer["quote_check"] != "found":
@@ -234,6 +246,7 @@ def expected_rows(answers: list[dict], filings: dict[str, dict]) -> list[dict]:
                     filing["day"],
                     filing["company"],
                     answer["label"],
+                    person.get(accession, "not checked"),
                     "“" + answer["quote"] + "”",
                     filing["form"],
                 ],
@@ -281,7 +294,7 @@ def links_match(page_rows: list[list[dict]], expected: list[dict]) -> tuple[bool
     if len(page_rows) != len(expected):
         problems.append("the numbers of rows differ")
     for number, (row, wanted) in enumerate(zip(page_rows, expected), start=1):
-        links = [cell["links"] for cell in row[3:5]]
+        links = [cell["links"] for cell in row[4:6]]
         if links != [[wanted["quote_address"]], [wanted["filing_address"]]]:
             problems.append(f"row {number} links to {links}")
     detail = (
@@ -398,6 +411,91 @@ def run_matches(page: Page, sentence: str) -> tuple[bool, str]:
     return False, f"the page does not hold: {sentence}"
 
 
+# Criterion 8 of spec 007
+
+
+def person_labels(sample: list[dict], labels: list[dict]) -> dict[str, dict]:
+    """For each filing of the sample: its group, the day, and the person's two labels.
+
+    The label after the second look is the first label where there was no
+    second look, because the person and the model agreed at once.
+    """
+    by_accession = {row["accession"]: row for row in labels}
+    return {
+        row["accession"]: {
+            "group": row["group"],
+            "day": row["day"],
+            "first": by_accession[row["accession"]]["label"],
+            "final": by_accession[row["accession"]]["second_look"]
+            or by_accession[row["accession"]]["label"],
+        }
+        for row in sample
+    }
+
+
+def person_sentences(labelled: dict[str, dict], answers: list[dict]) -> list[str]:
+    """The sentences the page must hold about what a person found."""
+    model = {answer["accession"]: answer["label"] for answer in answers}
+    days = sorted(entry["day"] for entry in labelled.values())
+    rows = [name for name, entry in labelled.items() if entry["group"] == "row"]
+    others = [name for name in labelled if name not in rows]
+
+    def same(names: list[str], key: str) -> int:
+        return sum(labelled[name][key] == model[name] for name in names)
+
+    differed = [name for name in labelled if labelled[name]["first"] != model[name]]
+    missed = sum(labelled[name]["final"] == "yes" for name in others)
+    return [
+        f"A person labelled the rows of {days[0]} to {days[-1]} by hand.",
+        (
+            f"A person labelled {len(labelled)} filings of {days[0]} to {days[-1]} "
+            "under the same rule, without seeing the model's answers: the "
+            f"{len(rows)} rows of the table above and {len(others)} filings that "
+            "the model answered “no”."
+        ),
+        (
+            "On the first reading the person gave the model's label to "
+            f"{same(rows, 'first')} of the {len(rows)} rows, and to "
+            f"{same(list(labelled), 'first')} of all {len(labelled)} filings."
+        ),
+        (
+            f"The person then looked again at the {len(differed)} filings where "
+            "the two differed, with the model's quote in front, and changed "
+            f"{same(differed, 'final')} labels to the model's."
+        ),
+        (
+            f"After this second look the two agree on {same(rows, 'final')} of the "
+            f"{len(rows)} rows, and on {same(list(labelled), 'final')} of all "
+            f"{len(labelled)} filings."
+        ),
+        (
+            f"Of the {len(others)} filings that the model answered “no”, the "
+            f"person labelled {missed or 'none'} as “yes”."
+        ),
+    ]
+
+
+def person_matches(page: Page, sentences: list[str]) -> tuple[bool, str]:
+    """Spec 007, criterion 8: what the page says a person found, against the data."""
+    missing = [f"the page does not hold: {s}" for s in sentences if s not in page.text]
+    return result(missing, f"{len(sentences)} sentences compared with the label files")
+
+
+def person_column(
+    page_rows: list[list[dict]], expected: list[dict]
+) -> tuple[bool, str]:
+    """Spec 007, criterion 8: each row shows the person's label, or "not checked"."""
+    on_page = [row[3] for row in texts(page_rows)]
+    wanted = [row["cells"][3] for row in expected]
+    problems = [] if on_page == wanted else [f"the page shows {on_page}"]
+    not_checked = wanted.count("not checked")
+    detail = (
+        f"{len(wanted) - not_checked} rows with the person's label, "
+        f"{not_checked} not checked"
+    )
+    return result(problems, detail)
+
+
 # Criterion 7
 
 
@@ -470,7 +568,9 @@ def main() -> int:
     answers = read_answers(model, measurement["instructions"])
     filings = read_filings()
     numbers = NUMBERS_PATH.read_text()
-    expected = expected_rows(answers, filings)
+    labelled = person_labels(read_rows(SAMPLE_PATH), read_rows(LABELS_Q_PATH))
+    person = {name: entry["final"] for name, entry in labelled.items()}
+    expected = expected_rows(answers, filings, person)
     page_rows = page.table(FILINGS_HEADER)[1:]
     runs = read_rows(DATA_FOLDER / RUN_LOG_NAME)
     paths = repository_files()
@@ -500,6 +600,11 @@ def main() -> int:
         ),
         *fetched,
         ("8 the parts of the text", text_parts(page, model_name)),
+        ("007-8 the person's label in each row", person_column(page_rows, expected)),
+        (
+            "007-8 what a person found",
+            person_matches(page, person_sentences(labelled, answers)),
+        ),
         ("9 no e-mail address or telephone number", no_contact_details(paths)),
         ("9 no key for the API", no_api_keys(paths)),
     ]

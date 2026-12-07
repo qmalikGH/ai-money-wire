@@ -50,6 +50,9 @@ from fresh_sample.files import (
     DRAW_COLUMNS,
     DRAW_PATH,
     LIST_PATH,
+    NO_WITH,
+    NO_WITHOUT,
+    ROW,
     SAMPLE_COLUMNS,
     SAMPLE_PATH,
     append_row,
@@ -71,10 +74,6 @@ from source_check.text import Document
 SEED = 20261207
 NO_WITH_AI_WORD = 15
 NO_WITHOUT_AI_WORD = 6
-
-ROW = "row"
-NO_WITH = "no with AI word"
-NO_WITHOUT = "no without AI word"
 
 
 class DrawStopped(Exception):

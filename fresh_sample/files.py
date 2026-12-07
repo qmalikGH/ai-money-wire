@@ -52,6 +52,11 @@ SAMPLE_COLUMNS = [
     # "row", "no with AI word" or "no without AI word"
     "group",
 ]
+# The groups of the sample, as the column "group" names them
+ROW = "row"
+NO_WITH = "no with AI word"
+NO_WITHOUT = "no without AI word"
+
 LABEL_COLUMNS = [
     "position",
     "accession",
