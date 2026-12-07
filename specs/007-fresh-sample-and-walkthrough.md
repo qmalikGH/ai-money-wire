@@ -1,6 +1,6 @@
 # 007 Fresh sample and walkthrough
 
-Status: draft
+Status: approved
 
 ## Goal
 
