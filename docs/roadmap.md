@@ -98,7 +98,7 @@ Only packages with a spec have a number. Later packages get a number when their 
 |---|---|
 | 000 Setup | Commands for setup, test and lint. Every push is checked automatically. The branch `main` exists. Spec: `specs/000-setup.md` |
 | 001 Source check | Measured answers to five questions about the source. Results: `docs/source-check.md`. Supplies the facts for most of the open decisions below. Spec: `specs/001-source-check.md` |
-| 002 Rule, source and labelled set | The rule made clear where Q and Claude differed in 001 (`docs/ai-deal-rule.md`), the source of Phase 1 decided, and the labelled set of Phase 1 built and checked by Q. Phase 1 has no package "Labelled set" of its own. Spec: `specs/002-rule-source-labelled-set.md`, approved on 2026-12-06 |
+| 002 Rule, source and labelled set | The rule made clear where Q and Claude differed in 001 (`docs/ai-deal-rule.md`), the source of Phase 1 decided, and the labelled set of Phase 1 built. Claude labelled its 337 filings, and Q labelled none of them in this package. The rule was compared with the 15 labels Q gave in package 001 (`docs/labelled-set.md`, "Not measured"). Phase 1 has no package "Labelled set" of its own. Spec: `specs/002-rule-source-labelled-set.md`, approved on 2026-12-06 |
 
 ### Phase 1: Thin slice (one kind of filing, from the SEC to a public table)
 
