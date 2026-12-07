@@ -164,6 +164,8 @@ The seven stops follow one filing of the page that Q labelled, from the SEC to i
 
 Each stop says what happens in a few sentences, names one file and one function, shows the filing's own line in the data, and asks one question.
 
+Decided by Q on 2026-12-07: option A, a short document in English and the chat in German, with the seven stops above.
+
 ### Other decisions
 
 | Decision | Recommended | Reason | Alternative |
