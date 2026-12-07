@@ -118,3 +118,10 @@ Five things to look at before a merge:
 **Where:** `specs/README.md`, section "Life of a spec"
 
 **Question:** A pull request has a green tick. Name one thing the tick does not tell you.
+
+## Questions
+
+Q went through the stops with Claude in the chat on 2026-12-07. His answers, and what Claude added.
+
+1. **The rule.** Q: "no", because there is no agreement between two sides and AI is not clearly stated. Claude: the label is right. But a loan is an agreement, with the lender, and money flows. Only the AI purpose is missing, and the text denies it. That makes it "no" and not "borderline".
+2. **Collect.** Q: because the text could hold names of people, which the project does not keep. Claude: yes. And the text is not needed: the line says where the SEC keeps it.
