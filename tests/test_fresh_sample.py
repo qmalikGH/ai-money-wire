@@ -1,8 +1,11 @@
 """Tests for package 007: the draw of the fresh sample, Q's list, his labels
-and the numbers file.
+the numbers file and the walkthrough.
 
 None of them sends a request. A table answers in place of the SEC.
 """
+
+import re
+from pathlib import Path
 
 import pytest
 from conftest import CONTACT_STRING, FakeClock
@@ -23,6 +26,7 @@ from fresh_sample.files import (
 from source_check.filings import submission_address
 from source_check.sec_client import SecClient
 
+ROOT = Path(__file__).parent.parent
 TEXT_WITH_AI_WORD = "The company signed a lease for a data center."
 TEXT_WITHOUT = "The board met and declared a dividend."
 
@@ -495,3 +499,75 @@ def test_the_thresholds_in_the_numbers_file_are_the_counts_of_the_label_file():
     text = report.NUMBERS_PATH.read_text()
     assert f'| T9 | {rows_no} of the 19 rows labelled "no" by Q |' in text
     assert f'| T10 | {missed} of the 21 answers "no" labelled "yes" by Q |' in text
+
+
+# The walkthrough
+
+WALKTHROUGH_PATH = ROOT / "docs" / "walkthrough.md"
+FOLLOWED_FILING = "0001104659-26-133026"
+WHERE = re.compile(r'\*\*Where:\*\* `([^`]+)`, (function|section) [`"]([^`"]+)[`"]')
+# A number the walkthrough gives, and the file and the words that hold it there
+NUMBERS_IN_THE_WALKTHROUGH = [
+    ("332 filings", "docs/extraction-numbers.md", "the rule: 332 filings"),
+    (
+        "22 of the 25",
+        "docs/extraction-numbers.md",
+        '| T6 | 22 of the 25 reference "yes"',
+    ),
+    (
+        "0 of the 288",
+        "docs/extraction-numbers.md",
+        '| T7 | 0 of the 288 reference "no"',
+    ),
+    ("49 of 51 quotes", "docs/extraction-numbers.md", "| T8 | 49 of 51 quotes"),
+    (
+        "4 of 19 rows the model's label, after the second look 17 of 19",
+        "docs/fresh-sample-numbers.md",
+        "| The same label as the model | 4 of 19 | 17 of 19 |",
+    ),
+    ("216 filings listed, 216 fetched", "collector/data/runs.csv", ",216,216,0,"),
+]
+
+
+def stops_of_the_walkthrough() -> list[str]:
+    """The text of each stop: from its heading "## 1. ..." to the next heading."""
+    text = WALKTHROUGH_PATH.read_text()
+    return re.split(r"\n## \d\. ", text.split("\n## Questions\n")[0])[1:]
+
+
+def test_the_walkthrough_has_seven_stops_and_at_most_1500_words():
+    assert len(stops_of_the_walkthrough()) == 7
+    assert len(WALKTHROUGH_PATH.read_text().split()) <= 1500
+
+
+def test_each_stop_names_a_file_and_a_function_or_section_that_exist():
+    for stop in stops_of_the_walkthrough():
+        [(file_name, kind, name)] = WHERE.findall(stop)
+        text = (ROOT / file_name).read_text()
+        if kind == "function":
+            assert f"def {name}(" in text, f"{file_name} has no function {name}"
+        else:
+            assert f"\n## {name}\n" in text, f"{file_name} has no section {name}"
+        assert stop.count("**Question:**") == 1
+    # Every other file the walkthrough names is there too
+    for name in re.findall(r"`([\w./-]+/[\w./-]+)`", WALKTHROUGH_PATH.read_text()):
+        assert (ROOT / name).exists(), name
+
+
+def test_every_line_the_walkthrough_shows_stands_in_the_data_file_it_names():
+    blocks = re.findall(r"```\n(.+?)\n```", WALKTHROUGH_PATH.read_text(), re.DOTALL)
+    assert len(blocks) == 7
+    for block in blocks:
+        file_name, *lines = block.splitlines()
+        text = (ROOT / file_name).read_text()
+        assert lines
+        for line in lines:
+            assert line in text, f"{file_name} does not hold: {line}"
+            assert FOLLOWED_FILING in line or "Hut 8" in line or "2026-12-01" in line
+
+
+def test_every_number_the_walkthrough_gives_stands_in_the_file_it_comes_from():
+    walkthrough = WALKTHROUGH_PATH.read_text()
+    for in_walkthrough, file_name, in_file in NUMBERS_IN_THE_WALKTHROUGH:
+        assert in_walkthrough in walkthrough, in_walkthrough
+        assert in_file in (ROOT / file_name).read_text(), in_file
