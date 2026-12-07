@@ -51,11 +51,11 @@ The owner, Q, is building this as a portfolio project. Claude writes the specs, 
 
 The SEC's rules for automated access, as Q listed them on 2026-12-05, and how this project keeps each of them.
 
-- **Say who is asking.** Every request carries the contact string from the environment variable `SEC_USER_AGENT` in its `User-Agent` header: a name and an e-mail address. A program that finds the variable empty sends nothing. The string is never written to a file or a log.
-- **Stay far below the limit.** The SEC allows ten requests per second in total, across all machines of one user. Each of our programs sends at most one request per second, counted across all SEC hosts. A run waits a second after the last request in its request log, so two runs started one right after the other keep the gap too. At most two of our programs fetch at the same time, for example a scheduled run and a cloud session.
+- **Say who is asking.** Every request carries the contact string from the environment variable `SEC_USER_AGENT` in its `User-Agent` header: a name and an e-mail address. A program that finds the variable empty, or with a line break in it, sends nothing. The string is never written to a file or a log.
+- **Stay far below the limit.** The SEC allows ten requests per second in total, across all machines of one user. Each of our programs sends at most one request per second, counted across all SEC hosts. A run waits a second after the last request in any request log of the project, so two runs started one right after the other keep the gap too, whichever programs they are. At most two of our programs fetch at the same time, for example a scheduled run and a cloud session.
 - **Fetch only what is needed.** A program fetches the filings a spec names and nothing else. It works through a list and does not follow links. What was fetched is cached, and nothing is fetched twice in one run.
 - **Structured sources first.** Where the SEC's index files or the JSON service at `data.sec.gov` hold the answer, use them and do not read pages. The full-text search is not a documented interface. Use it only where a spec names it.
-- **On a refusal, back off.** On a 403 or 429 from the SEC: stop, wait ten minutes, continue at half speed. On a second one, end the run.
+- **On a refusal, back off.** On a 403 or 429 from the SEC: stop, wait ten minutes, continue at half speed. On a second one, end the run. A refusal is remembered for 24 hours, through the request logs: a run that starts in that time waits until ten minutes after the refusal, runs at half speed, and ends at its first refusal. Decided in spec 006.
 
 ## Personal data
 

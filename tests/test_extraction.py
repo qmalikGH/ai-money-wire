@@ -174,6 +174,7 @@ def run_answer(world):
             cache_folder=world / "cache",
             send=sec,
             clock=clock,
+            project_folder=world,
         )
         service = service or FakeService({A: YES_A})
         row = answer.answer_run(

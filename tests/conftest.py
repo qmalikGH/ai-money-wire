@@ -52,20 +52,26 @@ def make_client(tmp_path):
     """Makes a client that talks to a FakeSec and writes into a temporary folder.
 
     Returns the client and the FakeSec. Two clients made in one test share
-    the cache folder and the log, like two runs on the same machine.
+    the cache folder and the log, like two runs on the same machine. A test
+    can give a client the request log of another package in the temporary
+    folder, and start it some seconds after the fake clock's zero.
     """
 
-    def make(statuses=(), max_requests=1500):
+    def make(statuses=(), max_requests=1500, log_path=None, started_at=0.0):
         clock = FakeClock()
+        clock.seconds = started_at
         sec = FakeSec(clock, statuses)
         client = SecClient(
             "test",
             CONTACT_STRING,
-            log_path=tmp_path / "requests.csv",
+            log_path=log_path or tmp_path / "requests.csv",
             cache_folder=tmp_path / "cache",
             max_requests=max_requests,
             send=sec,
             clock=clock,
+            # The temporary folder stands for the project, so no test reads
+            # the request logs of this repository
+            project_folder=tmp_path,
         )
         return client, sec
 

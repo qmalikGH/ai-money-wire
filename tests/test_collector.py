@@ -125,6 +125,7 @@ def run_collector(tmp_path):
             max_requests=max_requests,
             send=sec,
             clock=clock,
+            project_folder=tmp_path,
         )
         row = collect.collect_day(day, client, TODAY, data_folder=tmp_path / "data")
         return row, sec.requests
