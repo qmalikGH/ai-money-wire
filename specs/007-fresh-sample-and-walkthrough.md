@@ -98,6 +98,8 @@ A "no" drawn at random is almost always a clear "no", so it teaches little. A "n
 
 How the "no" are drawn: the program puts the 782 "no" in a random order with the seed 20261207 and fetches them one by one, until it has the first 15 with an AI word and the first 6 without. That takes about 60 requests, far fewer than fetching all 782. The 40 filings are then mixed with the same seed.
 
+Decided by Q on 2026-12-07: option A, 40 filings: the 19 rows, 15 "no" with an AI word and 6 "no" without.
+
 ### How Q hands in his labels
 
 | Option | How | For | Against |
