@@ -1,6 +1,6 @@
 # 006 Corrections from the review
 
-Status: approved
+Status: done
 
 ## Goal
 
