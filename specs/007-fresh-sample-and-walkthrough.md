@@ -128,6 +128,8 @@ Decided before the first label, so the result cannot bend them. Both count Q's l
 
 A "no" that Q labels "borderline" is counted and listed, and changes no band. In every band the page shows the numbers as they are.
 
+Decided by Q on 2026-12-07: T9 and T10 as in the table.
+
 ### What the page shows
 
 | Option | The page | For | Against |
