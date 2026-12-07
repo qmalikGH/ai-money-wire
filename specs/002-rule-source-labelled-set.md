@@ -1,6 +1,6 @@
 # 002 Rule, source and labelled set
 
-Status: done
+Status: done, criterion 7 not met: Q decided not to label his 30 filings
 
 ## Goal
 

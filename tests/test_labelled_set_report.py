@@ -92,3 +92,8 @@ def test_running_the_report_again_changes_nothing(tmp_path):
     first = path.read_text()
     report.write_report(path)
     assert path.read_text() == first
+
+
+def test_the_numbers_file_of_package_002_matches_the_data_files():
+    # Fails if a data file changed and the report was not run again (spec 006).
+    assert report.NUMBERS_PATH.read_text() == report.build_report()

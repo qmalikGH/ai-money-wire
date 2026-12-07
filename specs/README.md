@@ -25,6 +25,8 @@ The status is the first line under the title.
 2. **approved**: Q agreed, work can start. From here on, changing the spec is its own decision and never a side effect of coding.
 3. **done**: every acceptance criterion was checked and the pull request is merged.
 
+A package can be merged while a criterion is open. Then the status names it, so nobody reads "done" as "everything was checked": "Status: done, criterion 12 and 13 not checked", or "Status: done, criterion 7 not met:" and the reason. When the criterion is checked later, the status line is changed. Decided by Q in spec 006.
+
 ## The sections, and why each one exists
 
 ### Goal

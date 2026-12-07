@@ -21,7 +21,7 @@ The owner, Q, is building this as a portfolio project. Claude writes the specs, 
 
 - Claude drafts specs, writes code and tests, runs the checks, and reports the results, including the ones that failed.
 - Q approves specs, reviews changes, and makes every choice listed under "Decisions needed" in a spec. Nothing listed there gets decided by writing code.
-- Claude labels the filings of the labelled set under the rule in `docs/ai-deal-rule.md`, which Q decides. Q checked the rule on the 15 filings he labelled in package 001 without seeing Claude's labels. The numbers file of the labelled set compares them with Claude's labels.
+- Claude labels the filings of the labelled set under the rule in `docs/ai-deal-rule.md`, which Q decides. Q labelled 15 of them, in package 001 and without seeing Claude's labels. The numbers file of the labelled set compares the two. These 15 showed where the rule was unclear. They do not show that Claude's labels are right: apart from the five examples written into the rule, each of them is "no" on both sides (`docs/labelled-set.md`, "Not measured").
 - Every change comes with a short summary: what was built, how it was checked, open questions, and the order in which to read the files.
 - Claude writes to Q in German, with "du", in a few short sentences: about results and what he has to decide, not about the rules in this file. At most one decision per message, as a plain question with the options. Where a decision refers to a document, quote the passage and name the file and its section heading, never a line number. Say plainly when nothing is needed from him.
 - At the end of every package, Claude updates the section "Where we stand" in `docs/roadmap.md`, so Q can see at any time where the project is and what comes next. Claude also brings this file up to date wherever it no longer matches the project.
@@ -51,11 +51,11 @@ The owner, Q, is building this as a portfolio project. Claude writes the specs, 
 
 The SEC's rules for automated access, as Q listed them on 2026-12-05, and how this project keeps each of them.
 
-- **Say who is asking.** Every request carries the contact string from the environment variable `SEC_USER_AGENT` in its `User-Agent` header: a name and an e-mail address. A program that finds the variable empty sends nothing. The string is never written to a file or a log.
-- **Stay far below the limit.** The SEC allows ten requests per second in total, across all machines of one user. Each of our programs sends at most one request per second, counted across all SEC hosts. A run waits a second after the last request in its request log, so two runs started one right after the other keep the gap too. At most two of our programs fetch at the same time, for example a scheduled run and a cloud session.
+- **Say who is asking.** Every request carries the contact string from the environment variable `SEC_USER_AGENT` in its `User-Agent` header: a name and an e-mail address. A program that finds the variable empty, or with a line break in it, sends nothing. The string is never written to a file or a log.
+- **Stay far below the limit.** The SEC allows ten requests per second in total, across all machines of one user. Each of our programs sends at most one request per second, counted across all SEC hosts. A run waits a second after the last request in any request log of the project, so two runs started one right after the other keep the gap too, whichever programs they are. At most two of our programs fetch at the same time, for example a scheduled run and a cloud session.
 - **Fetch only what is needed.** A program fetches the filings a spec names and nothing else. It works through a list and does not follow links. What was fetched is cached, and nothing is fetched twice in one run.
 - **Structured sources first.** Where the SEC's index files or the JSON service at `data.sec.gov` hold the answer, use them and do not read pages. The full-text search is not a documented interface. Use it only where a spec names it.
-- **On a refusal, back off.** On a 403 or 429 from the SEC: stop, wait ten minutes, continue at half speed. On a second one, end the run.
+- **On a refusal, back off.** On a 403 or 429 from the SEC: stop, wait ten minutes, continue at half speed. On a second one, end the run. A refusal is remembered for 24 hours, through the request logs: a run that starts in that time waits until ten minutes after the refusal, runs at half speed, and ends at its first refusal. Decided in spec 006.
 
 ## Personal data
 
@@ -79,10 +79,12 @@ Filings are public, but they contain names of people, and some contain contact d
 
 A folder appears with its first file.
 
+- `README.md` what a visitor of the repository reads first. It holds no result number, so it cannot go out of date against the numbers files
+- `LICENSE` the MIT licence for everything of ours, decided in spec 006. The copy of the ledger in `source_check/data/` stays under CC BY 4.0
 - `specs/` one file per work package
 - `docs/` roadmap and results. The section "Where we stand" in `docs/roadmap.md` says where the project is. `docs/handover.md`, while it exists, holds the state of unfinished work for the next session
 - `source_check/` the programs of package 001, with their data files in `source_check/data/`
-- `source_check/cache/` the fetched files. Git ignores it, and a new cloud session starts without it
+- `source_check/cache` the fetched files. Git ignores it, and a new cloud session starts without it
 - `labelled_set/` the programs of package 002, with their data files in `labelled_set/data/`. Its cache `labelled_set/cache` is ignored by git, as every cache of a package is
 - `collector/` the Collector of package 003. One file of filings per month, the run log and the request log in `collector/data/`. Its cache `collector/cache` is ignored by git
 - `extraction/` the extraction of package 004: the instructions to the model, the programs, and in `extraction/data/` the answers, the run log and the request log. Its cache `extraction/cache` is ignored by git
@@ -94,6 +96,8 @@ A folder appears with its first file.
 
 - Code, comments, commits and docs are in English.
 - Every collector validates what it receives, is safe to run twice, and writes one log entry per run.
+- A check program prints one line per rule. A line ends in "ok" or "FAILED", and in "not checked" when it could check nothing, for example because a cache is gone. A line that was not checked does not fail the program.
+- A spec that was merged with a criterion not checked or not met says so in its status line (`specs/README.md`, "Life of a spec").
 
 ## Commands
 

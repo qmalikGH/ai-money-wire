@@ -9,13 +9,13 @@ import http.server
 import threading
 
 import pytest
-from conftest import CONTACT_STRING, FakeClock, FakeSec
+from conftest import CONTACT_STRING
 
 from source_check.sec_client import (
     ContactStringMissing,
     RunEnded,
-    SecClient,
     read_contact_string,
+    request_logs,
     send_request,
 )
 
@@ -40,6 +40,23 @@ def test_contact_string_needs_a_name_and_an_email_address(value):
     with pytest.raises(ContactStringMissing, match="does not look like") as problem:
         read_contact_string({"SEC_USER_AGENT": value})
     assert value not in str(problem.value)
+
+
+@pytest.mark.parametrize("line_break", ["\n", "\r\n", "\r"])
+def test_a_contact_string_with_a_line_break_is_refused(line_break):
+    value = f"Test Project test@example.com{line_break}Another: header"
+    with pytest.raises(ContactStringMissing, match="holds a line break") as problem:
+        read_contact_string({"SEC_USER_AGENT": value})
+    message = str(problem.value)
+    assert "No request was sent" in message
+    for part in ("Test Project", "test@example.com", "Another"):
+        assert part not in message
+
+
+def test_a_line_break_at_the_end_of_the_contact_string_is_cut_off():
+    # A secret pasted with its line end is still one line
+    value = "Test Project test@example.com\n"
+    assert read_contact_string({"SEC_USER_AGENT": value}) == value.strip()
 
 
 def test_every_request_carries_the_contact_string(make_client):
@@ -70,26 +87,45 @@ def test_a_run_started_right_after_another_waits_a_second(make_client):
     assert next_sec.times() == [1.0]
 
 
-def test_a_run_started_later_than_a_second_after_another_does_not_wait(tmp_path):
-    def client_at(seconds):
-        clock = FakeClock()
-        clock.seconds = seconds
-        sec = FakeSec(clock, [])
-        client = SecClient(
-            "test",
-            CONTACT_STRING,
-            log_path=tmp_path / "requests.csv",
-            cache_folder=tmp_path / "cache",
-            send=sec,
-            clock=clock,
-        )
-        return client, sec
-
-    client, _ = client_at(0.0)
+def test_a_run_started_later_than_a_second_after_another_does_not_wait(make_client):
+    client, _ = make_client()
     client.fetch(address(1))
-    later_client, later_sec = client_at(5.0)
+    later_client, later_sec = make_client(started_at=5.0)
     later_client.fetch(address(2))
     assert later_sec.times() == [5.0]
+
+
+def test_the_first_request_waits_a_second_after_the_last_in_all_request_logs(
+    make_client, tmp_path
+):
+    collector_log = tmp_path / "collector" / "data" / "requests.csv"
+    extraction_log = tmp_path / "extraction" / "data" / "requests.csv"
+    client, _ = make_client(log_path=collector_log)
+    client.fetch(address(1))
+    # Another program starts at the same moment, with a request log of its own
+    other_client, other_sec = make_client(log_path=extraction_log)
+    other_client.fetch(address(2))
+    other_client.fetch(address(3))
+    assert other_sec.times() == [1.0, 2.0]
+
+
+def test_request_logs_of_the_project_are_the_requests_file_of_each_package(tmp_path):
+    for name in ("collector/data/requests.csv", "extraction/data/requests.csv"):
+        (tmp_path / name).parent.mkdir(parents=True)
+        (tmp_path / name).write_text("")
+    (tmp_path / "collector" / "data" / "runs.csv").write_text("")
+    (tmp_path / "requests.csv").write_text("")
+    assert request_logs(tmp_path) == [
+        tmp_path / "collector" / "data" / "requests.csv",
+        tmp_path / "extraction" / "data" / "requests.csv",
+    ]
+    # In this repository: one request log per package that talks to the SEC
+    assert [path.parent.parent.name for path in request_logs()] == [
+        "collector",
+        "extraction",
+        "labelled_set",
+        "source_check",
+    ]
 
 
 # Only the three SEC hosts
@@ -157,6 +193,54 @@ def test_after_a_refusal_ten_minutes_pause_then_half_speed(make_client, refusal)
         client.fetch(address(number))
     # Ten minutes (600 seconds) after the refusal, then two seconds apart
     assert sec.times() == [0.0, 600.0, 602.0]
+
+
+def test_a_run_started_after_a_refusal_keeps_the_rest_of_the_pause(
+    make_client, tmp_path
+):
+    refused, _ = make_client(
+        statuses=[403], log_path=tmp_path / "collector" / "data" / "requests.csv"
+    )
+    refused.fetch(address(1))
+    # Another program starts a minute later, with a request log of its own
+    client, sec = make_client(
+        statuses=[200, 200, 429],
+        log_path=tmp_path / "extraction" / "data" / "requests.csv",
+        started_at=60.0,
+    )
+    for number in range(2, 5):
+        client.fetch(address(number))
+    # Ten minutes after the refusal, then two seconds apart
+    assert sec.times() == [600.0, 602.0, 604.0]
+    # The refusal of the earlier run counts: this run ends at its first one
+    with pytest.raises(RunEnded, match="refused two requests"):
+        client.fetch(address(99))
+
+
+def test_a_refusal_is_remembered_for_24_hours_and_no_longer(make_client):
+    day = 24 * 60 * 60
+    refused, _ = make_client(statuses=[429])
+    refused.fetch(address(1))
+
+    client, sec = make_client(statuses=[200, 200, 403], started_at=day - 1.0)
+    for number in range(2, 5):
+        client.fetch(address(number))
+    # The pause is over long ago. Half speed, and the run ends at its first refusal
+    assert sec.times() == [day - 1.0, day + 1.0, day + 3.0]
+    with pytest.raises(RunEnded):
+        client.fetch(address(98))
+
+
+def test_a_refusal_older_than_24_hours_is_forgotten(make_client):
+    day = 24 * 60 * 60
+    refused, _ = make_client(statuses=[429])
+    refused.fetch(address(1))
+
+    client, sec = make_client(statuses=[200, 403], started_at=day)
+    for number in range(2, 5):
+        client.fetch(address(number))
+    # Full speed, and after its own first refusal the run pauses and goes on
+    assert sec.times() == [day, day + 1.0, day + 601.0]
 
 
 @pytest.mark.parametrize("statuses", [[403, 200, 429], [429, 403]])

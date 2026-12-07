@@ -8,7 +8,7 @@ Status of this file: approved by Q on 2026-12-06, in package 002.
 
 ## Where we stand
 
-State on 2026-12-06. This section is updated at the end of every package.
+State on 2026-12-07. This section is updated at the end of every package.
 
 | Phase | Package | State |
 |---|---|---|
@@ -18,6 +18,8 @@ State on 2026-12-06. This section is updated at the end of every package.
 | 1 | 003 Collector | Done, on `main` since 2026-12-06 (pull request 11). `python -m collector.collect <day>` collected 2026-12-01 to 12-04: 802 filings, all fetched, none failed. Data in `collector/data/` |
 | 1 | 004 Extraction of one field | Done, on `main` since 2026-12-06 (pull request 12). Claude Haiku 5.5 passed T6 (22 of 25 "yes"), T7 (0 wrong "yes" of 288) and T8 (96.1 % of quotes found) and is the chosen model. It answered the 802 filings of 2026-12-01 to 12-04. The package cost 1.02 dollars. Results in `docs/extraction.md` |
 | 1 | 005 Page v0 | Done, on `main` since 2026-12-06. The page is online at `https://qmalikgh.github.io/ai-money-wire/`, published by the workflow "Page" from the public repository `ai-money-wire`: 19 rows (4 "yes", 15 "borderline"), the counts per filing day, the accuracy and the time of the last run. `python -m page.check` finds criteria 2 to 9 met, `python -m page.history` criteria 10 and 11. Not checked: whether the page on the web is the committed file byte for byte (criterion 12), and Q's search for his street in both histories (criterion 13). The cloud session cannot open the page, and Q did not run the two commands |
+| 1 | 006 Corrections from the review | Built on 2026-12-07, on the branch `claude/funny-planck-lah1q7`. Not on `main` yet: Q reads the README and the changes first. A review of packages 001 to 005 found no wrong number and no broken check, and a list of mistakes and weak spots. The package corrects those that need no new measurement (`specs/006-corrections-from-the-review.md`). The numbers files and the page are unchanged. Open until the merge is published: Claude compares the page on the web with the committed file (criterion 14), and then sets the status of the spec |
+| 1 | Fresh sample and walkthrough | Not started. Q labels about 40 filings of December in the browser, without seeing the model's answers. Decided by Q on 2026-12-07: in the same package Claude walks Q through the code and the whole project once more, short and in plain words, the main path and not every file |
 | 1 | Schedule | Not started. Until then, every run is started by hand |
 
 The pull requests named above are those of the private repository `AI-Money-Map`, which stays unchanged as the archive. Since the copy, the work happens in `ai-money-wire`.
@@ -55,11 +57,21 @@ What package 005 found:
 - The first run of "Page", started by that push, stopped before it published, because the secret `LEGAL_NOTICE` was still empty. The run after pull request 1 published the page. Its log shows the secret only as `***`.
 - The cloud session can open neither `qmalikgh.github.io` nor the storage from which GitHub hands out the files of a run. The network refuses both.
 
+What package 006 changed:
+
+- The documents no longer say that Q checked the labelled set. Of the filings the measurement counts, a person labelled 10, each of them "no" (`docs/labelled-set.md`, "Not measured").
+- A quote of more than 30 words no longer fails the answer: the label is kept and the quote is not stored. Snowflake's filing of 2026-12-02 stays failed until the next run for that day asks again.
+- A client of the SEC reads every request log of the project when it starts. It keeps the one-second gap after any earlier run, and for 24 hours after a refusal it runs at half speed and ends at its first refusal. No refusal has happened so far.
+- `python -m extraction.check` ends the line "quotes against the cut" in "not checked" while the cache is gone, and no longer in "ok".
+- The repository has a README and the MIT licence.
+
 Next steps:
 
-1. The spec of "Schedule". Its run on GitHub needs the SEC contact string and a key for Anthropic's API as secrets of `ai-money-wire`. Secrets belong to a repository: the copy took none along from `AI-Money-Map`.
-2. Q revokes the key of package 004 in Anthropic's console, if not done yet. It is no longer in the cloud environment.
-3. Cloud sessions start with the repository `ai-money-wire`, in the cloud environment "ai-money-map", which can reach the SEC.
+1. Q reads `README.md` and the changes of package 006, asks what is unclear, and merges. Then Q allows the address `qmalikgh.github.io` in the cloud environment with one click, and Claude compares the page on the web with the committed file.
+2. The spec of "Fresh sample and walkthrough": the accuracy on the page was measured against Claude's own labels. A sample of December that Q labels gives the first number checked by a person. The walkthrough comes with it, because the packages so far were merged within minutes.
+3. The spec of "Schedule". Its run on GitHub needs the SEC contact string and a key for Anthropic's API as secrets of `ai-money-wire`. Secrets belong to a repository: the copy took none along from `AI-Money-Map`.
+4. Q revokes the key of package 004 in Anthropic's console, if not done yet. It is no longer in the cloud environment.
+5. Cloud sessions start with the repository `ai-money-wire`, in the cloud environment "ai-money-map", which can reach the SEC.
 
 ## Principles
 
@@ -94,7 +106,7 @@ Only packages with a spec have a number. Later packages get a number when their 
 |---|---|
 | 000 Setup | Commands for setup, test and lint. Every push is checked automatically. The branch `main` exists. Spec: `specs/000-setup.md` |
 | 001 Source check | Measured answers to five questions about the source. Results: `docs/source-check.md`. Supplies the facts for most of the open decisions below. Spec: `specs/001-source-check.md` |
-| 002 Rule, source and labelled set | The rule made clear where Q and Claude differed in 001 (`docs/ai-deal-rule.md`), the source of Phase 1 decided, and the labelled set of Phase 1 built and checked by Q. Phase 1 has no package "Labelled set" of its own. Spec: `specs/002-rule-source-labelled-set.md`, approved on 2026-12-06 |
+| 002 Rule, source and labelled set | The rule made clear where Q and Claude differed in 001 (`docs/ai-deal-rule.md`), the source of Phase 1 decided, and the labelled set of Phase 1 built. Claude labelled its 337 filings, and Q labelled none of them in this package. The rule was compared with the 15 labels Q gave in package 001 (`docs/labelled-set.md`, "Not measured"). Phase 1 has no package "Labelled set" of its own. Spec: `specs/002-rule-source-labelled-set.md`, approved on 2026-12-06 |
 
 ### Phase 1: Thin slice (one kind of filing, from the SEC to a public table)
 
@@ -103,6 +115,8 @@ Only packages with a spec have a number. Later packages get a number when their 
 | 003 Collector | Spec: `specs/003-collector.md`. On every filing day, every 8-K and 8-K/A of that day is listed from the SEC's daily index, and its main document and press releases (exhibits 99) are fetched. Sets the pattern for all collectors: fetch, validate, write so that running twice is safe (the accession number is the key), one log entry per run |
 | 004 Extraction of one field | Spec: `specs/004-extraction.md`, approved on 2026-12-06. A language model answers one question per filing: is this an AI deal under the rule in `docs/ai-deal-rule.md`? It gives a quote, and a program checks the quote word for word. The answer is stored, so running again does not change a published row. Accuracy is measured against the labelled set of package 002 |
 | 005 Page v0 | Spec: `specs/005-page-v0.md`, approved on 2026-12-06. A public page, "AI Money Wire", on GitHub Pages: the answers "yes" and "borderline" with their quotes and links to the filings, the counts per filing day, the measured accuracy and the time of the last run. A program builds it from the files in this repository |
+| 006 Corrections from the review | Spec: `specs/006-corrections-from-the-review.md`, approved on 2026-12-07 and built on the same day. Sentences that say more than was checked, a label that the answer program throws away, a check that says "ok" without checking, the SEC client's memory of a refusal, and a README. No new measurement |
+| Fresh sample and walkthrough | Proposed by the review of 2026-12-06. Filings of December that Q labels in the browser, without seeing the model's answers: the rows of the page and filings drawn from the answers "no". The page then shows a number that a person checked. Decided by Q on 2026-12-07: the package also holds a walkthrough of the code and the whole project for Q. It must be short and in plain words, and it follows the main path from the SEC to the page, not every file |
 | Schedule | GitHub Actions runs the chain on every filing day. A timer outside GitHub starts it through GitHub's API, because GitHub's own schedule started no run in package 001, in the private repository `AI-Money-Map`. Q chose the timer built into Supabase, if no fix within GitHub is found. The log shows every run, also the ones that failed or found nothing. Each run looks back a few days, so a failed run leaves no gap. Its spec decides how often the page updates |
 
 ### Phase 2: Fields and quality
@@ -179,6 +193,10 @@ This one is Q's to make. It is asked in the spec named in the second column, as 
 | The look of the page | On 2026-12-06 in spec 005: plain for v0. The design gets a package of its own, "Design" in Phase 4 |
 | How a package reaches `main` | In 000 Setup: through a pull request |
 | A copy of the ledger in this repository, or only the numbers | On 2026-12-05 in spec 001: a copy, because the ledger states CC BY 4.0 |
+| The licence of the repository | On 2026-12-06 in spec 006: the MIT licence for everything of ours, with the GitHub account as the holder of the rights. The copy of the ledger stays under CC BY 4.0 |
+| An answer whose quote has more than 30 words | On 2026-12-06 in spec 006: the label and the document are stored, the quote is not, and the answer is not asked again. In T8 it counts as a quote not found |
+| How long a refusal by the SEC is remembered | On 2026-12-06 in spec 006: 24 hours, through every request log of the project |
+| The status of a spec merged with an open criterion | On 2026-12-06 in spec 006: "done", followed by the criteria not checked or not met |
 
 ## What we know so far
 

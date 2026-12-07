@@ -1,0 +1,57 @@
+# AI Money Wire
+
+A pipeline that reads the filings companies must send to the U.S. Securities and Exchange Commission (SEC), asks a language model which of them report a deal of the AI boom, checks every quote word for word, and publishes each entry with a link to its source.
+
+**The page:** <https://qmalikgh.github.io/ai-money-wire/>
+
+The page shows what the filings say. It does not judge whether the AI boom is a money circle.
+
+## What it does
+
+Four steps, on every filing day that is run:
+
+1. **Collect** (`collector/`). A program reads the SEC's daily index and lists every filing of the forms 8-K and 8-K/A of that day, and checks that each one can be fetched. A company files an 8-K when something important happens, for example when it signs a large agreement.
+2. **Read** (`extraction/`). A language model, Claude Haiku 5.5, reads each filing and labels it "yes", "borderline" or "no" under a written rule: [`docs/ai-deal-rule.md`](docs/ai-deal-rule.md). For "yes" and "borderline" it copies a short quote from the filing that shows why.
+3. **Check** (`extraction/`, `page/check.py`). A program checks that each quote stands word for word in the document it names. A quote that does not is not shown. Other check programs recompute every number on the page from the data files.
+4. **Publish** (`page/`). A static page shows the filings with a checked quote, each with a link to the filing at the SEC, the counts per filing day, and how the model did in the measurement.
+
+The full text of a filing is never stored here, only short quotes. The data holds facts about companies, not about people.
+
+## What was measured, and what was not
+
+Before the model labelled new filings, it was measured on a set of filings with reference labels. A program writes each number from the data files in this repository, so anyone can recompute it.
+
+- [`docs/source-check.md`](docs/source-check.md): the first look at the source, and how much of a public list of large AI deals it reports
+- [`docs/labelled-set.md`](docs/labelled-set.md): the set of filings with reference labels
+- [`docs/extraction.md`](docs/extraction.md): the model against the reference, and what a month costs
+
+Each of the three has a section "Not measured". The most important limits:
+
+- The reference labels were not given by a person. Claude gave them, under the same rule, in the sessions that built this project. So the measurement says how well the smaller model follows Claude's reading of the rule. A sample labelled by a person is the next package.
+- The measurement covers one month of filings. Most of its "yes" are large deals that were in the news. It says little about small deals.
+
+[`docs/roadmap.md`](docs/roadmap.md) says where the project stands and what comes next.
+
+## How it is built
+
+Claude Code writes the specs, the code and the tests. The owner decides and reviews, as [`CLAUDE.md`](CLAUDE.md) says. Every change starts from a spec in [`specs/`](specs/README.md).
+
+## Run the tests
+
+They need Python 3.13 or newer. They send no request to the SEC and none to the model.
+
+```
+python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt
+.venv/bin/pytest
+.venv/bin/ruff check . && .venv/bin/ruff format --check .
+```
+
+The programs that fetch filings or ask the model need a contact string for the SEC and a key for the model. [`.env.example`](.env.example) says how to set them.
+
+## Licence
+
+The code, the data and the documents of this project are under the MIT licence: [`LICENSE`](LICENSE).
+
+One source is not ours. [`source_check/data/ledger.csv`](source_check/data/ledger.csv) is a copy of the AI Compute Deal Ledger by Regards of Wallstreet, read on 2026-12-05 from <https://www.regardsofwallstreet.com/data/ai-deals.csv>. Its first lines say what the copy leaves out. The ledger is under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and so is what the other files in `source_check/data/` take from it.
+
+The filings are public documents of the SEC.

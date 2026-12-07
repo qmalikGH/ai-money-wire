@@ -31,10 +31,11 @@ What a run does:
 
 An answer is checked like this. A refusal, an answer cut off at the token
 limit, an error, or an answer not in the fixed form fails. So does a "yes"
-or "borderline" without a quote, with a quote of more than 30 words, or
-with a quote from a document that is not in the cut. A quote that does not
-stand word for word in its document is stored as "not found". For "no",
-no quote is stored.
+or "borderline" without a quote, or with a quote from a document that is not
+in the cut. A quote that does not stand word for word in its document is
+stored as "not found". A quote of more than 30 words is not stored: the
+answer keeps its label and its document, its quote check says "too long",
+and no later run asks for it again (spec 006). For "no", no quote is stored.
 """
 
 import json
@@ -204,11 +205,17 @@ def read_answer(text: str, docs: list[Document]) -> tuple[dict, str]:
     document = str(answer.get("document", "")).strip()
     if not quote:
         return {}, f'no quote for a "{label}"'
-    if len(quote.split()) > MAX_QUOTE_WORDS:
-        return {}, f"the quote has more than {MAX_QUOTE_WORDS} words"
     in_document = [doc for doc in docs if doc.file_name == document]
     if not in_document:
         return {}, "the quote names no document of the cut"
+    if len(quote.split()) > MAX_QUOTE_WORDS:
+        # Decided in spec 006: the label is kept, the quote is not stored
+        return {
+            "label": label,
+            "quote": "",
+            "document": document,
+            "quote_check": "too long",
+        }, ""
     found = quote_is_in(quote, in_document)
     return {
         "label": label,
