@@ -19,7 +19,7 @@ State on 2026-12-07. This section is updated at the end of every package.
 | 1 | 004 Extraction of one field | Done, on `main` since 2026-12-06 (pull request 12). Claude Haiku 5.5 passed T6 (22 of 25 "yes"), T7 (0 wrong "yes" of 288) and T8 (96.1 % of quotes found) and is the chosen model. It answered the 802 filings of 2026-12-01 to 12-04. The package cost 1.02 dollars. Results in `docs/extraction.md` |
 | 1 | 005 Page v0 | Done, on `main` since 2026-12-06. The page is online at `https://qmalikgh.github.io/ai-money-wire/`, published by the workflow "Page" from the public repository `ai-money-wire`: 19 rows (4 "yes", 15 "borderline"), the counts per filing day, the accuracy and the time of the last run. `python -m page.check` finds criteria 2 to 9 met, `python -m page.history` criteria 10 and 11. Criterion 12 was checked on 2026-12-07, in package 006: the page on the web is the committed file byte for byte, and the legal notice and the privacy notice answer. Not checked: Q's search for his street in both histories (criterion 13), which only Q can run |
 | 1 | 006 Corrections from the review | Done, on `main` since 2026-12-07 (pull request 3 of `ai-money-wire`). A review of packages 001 to 005 found no wrong number and no broken check, and a list of mistakes and weak spots. The package corrects those that need no new measurement (`specs/006-corrections-from-the-review.md`). The numbers files and the page are unchanged. After the merge was published, `curl -s https://qmalikgh.github.io/ai-money-wire/ | cmp - page/site/index.html` printed nothing (criterion 14) |
-| 1 | 007 Fresh sample and walkthrough | Spec approved by Q on 2026-12-07, with every decision in its "Decided by Q" lines: `specs/007-fresh-sample-and-walkthrough.md`. Not built yet. Q labels 40 filings of December in the browser, without seeing the model's answers: the 19 rows of the page and 21 of the model's "no". In the same package Claude walks Q through the main path of the project, in seven stops, short and in plain words |
+| 1 | 007 Fresh sample and walkthrough | Built on the branch, not merged yet. On 2026-12-07 Q labelled 40 filings of December without seeing the model's answers: the 19 rows of the page and 21 of the model's "no". After a second look at the 16 filings where the two differed, he labels 1 of the 19 rows "no" (T9, band "0 to 4") and none of the 21 "no" as "yes" (T10, band "0"). With his first labels, T9 would be 12. The page shows both labels in each row and both numbers. Results in `docs/fresh-sample.md`. The walkthrough is written (`docs/walkthrough.md`). Open: Q goes through its stops 2 to 7 with Claude (criterion 10) |
 | 1 | Schedule | Not started. Until then, every run is started by hand |
 
 The pull requests named above are those of the private repository `AI-Money-Map`, which stays unchanged as the archive. Since the copy, the work happens in `ai-money-wire`.
@@ -57,6 +57,13 @@ What package 005 found:
 - The first run of "Page", started by that push, stopped before it published, because the secret `LEGAL_NOTICE` was still empty. The run after pull request 1 published the page. Its log shows the secret only as `***`.
 - The cloud session can open neither `qmalikgh.github.io` nor the storage from which GitHub hands out the files of a run. The network refuses both.
 
+What package 007 found (details in `docs/fresh-sample.md`):
+
+- On his first reading Q gave the model's label to 24 of the 40 filings, and to 4 of the 19 rows of the page. He labelled 12 rows "no". In 15 of the 16 differences his label is lower than the model's.
+- After the second look, with the model's quote in front of him, Q and the model agree on 37 of the 40 filings and on 17 of the 19 rows. 13 of his 16 labels became the model's. Whether the second look found what he had overlooked or drew him towards the model cannot be told from the data.
+- Q labels none of the 21 answers "no" as "yes", and 1 as "borderline". So the sample shows no missed deal. With 15 and 6 filings the groups are small.
+- By T9 and T10 the rows hold, and "Schedule" is the next package. The open question the sample leaves is where "borderline" begins: the model draws that line lower than Q did when he read alone.
+
 What package 006 changed:
 
 - The documents no longer say that Q checked the labelled set. Of the filings the measurement counts, a person labelled 10, each of them "no" (`docs/labelled-set.md`, "Not measured").
@@ -68,7 +75,7 @@ What package 006 changed:
 
 Next steps:
 
-1. Claude builds package 007, "Fresh sample and walkthrough", and Q labels and takes the walkthrough: the accuracy on the page was measured against Claude's own labels. A sample of December that Q labels gives the first number checked by a person. The walkthrough comes with it, because the packages so far were merged within minutes.
+1. Q goes through the stops 2 to 7 of the walkthrough with Claude. Then Q reads package 007 and opens the pull request, or tells Claude to open it.
 2. The spec of "Schedule". Its run on GitHub needs the SEC contact string and a key for Anthropic's API as secrets of `ai-money-wire`. Secrets belong to a repository: the copy took none along from `AI-Money-Map`.
 3. Q revokes the key of package 004 in Anthropic's console, if not done yet. It is no longer in the cloud environment.
 4. Cloud sessions start with the repository `ai-money-wire`, in the cloud environment "ai-money-map", which can reach the SEC and, since 2026-12-07, the page.

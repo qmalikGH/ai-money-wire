@@ -22,6 +22,7 @@ The owner, Q, is building this as a portfolio project. Claude writes the specs, 
 - Claude drafts specs, writes code and tests, runs the checks, and reports the results, including the ones that failed.
 - Q approves specs, reviews changes, and makes every choice listed under "Decisions needed" in a spec. Nothing listed there gets decided by writing code.
 - Claude labels the filings of the labelled set under the rule in `docs/ai-deal-rule.md`, which Q decides. Q labelled 15 of them, in package 001 and without seeing Claude's labels. The numbers file of the labelled set compares the two. These 15 showed where the rule was unclear. They do not show that Claude's labels are right: apart from the five examples written into the rule, each of them is "no" on both sides (`docs/labelled-set.md`, "Not measured").
+- Q labelled the fresh sample of package 007: 40 filings of December, without seeing the model's answers, and a second time where he and the model differed. Both labels are in `fresh_sample/data/labels_q.csv`, and a label that is committed is never changed. The page shows his label next to the model's and calls him "a person".
 - Every change comes with a short summary: what was built, how it was checked, open questions, and the order in which to read the files.
 - Claude writes to Q in German, with "du", in a few short sentences: about results and what he has to decide, not about the rules in this file. At most one decision per message, as a plain question with the options. Where a decision refers to a document, quote the passage and name the file and its section heading, never a line number. Say plainly when nothing is needed from him.
 - At the end of every package, Claude updates the section "Where we stand" in `docs/roadmap.md`, so Q can see at any time where the project is and what comes next. Claude also brings this file up to date wherever it no longer matches the project.
@@ -82,12 +83,13 @@ A folder appears with its first file.
 - `README.md` what a visitor of the repository reads first. It holds no result number, so it cannot go out of date against the numbers files
 - `LICENSE` the MIT licence for everything of ours, decided in spec 006. The copy of the ledger in `source_check/data/` stays under CC BY 4.0
 - `specs/` one file per work package
-- `docs/` roadmap and results. The section "Where we stand" in `docs/roadmap.md` says where the project is. `docs/handover.md`, while it exists, holds the state of unfinished work for the next session
+- `docs/` roadmap and results. The section "Where we stand" in `docs/roadmap.md` says where the project is. `docs/walkthrough.md` follows one filing from the SEC to the page, in seven stops. `docs/handover.md`, while it exists, holds the state of unfinished work for the next session
 - `source_check/` the programs of package 001, with their data files in `source_check/data/`
 - `source_check/cache` the fetched files. Git ignores it, and a new cloud session starts without it
 - `labelled_set/` the programs of package 002, with their data files in `labelled_set/data/`. Its cache `labelled_set/cache` is ignored by git, as every cache of a package is
 - `collector/` the Collector of package 003. One file of filings per month, the run log and the request log in `collector/data/`. Its cache `collector/cache` is ignored by git
 - `extraction/` the extraction of package 004: the instructions to the model, the programs, and in `extraction/data/` the answers, the run log and the request log. Its cache `extraction/cache` is ignored by git
+- `fresh_sample/` the fresh sample of package 007: the programs that draw it, store Q's labels and count them, and in `fresh_sample/data/` the sample, Q's labels and the request log. Its cache `fresh_sample/cache` is ignored by git
 - `page/` the page of package 005: the programs that build and check it, and in `page/site/` the site as it is published. `page/site/legal.html`, the legal notice, is written when the page is published, and git ignores it
 - `tests/`
 - `.github/workflows/` the checks on every push, and the publishing of the page
