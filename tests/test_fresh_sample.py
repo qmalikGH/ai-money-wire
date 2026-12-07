@@ -1,0 +1,277 @@
+"""Tests for package 007: the draw of the fresh sample, Q's list and his labels.
+
+None of them sends a request. A table answers in place of the SEC.
+"""
+
+import pytest
+from conftest import CONTACT_STRING, FakeClock
+from test_extraction import TableSec, submission
+
+from fresh_sample import draw, label
+from fresh_sample.files import CUT_COLUMNS, SAMPLE_COLUMNS, read_rows, write_rows
+from source_check.filings import submission_address
+from source_check.sec_client import SecClient
+
+TEXT_WITH_AI_WORD = "The company signed a lease for a data center."
+TEXT_WITHOUT = "The board met and declared a dividend."
+
+
+def accession(number: int) -> str:
+    return f"{number:010d}-26-{number:06d}"
+
+
+def filing(number: int) -> dict:
+    return {
+        "accession": accession(number),
+        "cik": str(number),
+        "day": "2026-12-01",
+        "company": f"Company {number}",
+        "form": "8-K",
+    }
+
+
+def looks(with_word: set[int]):
+    """A stand-in for looking at a filing, and the list of what it looked at."""
+    looked_at = []
+
+    def look_at(name: str) -> dict:
+        looked_at.append(name)
+        has_word = int(name.split("-")[2]) in with_word
+        return {"ai_word": "yes" if has_word else "no", "documents": "8-K=main.htm"}
+
+    return look_at, looked_at
+
+
+@pytest.fixture
+def small_groups(monkeypatch):
+    """Two "no" with an AI word and one without, so a test needs few filings."""
+    monkeypatch.setattr(draw, "NO_WITH_AI_WORD", 2)
+    monkeypatch.setattr(draw, "NO_WITHOUT_AI_WORD", 1)
+
+
+# The draw
+
+
+def test_the_seed_fixes_the_order_whatever_order_the_filings_come_in():
+    names = [accession(number) for number in range(1, 30)]
+    assert draw.mixed(names) == draw.mixed(list(reversed(names)))
+    assert draw.mixed(names) != sorted(names)
+    assert sorted(draw.mixed(names)) == sorted(names)
+
+
+def test_the_first_no_of_each_group_are_drawn_and_no_filing_more_is_looked_at(
+    small_groups,
+):
+    order = [accession(number) for number in range(1, 9)]
+    # Filings 2, 5 and 6 hold an AI word. After filing 5 both groups are full.
+    look_at, looked_at = looks(with_word={2, 5, 6})
+    groups = draw.draw_no(order, look_at)
+    assert groups == {
+        accession(1): draw.NO_WITHOUT,
+        accession(2): draw.NO_WITH,
+        accession(5): draw.NO_WITH,
+    }
+    assert looked_at == order[:5]
+
+
+def test_the_draw_stops_if_the_no_run_out(small_groups):
+    order = [accession(number) for number in range(1, 4)]
+    look_at, _ = looks(with_word={1})
+    with pytest.raises(draw.DrawStopped, match="1 with an AI word, 1 without"):
+        draw.draw_no(order, look_at)
+
+
+def test_the_sample_holds_the_rows_and_the_drawn_no_in_mixed_order(small_groups):
+    filings = {accession(number): filing(number) for number in range(1, 12)}
+    answers = [
+        {
+            "accession": accession(number),
+            "status": "answered",
+            "label": "yes" if number in (10, 11) else "no",
+            "quote": "a quote",
+            "quote_check": "found",
+            "document": "main.htm",
+        }
+        for number in range(1, 12)
+    ]
+    look_at, looked_at = looks(with_word={1, 2, 3, 4})
+    sample = draw.draw(answers, filings, look_at)
+
+    groups = [row["group"] for row in sample]
+    assert sorted(groups) == [draw.NO_WITH, draw.NO_WITH, draw.NO_WITHOUT, "row", "row"]
+    assert {row["accession"] for row in sample if row["group"] == "row"} == {
+        accession(10),
+        accession(11),
+    }
+    assert [row["position"] for row in sample] == [1, 2, 3, 4, 5]
+    assert [row["accession"] for row in sample] == draw.mixed(
+        [row["accession"] for row in sample]
+    )
+    # Every filing of the sample was looked at, the rows of the page too
+    assert {row["accession"] for row in sample} <= set(looked_at)
+    # The same answers give the same sample
+    assert draw.draw(answers, filings, looks(with_word={1, 2, 3, 4})[0]) == sample
+
+
+# Looking at a filing
+
+
+def client_for(tmp_path, answers):
+    clock = FakeClock()
+    sec = TableSec(answers)
+    client = SecClient(
+        "draw",
+        CONTACT_STRING,
+        log_path=tmp_path / "data" / "requests.csv",
+        cache_folder=tmp_path / "cache",
+        send=sec,
+        clock=clock,
+        project_folder=tmp_path,
+    )
+    return client, sec
+
+
+def test_a_filing_is_fetched_once_and_then_read_from_the_cut_file(tmp_path):
+    one, two = filing(1), filing(2)
+    filings = {one["accession"]: one, two["accession"]: two}
+    sec_answers = {
+        submission_address("1", one["accession"]): (
+            200,
+            submission(one["accession"], TEXT_WITH_AI_WORD),
+        ),
+        submission_address("2", two["accession"]): (
+            200,
+            submission(two["accession"], TEXT_WITHOUT),
+        ),
+    }
+    client, sec = client_for(tmp_path, sec_answers)
+    cut_path = tmp_path / "data" / "cut.csv"
+    looker = draw.Looker(filings, cut_path, lambda: client)
+
+    assert looker.look_at(one["accession"]) == {
+        "accession": one["accession"],
+        "ai_word": "yes",
+        "documents": "8-K=main.htm EX-99.1=ex991.htm",
+    }
+    assert looker.look_at(two["accession"])["ai_word"] == "no"
+    looker.look_at(one["accession"])
+    assert len(sec.requests) == 2
+    assert [row["accession"] for row in read_rows(cut_path)] == [
+        one["accession"],
+        two["accession"],
+    ]
+
+    # A later run finds both in the cut file and needs no client
+    def no_client():
+        raise AssertionError("a client was asked for")
+
+    later = draw.Looker(filings, cut_path, no_client)
+    assert later.look_at(two["accession"])["ai_word"] == "no"
+
+
+def test_a_filing_that_cannot_be_fetched_stops_the_draw(tmp_path):
+    one = filing(1)
+    client, _ = client_for(tmp_path, {})
+    cut_path = tmp_path / "data" / "cut.csv"
+    looker = draw.Looker({one["accession"]: one}, cut_path, lambda: client)
+    with pytest.raises(draw.DrawStopped, match="filing not fetched: status 404"):
+        looker.look_at(one["accession"])
+    assert read_rows(cut_path) == []
+
+
+# The list for Q
+
+
+def test_the_list_shows_links_to_the_sec_and_nothing_about_the_model():
+    sample = [
+        filing(7) | {"position": 1, "group": draw.ROW},
+        filing(3) | {"position": 2, "group": draw.NO_WITH, "company": "A | B Corp"},
+    ]
+    cut = {
+        accession(7): {"documents": "8-K=main.htm EX-99.1=ex991.htm"},
+        accession(3): {"documents": "8-K/A=amended.htm"},
+    }
+    page = draw.list_page(sample, cut)
+    rows = [line for line in page.splitlines() if line.startswith("| ")][1:]
+    folder_7 = "https://www.sec.gov/Archives/edgar/data/7/000000000726000007"
+    folder_3 = "https://www.sec.gov/Archives/edgar/data/3/000000000326000003"
+    first = (
+        f"| 1 | Company 7 | 2026-12-01 | 8-K | [main document]({folder_7}/main.htm)"
+        f" · [exhibit 99.1]({folder_7}/ex991.htm) |"
+    )
+    second = (
+        "| 2 | A \\| B Corp | 2026-12-01 | 8-K "
+        f"| [main document]({folder_3}/amended.htm) |"
+    )
+    assert rows == [first, second]
+    for group in (draw.NO_WITH, draw.NO_WITHOUT, "row of the page"):
+        assert group not in page
+
+
+# Q's labels
+
+
+def test_a_block_is_read_in_the_ways_q_may_write_it():
+    entries, problems = label.read_block("1 no, 2 Borderline;3: yes\n4. no, 5 - YES,")
+    assert problems == []
+    assert entries == [(1, "no"), (2, "borderline"), (3, "yes"), (4, "no"), (5, "yes")]
+
+
+@pytest.mark.parametrize(
+    ("text", "problem"),
+    [
+        ("1 no, 2 maybe", "cannot read '2 maybe'"),
+        ("1 no, two yes", "cannot read 'two yes'"),
+        ("1 no, 1 yes", "1 stands twice in the block"),
+        ("  ", "the block is empty"),
+    ],
+)
+def test_a_block_that_cannot_be_read_names_what_is_wrong(text, problem):
+    assert problem in label.read_block(text)[1]
+
+
+@pytest.fixture
+def sample_file(tmp_path):
+    sample = [
+        filing(number) | {"position": number, "group": draw.ROW}
+        for number in range(1, 5)
+    ]
+    write_rows(sample, tmp_path / "sample.csv", SAMPLE_COLUMNS)
+    return tmp_path
+
+
+def test_a_block_is_stored_as_given_and_sorted_by_number(sample_file):
+    sample_path, labels_path = sample_file / "sample.csv", sample_file / "labels.csv"
+    assert label.store_block("3 yes, 1 no", sample_path, labels_path)[1] == []
+    assert label.store_block("2 borderline", sample_path, labels_path)[1] == []
+    assert read_rows(labels_path) == [
+        {"position": "1", "accession": accession(1), "label": "no", "second_look": ""},
+        {
+            "position": "2",
+            "accession": accession(2),
+            "label": "borderline",
+            "second_look": "",
+        },
+        {"position": "3", "accession": accession(3), "label": "yes", "second_look": ""},
+    ]
+
+
+@pytest.mark.parametrize(
+    ("block", "problem"),
+    [
+        ("4 no, 5 no", "5 is not a number of the list"),
+        ("1 yes, 4 no", "1 has a label already"),
+        ("4 no, 2 perhaps", "cannot read '2 perhaps'"),
+    ],
+)
+def test_a_block_with_a_problem_stores_nothing(sample_file, block, problem):
+    sample_path, labels_path = sample_file / "sample.csv", sample_file / "labels.csv"
+    label.store_block("1 no", sample_path, labels_path)
+    before = labels_path.read_text()
+    _, problems = label.store_block(block, sample_path, labels_path)
+    assert problem in problems
+    assert labels_path.read_text() == before
+
+
+def test_the_columns_of_the_cut_file_are_those_a_look_writes():
+    assert list(draw.cut_row(accession(1), [])) == CUT_COLUMNS
