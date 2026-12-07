@@ -125,3 +125,4 @@ Q went through the stops with Claude in the chat on 2026-12-07. His answers, and
 
 1. **The rule.** Q: "no", because there is no agreement between two sides and AI is not clearly stated. Claude: the label is right. But a loan is an agreement, with the lender, and money flows. Only the AI purpose is missing, and the text denies it. That makes it "no" and not "borderline".
 2. **Collect.** Q: because the text could hold names of people, which the project does not keep. Claude: yes. And the text is not needed: the line says where the SEC keeps it.
+3. **Talking to the SEC.** Q: to stay far below the limit, and because more is not needed. Claude: yes. The limit counts all machines of one user together, and two of our programs may run at once.
