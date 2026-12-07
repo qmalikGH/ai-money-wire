@@ -1,4 +1,5 @@
-"""Tests for package 007: the draw of the fresh sample, Q's list and his labels.
+"""Tests for package 007: the draw of the fresh sample, Q's list, his labels
+and the numbers file.
 
 None of them sends a request. A table answers in place of the SEC.
 """
@@ -7,10 +8,12 @@ import pytest
 from conftest import CONTACT_STRING, FakeClock
 from test_extraction import TableSec, submission
 
-from fresh_sample import draw, label, second_look
+from fresh_sample import draw, label, report, second_look
 from fresh_sample.files import (
     CUT_COLUMNS,
     CUT_PATH,
+    DRAW_COLUMNS,
+    LABELS_Q_PATH,
     LIST_PATH,
     SAMPLE_COLUMNS,
     SAMPLE_PATH,
@@ -367,3 +370,128 @@ def test_the_second_look_is_stored_next_to_the_first_label(tmp_path):
     ):
         assert problem in second_look.store_second_look(block, found, path)[1]
         assert path.read_text() == before
+
+
+# The numbers file
+
+
+def report_world(tmp_path, second_looks: dict[int, str]) -> dict:
+    """Six filings: three rows of the page and three answers "no".
+
+    Q's first label differs from the model's for the filings 1, 2 and 4.
+    """
+    groups = [draw.ROW, draw.ROW, draw.ROW, draw.NO_WITH, draw.NO_WITH, draw.NO_WITHOUT]
+    model = ["yes", "borderline", "borderline", "no", "no", "no"]
+    first = ["no", "no", "borderline", "yes", "no", "no"]
+    sample = [
+        filing(number) | {"position": number, "group": group}
+        for number, group in enumerate(groups, start=1)
+    ]
+    labels = [
+        {
+            "position": number,
+            "accession": accession(number),
+            "label": label,
+            "second_look": second_looks.get(number, ""),
+        }
+        for number, label in enumerate(first, start=1)
+    ]
+    cut = [
+        {"accession": accession(number), "ai_word": "yes", "documents": "8-K=m.htm"}
+        for number in range(1, 6)
+    ]
+    cut += [{"accession": accession(9), "ai_word": "no", "documents": "8-K=m.htm"}]
+    cut += [{"accession": accession(6), "ai_word": "no", "documents": "8-K=m.htm"}]
+    one_draw = {
+        "seed": "7",
+        "model": "haiku",
+        "instructions": "abc",
+        "answers_no": "50",
+        "answers_no_sha256": "def",
+    }
+    write_rows(sample, tmp_path / "sample.csv", SAMPLE_COLUMNS)
+    write_rows(labels, tmp_path / "labels.csv", second_look.LABEL_COLUMNS)
+    write_rows(cut, tmp_path / "cut.csv", CUT_COLUMNS)
+    write_rows([one_draw], tmp_path / "draw.csv", DRAW_COLUMNS)
+    return {
+        "sample_path": tmp_path / "sample.csv",
+        "labels_path": tmp_path / "labels.csv",
+        "draw_path": tmp_path / "draw.csv",
+        "cut_path": tmp_path / "cut.csv",
+        "answers": {
+            accession(number): {"label": label, "quote": "", "document": ""}
+            for number, label in enumerate(model, start=1)
+        },
+    }
+
+
+def test_nothing_is_counted_before_the_second_look_is_complete(tmp_path):
+    world = report_world(tmp_path, {1: "yes"})
+    with pytest.raises(SystemExit, match="2 filings where Q and the model differ"):
+        report.build_report(**world)
+
+
+def test_the_numbers_count_the_first_label_and_the_label_after_the_second_look(
+    tmp_path,
+):
+    world = report_world(tmp_path, {1: "yes", 2: "no", 4: "borderline"})
+    text = report.build_report(**world)
+    assert text == report.build_report(**world)
+    for part in [
+        "6 filings of 2026-12-01 to 2026-12-01, drawn with the seed 7",
+        "The draw looked at 4 of them in random order: 2 hold an AI word, 2 do not.",
+        "Before the second look: the same label for 3 of 6 filings (50.0 %).",
+        "After the second look: the same label for 4 of 6 filings (66.7 %).",
+        # The first row of the page: the model, Q at first, Q after the second look
+        "| 1 | 2026-12-01 | Company 1 | yes | no | yes |",
+        "| The same label as the model | 1 of 3 | 2 of 3 |",
+        '| Q labels the row "no" | 2 | 1 |',
+        # The answers "no": Q's "yes" and "borderline", first and after
+        "| Both groups | 3 | 1 | 0 | 0 | 1 |",
+        '- No. 4, Company 4 (2026-12-01): Q "yes" at first, "borderline" after',
+        "| Q's label is now the model's | 1 |",
+        "| Q kept his first label | 1 |",
+        "| Q chose a third label | 1 |",
+        '| Rows that Q labels "no" | 1 of 3 | 33.3 % |',
+        '| T9 | 1 of the 3 rows labelled "no" by Q | 0 to 4 |',
+        '| T10 | 0 of the 3 answers "no" labelled "yes" by Q | 0 |',
+        "With Q's first labels the numbers are 2 of 3 for T9 and 1 of 3 for T10.",
+    ]:
+        assert part in text, part
+
+
+def test_a_missed_deal_that_stays_after_the_second_look_moves_t10(tmp_path):
+    world = report_world(tmp_path, {1: "yes", 2: "no", 4: "yes"})
+    text = report.build_report(**world)
+    assert '| T10 | 1 of the 3 answers "no" labelled "yes" by Q | 1 or more |' in text
+    assert "The model misses deals." in text
+
+
+def test_the_bands_of_t9_and_t10_are_those_of_the_spec():
+    assert report.band_t9(4).startswith("The rows hold")
+    assert report.band_t9(5).startswith("More than a quarter of the page")
+    assert report.band_t10(0).startswith("Nothing missed in the sample")
+    assert report.band_t10(1).startswith("The model misses deals")
+
+
+def test_the_numbers_file_of_package_007_matches_the_data_files():
+    # Fails if a label changed and the report was not run again (criterion 6).
+    assert report.NUMBERS_PATH.read_text() == report.build_report()
+
+
+def test_the_thresholds_in_the_numbers_file_are_the_counts_of_the_label_file():
+    # Counted here a second time, straight from the files and without report.py.
+    groups = {row["accession"]: row["group"] for row in read_rows(SAMPLE_PATH)}
+    final = {
+        row["accession"]: row["second_look"] or row["label"]
+        for row in read_rows(LABELS_Q_PATH)
+    }
+    rows_no = sum(
+        final[name] == "no" for name, group in groups.items() if group == draw.ROW
+    )
+    missed = sum(
+        final[name] == "yes" for name, group in groups.items() if group != draw.ROW
+    )
+    text = report.NUMBERS_PATH.read_text()
+    assert f'| T9 | {rows_no} of the 19 rows labelled "no" by Q |' in text
+    assert f'| T10 | {missed} of the 21 answers "no" labelled "yes" by Q |' in text
