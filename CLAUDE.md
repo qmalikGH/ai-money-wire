@@ -79,10 +79,12 @@ Filings are public, but they contain names of people, and some contain contact d
 
 A folder appears with its first file.
 
+- `README.md` what a visitor of the repository reads first. It holds no result number, so it cannot go out of date against the numbers files
+- `LICENSE` the MIT licence for everything of ours, decided in spec 006. The copy of the ledger in `source_check/data/` stays under CC BY 4.0
 - `specs/` one file per work package
 - `docs/` roadmap and results. The section "Where we stand" in `docs/roadmap.md` says where the project is. `docs/handover.md`, while it exists, holds the state of unfinished work for the next session
 - `source_check/` the programs of package 001, with their data files in `source_check/data/`
-- `source_check/cache/` the fetched files. Git ignores it, and a new cloud session starts without it
+- `source_check/cache` the fetched files. Git ignores it, and a new cloud session starts without it
 - `labelled_set/` the programs of package 002, with their data files in `labelled_set/data/`. Its cache `labelled_set/cache` is ignored by git, as every cache of a package is
 - `collector/` the Collector of package 003. One file of filings per month, the run log and the request log in `collector/data/`. Its cache `collector/cache` is ignored by git
 - `extraction/` the extraction of package 004: the instructions to the model, the programs, and in `extraction/data/` the answers, the run log and the request log. Its cache `extraction/cache` is ignored by git
@@ -94,6 +96,8 @@ A folder appears with its first file.
 
 - Code, comments, commits and docs are in English.
 - Every collector validates what it receives, is safe to run twice, and writes one log entry per run.
+- A check program prints one line per rule. A line ends in "ok" or "FAILED", and in "not checked" when it could check nothing, for example because a cache is gone. A line that was not checked does not fail the program.
+- A spec that was merged with a criterion not checked or not met says so in its status line (`specs/README.md`, "Life of a spec").
 
 ## Commands
 
