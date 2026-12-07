@@ -7,7 +7,7 @@ import pytest
 from conftest import CONTACT_STRING, FakeClock
 from test_extraction import TableSec, submission
 
-from fresh_sample import draw, label
+from fresh_sample import draw, label, second_look
 from fresh_sample.files import (
     CUT_COLUMNS,
     CUT_PATH,
@@ -306,3 +306,64 @@ def test_the_committed_list_is_what_the_program_writes_from_the_sample():
     links = [part for part in page.split("](")[1:] if part.startswith("http")]
     assert len(links) >= 40
     assert all(link.startswith("https://www.sec.gov/Archives/") for link in links)
+
+
+# The second look
+
+
+def second_look_world(tmp_path):
+    sample = [
+        filing(number) | {"position": number, "group": draw.ROW}
+        for number in range(1, 4)
+    ]
+    labels = [
+        {
+            "position": number,
+            "accession": accession(number),
+            "label": first,
+            "second_look": "",
+        }
+        for number, first in ((1, "no"), (2, "borderline"), (3, "no"))
+    ]
+    answers = {
+        accession(1): {"label": "yes", "quote": "an AI lease", "document": "main.htm"},
+        accession(2): {"label": "borderline", "quote": "a site", "document": "a.htm"},
+        accession(3): {"label": "no", "quote": "", "document": ""},
+    }
+    write_rows(labels, tmp_path / "labels.csv", second_look.LABEL_COLUMNS)
+    return sample, labels, answers
+
+
+def test_only_filings_where_q_and_the_model_differ_get_a_second_look(tmp_path):
+    sample, labels, answers = second_look_world(tmp_path)
+    found = second_look.differences(sample, labels, answers)
+    assert [(row["position"], row["q"], row["model"]) for row in found] == [
+        (1, "no", "yes")
+    ]
+    text = second_look.listing(found, {accession(1): {"documents": "8-K=main.htm"}})
+    assert 'Q "no", the model "yes"' in text
+    assert 'The model\'s quote: "an AI lease"' in text
+    assert "https://www.sec.gov/Archives/edgar/data/1/" in text
+
+
+def test_nothing_is_compared_before_every_filing_has_its_first_label(tmp_path):
+    sample, labels, answers = second_look_world(tmp_path)
+    with pytest.raises(SystemExit, match="1 filings have no first label yet"):
+        second_look.differences(sample, labels[:2], answers)
+
+
+def test_the_second_look_is_stored_next_to_the_first_label(tmp_path):
+    sample, labels, answers = second_look_world(tmp_path)
+    found = second_look.differences(sample, labels, answers)
+    path = tmp_path / "labels.csv"
+    assert second_look.store_second_look("1 borderline", found, path)[1] == []
+    first = read_rows(path)[0]
+    assert (first["label"], first["second_look"]) == ("no", "borderline")
+
+    before = path.read_text()
+    for block, problem in (
+        ("2 no", "2: Q and the model do not differ there"),
+        ("1 yes", "1 has a label after the second look already"),
+    ):
+        assert problem in second_look.store_second_look(block, found, path)[1]
+        assert path.read_text() == before
