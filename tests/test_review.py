@@ -1,9 +1,10 @@
-"""Tests for package 006: the sentences that say what a person checked.
+"""Tests for package 006: the sentences that say what a person checked, and the README.
 
 They recompute, from the data files, the numbers that the two new entries
 under "Not measured" in docs/labelled-set.md name.
 """
 
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -12,6 +13,7 @@ from labelled_set.files import read_rows
 
 ROOT = Path(__file__).parent.parent
 RESULTS = ROOT / "docs" / "labelled-set.md"
+README = ROOT / "README.md"
 LABELS_Q = ROOT / "source_check" / "data" / "labels_q.csv"
 LABELS_CLAUDE = ROOT / "labelled_set" / "data" / "labels_claude.csv"
 LABELLED_SET = ROOT / "labelled_set" / "data" / "labelled_set.csv"
@@ -60,3 +62,12 @@ def test_review_one_purchase_has_two_labels_in_part_r():
     text = RESULTS.read_text()
     assert f'the announcement "borderline" (`{announcement}`)' in text
     assert f'the results of the quarter "no" (`{results}`)' in text
+
+
+def test_review_every_file_the_readme_links_to_exists():
+    # A link in Markdown: [text](target)
+    targets = re.findall(r"\]\(([^)]+)\)", README.read_text())
+    files = [target for target in targets if not target.startswith("https://")]
+    assert len(files) >= 8
+    for target in files:
+        assert (ROOT / target).exists(), target
