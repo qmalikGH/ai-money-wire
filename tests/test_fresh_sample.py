@@ -1,5 +1,5 @@
 """Tests for package 007: the draw of the fresh sample, Q's list, his labels
-the numbers file and the walkthrough.
+the numbers file, the walkthrough and the check program.
 
 None of them sends a request. A table answers in place of the SEC.
 """
@@ -10,8 +10,9 @@ from pathlib import Path
 import pytest
 from conftest import CONTACT_STRING, FakeClock
 from test_extraction import TableSec, submission
+from test_page_history import commit, git, new_repository
 
-from fresh_sample import draw, label, report, second_look
+from fresh_sample import check, draw, label, report, second_look
 from fresh_sample.files import (
     CUT_COLUMNS,
     CUT_PATH,
@@ -571,3 +572,123 @@ def test_every_number_the_walkthrough_gives_stands_in_the_file_it_comes_from():
     for in_walkthrough, file_name, in_file in NUMBERS_IN_THE_WALKTHROUGH:
         assert in_walkthrough in walkthrough, in_walkthrough
         assert in_file in (ROOT / file_name).read_text(), in_file
+
+
+# The check program
+
+SPEC_TEXT = """# 007
+
+Status: {status}
+
+## Decisions needed
+
+### The sample
+
+{sample}
+
+### How Q hands in his labels
+
+In the chat.
+
+### Thresholds
+
+T9 and T10.
+
+## Open questions
+"""
+LABELS_HEADER = "position,accession,label,second_look\n"
+
+
+def history_world(tmp_path):
+    """A repository where the spec is approved, then the list is written."""
+    root = new_repository(tmp_path / "repository")
+    spec = {"status": "draft", "sample": "40 filings."}
+    commit(root, "the spec", files={check.SPEC: SPEC_TEXT.format(**spec)})
+    spec["status"] = "approved"
+    commit(root, "approved", files={check.SPEC: SPEC_TEXT.format(**spec)})
+    commit(root, "the list", files={check.LIST: "the list\n"})
+    return root, spec
+
+
+def test_the_check_finds_a_fixed_part_of_the_spec_that_changed_after_approval(
+    tmp_path,
+):
+    root, spec = history_world(tmp_path)
+    ok, detail = check.spec_unchanged(root)
+    assert ok and "3 parts compared" in detail
+
+    spec["sample"] = "30 filings."
+    commit(root, "smaller", files={check.SPEC: SPEC_TEXT.format(**spec)})
+    ok, detail = check.spec_unchanged(root)
+    assert not ok and '"The sample" changed after the approval' in detail
+
+
+def test_the_check_finds_a_list_that_is_older_than_the_approval(tmp_path):
+    root = new_repository(tmp_path / "repository")
+    draft = SPEC_TEXT.format(status="draft", sample="40 filings.")
+    commit(root, "the spec and the list", files={check.SPEC: draft, check.LIST: "x\n"})
+    approved = draft.replace("Status: draft", "Status: approved")
+    commit(root, "approved", files={check.SPEC: approved})
+    ok, detail = check.spec_unchanged(root)
+    assert not ok and "the list is not newer than the approval" in detail
+
+
+def test_the_check_finds_a_comparison_before_the_last_first_label(tmp_path):
+    root = new_repository(tmp_path / "repository")
+    commit(root, "one label", files={check.LABELS: LABELS_HEADER + "1,a,no,\n"})
+    both = LABELS_HEADER + "1,a,no,\n2,b,yes,\n"
+    commit(root, "both labels", files={check.LABELS: both})
+    commit(root, "the numbers", files={check.NUMBERS: "numbers\n"})
+    ok, detail = check.labels_before_comparison(root, 2)
+    assert ok and "2 first labels complete" in detail
+    assert check.no_label_changed(root) == (
+        True,
+        "2 commits of the label file compared",
+    )
+
+    # The same, but the numbers file comes with the last label, not after it
+    early = new_repository(tmp_path / "early")
+    commit(early, "one label", files={check.LABELS: LABELS_HEADER + "1,a,no,\n"})
+    commit(early, "both", files={check.LABELS: both, check.NUMBERS: "numbers\n"})
+    ok, detail = check.labels_before_comparison(early, 2)
+    assert not ok and "the numbers file is not newer" in detail
+    assert f"{check.NUMBERS} was there before the last first label" in detail
+
+
+def test_the_check_finds_a_label_that_changed_after_its_commit(tmp_path):
+    root = new_repository(tmp_path / "repository")
+    commit(root, "a label", files={check.LABELS: LABELS_HEADER + "1,a,no,\n"})
+    commit(root, "second look", files={check.LABELS: LABELS_HEADER + "1,a,no,yes\n"})
+    assert check.no_label_changed(root)[0]
+    commit(root, "changed", files={check.LABELS: LABELS_HEADER + "1,a,yes,yes\n"})
+    ok, detail = check.no_label_changed(root)
+    assert not ok and "changed the first label of a" in detail
+
+
+def test_without_the_history_the_lines_on_the_commits_are_not_checked(tmp_path):
+    root, _ = history_world(tmp_path)
+    copy = tmp_path / "copy"
+    git(tmp_path, "clone", "-q", "--depth", "1", root.as_uri(), str(copy))
+    for line in (
+        check.spec_unchanged(copy),
+        check.labels_before_comparison(copy, 2),
+        check.no_label_changed(copy),
+    ):
+        assert line == (None, "the history of git is not here")
+
+
+def test_fetched_files_that_are_still_there_fail_the_check(tmp_path):
+    assert check.cache_is_empty(tmp_path / "cache") == (True, "no fetched file is kept")
+    (tmp_path / "cache" / "cuts").mkdir(parents=True)
+    (tmp_path / "cache" / "cuts" / "a.json").write_text("{}")
+    ok, detail = check.cache_is_empty(tmp_path / "cache")
+    assert not ok and "1 fetched files are still in cache/" in detail
+
+
+def test_the_committed_files_pass_every_check(capsys):
+    # The lines on the order of the commits end in "not checked" where the
+    # history is not there, as on the machine that runs the checks at GitHub.
+    assert check.main() == 0
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) == 11
+    assert all(line.endswith(("... ok", "... not checked")) for line in lines)
