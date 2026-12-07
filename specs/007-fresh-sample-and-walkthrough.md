@@ -113,6 +113,8 @@ In both options:
 - Until his last label is stored, Q does not open the page, the answers file or the sample file. Q has seen the page before, so he may remember a row. The results say so.
 - Only labels are stored. No note, so no name of a person can get into the data.
 
+Decided by Q on 2026-12-07: option A, in the chat, in blocks of ten.
+
 ### Thresholds
 
 Decided before the first label, so the result cannot bend them. Both count Q's label after the second look.
