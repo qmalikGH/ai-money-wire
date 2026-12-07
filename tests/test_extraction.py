@@ -830,8 +830,25 @@ def test_a_quote_is_checked_again_against_its_cut_while_the_cut_is_cached(
     rows[0]["quote_check"] = "not found"
     ok, detail = check.quotes_against_cut({"answers.csv": rows}, world / "cache")
     assert not ok and "marked not found, wrongly" in detail
+
+
+def test_quotes_are_not_checked_when_no_cut_is_in_the_cache(run_answer, world):
+    run_answer()
+    rows = stored(world)
+    # A wrong mark, which the check would find if it had the cut
+    rows[0]["quote_check"] = "not found"
     ok, detail = check.quotes_against_cut({"answers.csv": rows}, world / "elsewhere")
-    assert ok and "0 checked against the cut, 1 not" in detail
+    assert ok is None
+    assert "0 checked against the cut, 1 not" in detail
+    # Without an answer that has a quote there is nothing to check: ok
+    assert check.quotes_against_cut({"answers.csv": []}, world / "elsewhere")[0]
+
+
+def test_a_line_that_was_not_checked_says_so_and_does_not_fail_the_program():
+    assert check.ending(None) == "not checked"
+    assert (check.ending(True), check.ending(False)) == ("ok", "FAILED")
+    assert check.exit_code([("a", (True, "")), ("b", (None, ""))]) == 0
+    assert check.exit_code([("a", (None, "")), ("b", (False, ""))]) == 1
 
 
 def test_contact_details_and_keys_are_found_but_not_reserved_examples():

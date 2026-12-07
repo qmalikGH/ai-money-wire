@@ -3,14 +3,16 @@
 Usage:
     python -m extraction.check
 
-Prints one line per rule, ending in "ok" or "FAILED". The exit code is 1 if
-any rule failed. Needs no network and no key.
+Prints one line per rule, ending in "ok", "FAILED" or "not checked". The exit
+code is 1 if any rule failed. Needs no network and no key.
 
 Criterion 5 also says that each quote names a document of the cut, and that
 its mark "found" or "not found" is right. The answer program checks that when
 the answer comes. This program checks it again for every answer whose cut is
-still in extraction/cache. At the end of the package the cache is deleted,
-and the line says how many answers it could not check again.
+still in extraction/cache. At the end of the package the cache is deleted.
+Then the line says how many answers it could not check again, and it ends in
+"not checked" if it could check none of them (spec 006). A line that was not
+checked does not fail the program.
 
 Criterion 6 says that no stored quote names a person. No program finds every
 name, so Claude reads every quote before it is committed (spec 004, "The
@@ -195,8 +197,12 @@ def quotes_follow_rules(files: dict[str, list[dict]]) -> tuple[bool, str]:
 
 def quotes_against_cut(
     files: dict[str, list[dict]], cache_folder: Path = CACHE_FOLDER
-) -> tuple[bool, str]:
-    """The document is in the cut, and the mark found or not found is right."""
+) -> tuple[bool | None, str]:
+    """The document is in the cut, and the mark found or not found is right.
+
+    The result is None, not checked, when no cut of these answers is in the
+    cache any more.
+    """
     checked, not_cached, problems = 0, 0, []
     for name, rows in files.items():
         for row in rows:
@@ -219,6 +225,8 @@ def quotes_against_cut(
         f"{checked} checked against the cut, {not_cached} not, because their cut "
         "is no longer in the cache"
     )
+    if checked == 0 and not_cached > 0:
+        return None, detail
     return not problems, detail if not problems else detail + ". " + "; ".join(problems)
 
 
@@ -293,6 +301,18 @@ def run_log_matches(runs: list[dict], request_log: list[dict]) -> tuple[bool, st
         problems.append(f"runs without a row in the run log: {without_row}")
     detail = f"{len(runs)} runs"
     return not problems, detail if not problems else detail + ". " + "; ".join(problems)
+
+
+def ending(ok: bool | None) -> str:
+    """How the line of a rule ends. None means the rule could not be checked."""
+    if ok is None:
+        return "not checked"
+    return "ok" if ok else "FAILED"
+
+
+def exit_code(results: list[tuple[str, tuple[bool | None, str]]]) -> int:
+    """1 if a rule failed. A rule that could not be checked does not fail."""
+    return 1 if any(ok is False for _, (ok, _) in results) else 0
 
 
 def main() -> int:
@@ -370,8 +390,8 @@ def main() -> int:
     results.append(("8 run log", run_log_matches(runs, request_log)))
 
     for name, (ok, detail) in results:
-        print(f"{name}: {detail} ... {'ok' if ok else 'FAILED'}")
-    return 0 if all(ok for _, (ok, _) in results) else 1
+        print(f"{name}: {detail} ... {ending(ok)}")
+    return exit_code(results)
 
 
 if __name__ == "__main__":
