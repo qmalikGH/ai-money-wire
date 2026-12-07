@@ -8,7 +8,15 @@ from conftest import CONTACT_STRING, FakeClock
 from test_extraction import TableSec, submission
 
 from fresh_sample import draw, label
-from fresh_sample.files import CUT_COLUMNS, SAMPLE_COLUMNS, read_rows, write_rows
+from fresh_sample.files import (
+    CUT_COLUMNS,
+    CUT_PATH,
+    LIST_PATH,
+    SAMPLE_COLUMNS,
+    SAMPLE_PATH,
+    read_rows,
+    write_rows,
+)
 from source_check.filings import submission_address
 from source_check.sec_client import SecClient
 
@@ -275,3 +283,26 @@ def test_a_block_with_a_problem_stores_nothing(sample_file, block, problem):
 
 def test_the_columns_of_the_cut_file_are_those_a_look_writes():
     assert list(draw.cut_row(accession(1), [])) == CUT_COLUMNS
+
+
+# The committed files
+
+
+def test_the_committed_sample_has_the_parts_of_the_spec():
+    sample = read_rows(SAMPLE_PATH)
+    groups = [row["group"] for row in sample]
+    assert (groups.count(draw.ROW), groups.count(draw.NO_WITH)) == (19, 15)
+    assert groups.count(draw.NO_WITHOUT) == 6
+    assert [int(row["position"]) for row in sample] == list(range(1, 41))
+    # The order of the list is the mixed order, so it does not follow the groups
+    names = [row["accession"] for row in sample]
+    assert names == draw.mixed(names)
+
+
+def test_the_committed_list_is_what_the_program_writes_from_the_sample():
+    cut = {row["accession"]: row for row in read_rows(CUT_PATH)}
+    page = draw.list_page(read_rows(SAMPLE_PATH), cut)
+    assert LIST_PATH.read_text() == page
+    links = [part for part in page.split("](")[1:] if part.startswith("http")]
+    assert len(links) >= 40
+    assert all(link.startswith("https://www.sec.gov/Archives/") for link in links)
