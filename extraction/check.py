@@ -19,6 +19,7 @@ name, so Claude reads every quote before it is committed (spec 004, "The
 quote check"). This program checks the contact details and the keys.
 """
 
+import json
 import re
 import subprocess
 import sys
@@ -26,19 +27,18 @@ from collections import Counter
 from pathlib import Path
 
 from collector.check import seconds_within_runs
-from extraction.answer import cached_cut, day_filings
+from collector.files import DATA_FOLDER as COLLECTOR_DATA_FOLDER
+from extraction.answer import cached_cut
 from extraction.files import (
     CACHE_FOLDER,
     DATA_FOLDER,
     INSTRUCTIONS_PATH,
     RUN_LOG_NAME,
-    answers_path,
     read_prices,
     read_rows,
     request_log_rows,
 )
 from extraction.report import (
-    DECEMBER_DAYS,
     chosen_model,
     model_results,
     read_measurement,
@@ -345,27 +345,46 @@ def main() -> int:
             )
         )
 
-    december = [
+    # Every filing day the Collector stored, not only the four of spec 004
+    of_days = [
         row
-        for row in read_rows(answers_path(DECEMBER_DAYS[0]))
+        for path in sorted(DATA_FOLDER.glob("answers-????-??.csv"))
+        for row in read_rows(path)
         if row["instructions"] == measurement["instructions"]
     ]
     chosen = chosen_model(model_result)
     if chosen:
+        # A batch that was sent and not answered yet is noted in the data
+        # folder. Its filings have no answer yet, and that is no mistake.
+        waiting = {
+            accession
+            for path in sorted(DATA_FOLDER.glob("pending-*.json"))
+            for accession in json.loads(path.read_text())["accessions"]
+        }
         accessions = [
-            filing["accession"] for day in DECEMBER_DAYS for filing in day_filings(day)
+            row["accession"]
+            for path in sorted(COLLECTOR_DATA_FOLDER.glob("filings-*.csv"))
+            for row in read_rows(path)
+            if row["status"] == "fetched" and row["accession"] not in waiting
         ]
-        results.append(("4 December", answers_complete(accessions, december, chosen)))
+        results.append(
+            ("4 the filing days", answers_complete(accessions, of_days, chosen))
+        )
+        if waiting:
+            results.append(
+                (
+                    "4 filings that wait for the answers of a batch",
+                    (True, f"{len(waiting)}"),
+                )
+            )
     else:
         results.append(
             (
-                "4 December",
+                "4 the filing days",
                 (
-                    not december,
+                    not of_days,
                     "no model chosen, "
-                    + (
-                        "no answers" if not december else f"but {len(december)} answers"
-                    ),
+                    + ("no answers" if not of_days else f"but {len(of_days)} answers"),
                 ),
             )
         )

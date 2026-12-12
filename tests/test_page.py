@@ -81,7 +81,7 @@ PERSON_CHECK = {
 }
 
 
-def page_with(rows, counts=None):
+def page_with(rows, counts=None, daily_runs=None):
     """The page with the given rows and counts. One filing labelled "yes" was
     measured, and its quote was found."""
     if counts is None:
@@ -93,7 +93,13 @@ def page_with(rows, counts=None):
         "quoted": 1,
     }
     return build.render(
-        "Claude Haiku 5.5", rows, counts, "2026-12-06 19:35 UTC", result, PERSON_CHECK
+        "Claude Haiku 5.5",
+        rows,
+        counts,
+        "2026-12-06 19:35 UTC",
+        result,
+        PERSON_CHECK,
+        build.how_runs_start(daily_runs or []),
     )
 
 
@@ -382,7 +388,7 @@ NUMBERS = """# The numbers
 |---|---|---|---|
 | T8 | 1 of 1 quotes of a "yes" or "borderline" found word for word (100.0 %) | x |
 
-## The filings of 2026-12-01 to 12-04
+## The filings per filing day
 
 Answered by Claude Haiku 5.5.
 
@@ -456,7 +462,7 @@ def test_the_check_compares_the_counts_with_the_data_and_the_numbers_file():
     page = check.Page(page_with([], build.counts_per_day(answers, filings)))
     table = page.table(check.COUNTS_HEADER)
     from_data = check.counts_from_data(answers, filings)
-    from_numbers = check.december_counts(NUMBERS, "Claude Haiku 5.5")
+    from_numbers = check.day_counts(NUMBERS, "Claude Haiku 5.5")
     assert from_numbers == {
         "2026-12-01": ["1", "1", "0", "0", "0"],
         "2026-12-02": ["2", "0", "1", "1", "0"],
@@ -491,13 +497,31 @@ def test_the_last_run_of_the_check_is_the_newest_run_for_a_filing_day():
         {"run": "answer-20261206T193548Z", "filings": "2026-12-02"},
         {"run": "answer-20261207T080000Z", "filings": "measurement-set"},
     ]
-    sentence = check.run_sentence(runs, answers, filings)
+    sentence = check.run_sentence(runs, answers, filings, [])
     assert sentence == (
-        "Last run: 2026-12-06 19:35 UTC. Filing days read: 2, 2026-12-01 to 2026-12-02."
+        "Last run: 2026-12-06 19:35 UTC. Filing days read: 2, 2026-12-01 to "
+        "2026-12-02. For now each run is started by hand. A daily run is planned."
     )
     page = check.Page(page_with([], build.counts_per_day(answers, filings)))
     assert check.run_matches(page, sentence)[0]
     assert not check.run_matches(check.Page(page_with([])), sentence)[0]
+
+
+def test_the_page_says_that_runs_start_by_themselves_once_the_schedule_started_one():
+    answers, filings = small_world()
+    runs = [{"run": "answer-20261206T193548Z", "filings": "2026-12-02"}]
+    by_hand = [{"started_by": "hand"}]
+    by_schedule = [*by_hand, {"started_by": "schedule"}]
+    counts = build.counts_per_day(answers, filings)
+
+    before = check.run_sentence(runs, answers, filings, by_hand)
+    after = check.run_sentence(runs, answers, filings, by_schedule)
+    assert before.endswith("A daily run is planned.")
+    assert after.endswith("A run starts by itself every day, without a person.")
+
+    page = check.Page(page_with([], counts, daily_runs=by_schedule))
+    assert check.run_matches(page, after)[0]
+    assert not check.run_matches(page, before)[0]
 
 
 @pytest.mark.parametrize(

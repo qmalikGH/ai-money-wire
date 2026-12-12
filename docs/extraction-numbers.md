@@ -74,7 +74,7 @@ Part P: labelled in package 001, without the five examples:
 Models that pass T6, T7 and T8: Claude Haiku 5.5.
 The cheapest of them is Claude Haiku 5.5, at 6.65 dollars a month with the Batch API, at most 25. It is the chosen model.
 
-## The filings of 2026-12-01 to 12-04
+## The filings per filing day
 
 Answered by Claude Haiku 5.5.
 
@@ -92,7 +92,7 @@ Answered by Claude Haiku 5.5.
 
 ## Cost of the package
 
-From the run log, at the prices of the Batch API. It holds the runs of the trial, whose answers are not kept.
+The runs of package 004, from the run log, at the prices of the Batch API. It holds the runs of the trial, whose answers are not kept.
 
 | Run | Model | Filings | Answered | Failed | Dollars |
 |---|---|---|---|---|---|
@@ -106,3 +106,11 @@ From the run log, at the prices of the Batch API. It holds the runs of the trial
 | answer-20261206T193548Z | haiku | 2026-12-02 | 0 | 1 | 0.00 |
 
 Total: 1.02 dollars. Budget: 60 dollars (within the budget).
+
+## Cost per month
+
+Every run of the run log, by the month it started in, and every check for names. At 15 dollars in a month the daily run sends nothing more to the model (spec 008).
+
+| Month | Runs | Answered | Failed | Answers, dollars | Checks for names | Checks, dollars | Total, dollars |
+|---|---|---|---|---|---|---|---|
+| 2026-12 | 8 | 1138 | 3 | 1.02 | 0 | 0.00 | 1.02 |

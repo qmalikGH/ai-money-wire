@@ -22,7 +22,7 @@ from extraction.check import no_api_keys, no_contact_details, repository_files
 from extraction.files import DATA_FOLDER, MODELS, RUN_LOG_NAME, read_prices, read_rows
 from extraction.report import chosen_model, model_results, read_measurement
 from fresh_sample.files import LABELS_Q_PATH, SAMPLE_PATH
-from page.build import PAGE_PATH, read_answers, read_filings
+from page.build import DAILY_RUN_LOG_PATH, PAGE_PATH, read_answers, read_filings
 
 ROOT = Path(__file__).parent.parent
 NUMBERS_PATH = ROOT / "docs" / "extraction-numbers.md"
@@ -60,7 +60,6 @@ TEXT_PARTS = [
     "Where it says “not checked”, only the model read the filing.",
     "How often the model is right was measured on other filings",
     "Nothing on this page is investment advice.",
-    "For now each run is started by hand.",
     'Filings labelled "yes" or "borderline"',
     "Filings read per filing day",
     "Not measured: how well the model does on small deals",
@@ -321,9 +320,9 @@ def counts_from_data(answers: list[dict], filings: dict[str, dict]) -> dict:
     }
 
 
-def december_counts(numbers: str, model_name: str) -> dict:
-    """The table "The filings of 2026-12-01 to 12-04" of the numbers file, by day."""
-    part = section(numbers, "The filings of 2026-12-01 to 12-04")
+def day_counts(numbers: str, model_name: str) -> dict:
+    """The table "The filings per filing day" of the numbers file, by day."""
+    part = section(numbers, "The filings per filing day")
     after = part.split(f"Answered by {model_name}.", 1)
     rows = first_table(after[1]) if len(after) == 2 else []
     # The first five numbers of each day, without "Quotes found"
@@ -391,8 +390,17 @@ FILING_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 RUN_NAME = re.compile(r"answer-(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})\d{2}Z")
 
 
-def run_sentence(runs: list[dict], answers: list[dict], filings: dict) -> str:
-    """The sentence the page must hold about the last run and the filing days."""
+def run_sentence(
+    runs: list[dict], answers: list[dict], filings: dict, daily_runs: list[dict]
+) -> str:
+    """The sentences the page must hold about the last run, the filing days,
+    and who starts the runs: the schedule, once it has started one (spec 008)."""
+    by_schedule = any(row["started_by"] == "schedule" for row in daily_runs)
+    starts = (
+        "A run starts by itself every day, without a person."
+        if by_schedule
+        else "For now each run is started by hand. A daily run is planned."
+    )
     names = [row["run"] for row in runs if FILING_DAY.fullmatch(row["filings"])]
     # The name of a run holds the time it started, so the newest name is the last run
     year, month, day, hour, minute = RUN_NAME.fullmatch(max(names)).groups()
@@ -400,7 +408,7 @@ def run_sentence(runs: list[dict], answers: list[dict], filings: dict) -> str:
     span = days[0] if len(days) == 1 else f"{days[0]} to {days[-1]}"
     return (
         f"Last run: {year}-{month}-{day} {hour}:{minute} UTC. "
-        f"Filing days read: {len(days)}, {span}."
+        f"Filing days read: {len(days)}, {span}. {starts}"
     )
 
 
@@ -590,13 +598,16 @@ def main() -> int:
             counts_match(
                 page.table(COUNTS_HEADER),
                 counts_from_data(answers, filings),
-                december_counts(numbers, model_name),
+                day_counts(numbers, model_name),
             ),
         ),
         ("5 the accuracy", accuracy_matches(page, numbers, model_name)),
         (
             "6 the last run and the filing days",
-            run_matches(page, run_sentence(runs, answers, filings)),
+            run_matches(
+                page,
+                run_sentence(runs, answers, filings, read_rows(DAILY_RUN_LOG_PATH)),
+            ),
         ),
         *fetched,
         ("8 the parts of the text", text_parts(page, model_name)),

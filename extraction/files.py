@@ -37,6 +37,10 @@ INSTRUCTIONS_PATH = FOLDER / "instructions.md"
 PRICES_PATH = FOLDER.parent / "source_check" / "data" / "prices.csv"
 
 RUN_LOG_NAME = "runs.csv"
+# Spec 008: once a month has cost this many dollars, the daily run sends
+# nothing more to the model
+MONTHLY_BUDGET = 15
+NAME_CHECK_LOG_NAME = "name-checks.csv"
 MEASUREMENT_SET_NAME = "answers-measurement-set.csv"
 TRIAL_NAME = "answers-trial.csv"
 
@@ -107,6 +111,19 @@ def answers_path(
     if filings == "trial":
         return Path(cache_folder) / TRIAL_NAME
     return Path(data_folder) / f"answers-{filings[:7]}.csv"
+
+
+def run_month(run: str) -> str:
+    """The month a run started in. "answer-20261206T184622Z" gives "2026-12"."""
+    stamp = run.rsplit("-", 1)[-1]
+    return f"{stamp[:4]}-{stamp[4:6]}"
+
+
+def spent_in_month(month: str, data_folder: Path = DATA_FOLDER) -> float:
+    """Dollars the runs of a month cost: the answers and the checks for names."""
+    rows = read_rows(Path(data_folder) / RUN_LOG_NAME)
+    rows += read_rows(Path(data_folder) / NAME_CHECK_LOG_NAME)
+    return sum(float(row["cost"]) for row in rows if run_month(row["run"]) == month)
 
 
 def checksum(text: str) -> str:

@@ -25,6 +25,7 @@ from extraction.files import (
     DATA_FOLDER,
     FOLDER,
     MODELS,
+    NAME_CHECK_LOG_NAME,
     answer_cost,
     append_row,
     checksum,
@@ -32,7 +33,7 @@ from extraction.files import (
 from extraction.service import EFFORT, Reply, failure
 
 INSTRUCTIONS_PATH = FOLDER / "name_check.md"
-LOG_NAME = "name-checks.csv"
+LOG_NAME = NAME_CHECK_LOG_NAME
 LOG_COLUMNS = [
     # The run of the answer program that asked
     "run",
