@@ -12,19 +12,25 @@ What a run does:
 1. If the run before failed a check or broke off, and the schedule started
    this one, it does nothing and ends as "resting". A run started by hand
    works again.
-2. It takes the last seven days that are over, the oldest first, and none
-   before 2026-12-05. For each day:
+2. For each batch that an earlier run sent, it reads the answers, with the
+   check for names, whatever the month has cost: the batch is paid for. A
+   batch that has not ended stays noted, and the next run reads it.
+3. It takes the last seven days that are over, the oldest first, and none
+   before 2026-12-05. For each day whose batch is not still waiting:
    - If the month has cost its budget, it stops here and ends as "stopped:
      budget".
    - If a filing of the day is not stored as fetched, it runs the Collector
      for the day.
-   - If a fetched filing has no answer, or a batch for the day is noted as
-     sent, it runs the answer program for the day, with the check for names.
-   A day that is complete costs no request and gets no row in a log.
-3. It adds its row to daily/data/runs.csv.
-4. It rebuilds the numbers file and the page, then runs the tests and the
+   - If a fetched filing has no answer, or an answer that failed for a reason
+     that can go away by itself, it runs the answer program for the day, with
+     the check for names. An answer that failed for good is not asked again.
+   If the SEC refuses a request, or the service takes no batch, the run
+   stops after that day. A day that is complete costs no request and gets no
+   row in a log.
+4. It adds its row to daily/data/runs.csv.
+5. It rebuilds the numbers file and the page, then runs the tests and the
    check programs.
-5. If one of them fails, or if the program meets an error it does not
+6. If one of them fails, or if the program meets an error it does not
    handle, it puts the filings, the answers, the numbers file and the page
    back as they were before the run. The logs stay, because the requests
    were sent and the money was spent.
@@ -68,7 +74,7 @@ from daily.files import (
     WAITING,
 )
 from extraction import report
-from extraction.answer import answer_run, day_filings, pending_path
+from extraction.answer import answer_run, day_filings, is_settled, pending_path
 from extraction.files import DATA_FOLDER as EXTRACTION_DATA_FOLDER
 from extraction.files import (
     INSTRUCTIONS_PATH,
@@ -173,19 +179,21 @@ def is_collected(day: str, parts: Parts) -> bool:
 
 
 def waits_for_answers(day: str, parts: Parts) -> bool:
-    """True if a batch for the day is noted as sent, or a fetched filing has no answer."""
-    if pending_path(parts.extraction_data, MODEL, day).exists():
-        return True
+    """True if a fetched filing of the day has no answer, or one that is asked again.
+
+    An answer that failed for good does not count: asked again, it would cost
+    the same and end the same (extraction.answer.ASKED_AGAIN).
+    """
     instructions = checksum(parts.instructions.read_text())
-    answered = {
+    settled = {
         row["accession"]
         for row in read_rows(answers_path(day, parts.extraction_data))
         if row["model"] == MODEL
         and row["instructions"] == instructions
-        and row["status"] == "answered"
+        and is_settled(row)
     }
     filings = day_filings(day, parts.collector_data)
-    return any(filing["accession"] not in answered for filing in filings)
+    return any(filing["accession"] not in settled for filing in filings)
 
 
 def new_client(make: Callable[[], SecClient], parts: Parts) -> tuple[SecClient, int]:
@@ -200,10 +208,14 @@ def new_client(make: Callable[[], SecClient], parts: Parts) -> tuple[SecClient, 
     return client, client.refusals
 
 
-def answer_day(day: str, parts: Parts, read_notes: dict) -> bool:
-    """Runs the answer program for the day. Returns True if the SEC refused a request."""
+def refused_on(day: str) -> str:
+    return f"the SEC refused a request on {day}, so the run stopped there"
+
+
+def answer_day(day: str, parts: Parts, read_notes: dict) -> str:
+    """Runs the answer program for the day. Returns why the run stops here, or ""."""
     client, remembered = new_client(parts.answer_client, parts)
-    answer_run(
+    row = answer_run(
         MODEL,
         day,
         client,
@@ -215,7 +227,13 @@ def answer_day(day: str, parts: Parts, read_notes: dict) -> bool:
         name_check=NameCheck(parts.names, client.run, parts.extraction_data),
         read_notes=read_notes,
     )
-    return client.refusals > remembered
+    if client.refusals > remembered:
+        return refused_on(day)
+    if row["note"].startswith("the batch was not sent"):
+        # For example because the key is not valid. A further day would only
+        # fetch its filings from the SEC for nothing.
+        return f"the service took no batch on {day}, so the run stopped there"
+    return ""
 
 
 def handle_days(
@@ -227,19 +245,30 @@ def handle_days(
     through every day. Into `read_notes` goes the note of each batch whose
     answers were read.
 
-    A day with a batch that waits is handled too, also when it is no longer
-    among `days`: the batch is paid for, so its answers are read.
+    First it reads the answers of every batch that waits, also when its day
+    is no longer among `days`, and whatever the month has cost: the batch is
+    paid for. Only then does the budget count, for collecting a day and for
+    sending a new batch.
     """
+    read_days = waiting_days(parts)
+    for day in read_days:
+        stop = answer_day(day, parts, read_notes)
+        if stop:
+            return "", stop
+
     month = f"{now:%Y-%m}"
     fresh_listings = set()
-    for day in sorted(set(days) | set(waiting_days(parts))):
+    for day in sorted(set(days) | set(read_days)):
+        if pending_path(parts.extraction_data, MODEL, day).exists():
+            # Its batch has not ended yet. The next run reads it
+            continue
         spent = spent_in_month(month, parts.extraction_data)
         if spent >= MONTHLY_BUDGET:
             return STOPPED_BUDGET, (
                 f"{month} has cost {spent:.2f} dollars, the budget is "
-                f"{MONTHLY_BUDGET}. Nothing was sent to the model from {day} on"
+                f"{MONTHLY_BUDGET}. Nothing new was sent to the model from {day} on"
             )
-        refused = False
+        stop = ""
         if not is_collected(day, parts):
             client, remembered = new_client(parts.collect_client, parts)
             listing = listing_address(day)
@@ -251,19 +280,17 @@ def handle_days(
                 keep_listing=listing in fresh_listings,
             )
             fresh_listings.add(listing)
-            refused = client.refusals > remembered
+            if client.refusals > remembered:
+                stop = refused_on(day)
         if waits_for_answers(day, parts):
-            note = pending_path(parts.extraction_data, MODEL, day)
-            reads_a_batch = note.exists()
-            refused = answer_day(day, parts, read_notes) or refused
-            if reads_a_batch and not note.exists() and waits_for_answers(day, parts):
-                # The batch was sent by an earlier run. A filing fetched since
-                # then was not in it, so it is asked for now.
-                refused = answer_day(day, parts, read_notes) or refused
-        if refused:
-            # The answers of this day were still asked for, from the cuts
-            # that were fetched. The next run goes on.
-            return "", f"the SEC refused a request on {day}, so the run stopped there"
+            # Also after a refusal: the answers of this day are asked for,
+            # from the cuts that were fetched. Also a filing fetched after the
+            # day's batch was sent is asked for here.
+            answer_stop = answer_day(day, parts, read_notes)
+            stop = stop or answer_stop
+        if stop:
+            # The next run goes on
+            return "", stop
     return "", ""
 
 

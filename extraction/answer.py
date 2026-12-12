@@ -18,7 +18,8 @@ What a run does:
 
 1. It reads the instructions and their checksum.
 2. It leaves out every filing that has an answer from this model with these
-   instructions. A failed answer is asked for again.
+   instructions. A failed answer is asked for again only if it failed for a
+   reason that can go away by itself (ASKED_AGAIN below).
 3. It reads the cut of each remaining filing from the cache: its own, or
    the Collector's, which stored the cut when it fetched the filing (spec
    008). Only a cut that is in neither is fetched from the SEC. The complete
@@ -106,6 +107,35 @@ EXAMPLES = {
 TRIAL_DAY = "2026-12-01"
 TRIAL_WITH_AI_WORD = 3
 TRIAL_WITHOUT_AI_WORD = 2
+
+# The failed answers that a later run asks for again, by how their reason
+# starts (decided by Q on 2026-12-12). Each failed for a reason that can go
+# away by itself: nothing reached the model, no answer came back, or the
+# service was busy. Every other failed answer stays as it is: the model
+# refused, cut its answer off or broke the fixed form, or the request was not
+# valid, as for a filing that is too long for the model. Asked again, it
+# would cost the same and end the same.
+ASKED_AGAIN = (
+    "the batch was not sent:",
+    "no result for this request",
+    "filing not fetched:",
+    "the check for names got no answer:",
+    "the request was canceled",
+    "the request was expired",
+    "error from the service: overloaded_error",
+    "error from the service: api_error",
+    "error from the service: rate_limit_error",
+    # A reason from before spec 006. Since then such an answer keeps its
+    # label, so asked again it ends otherwise.
+    "the quote has more than 30 words",
+)
+
+
+def is_settled(row: dict) -> bool:
+    """True if a stored answer is not asked for again: answered, or failed for good."""
+    if row["status"] == "answered":
+        return True
+    return not row["reason"].startswith(ASKED_AGAIN)
 
 
 # The filings
@@ -359,14 +389,14 @@ def answer_run(
     else:
         listed = day_filings(filings, collector_folder)
 
-    answered_before = {
+    settled_before = {
         row["accession"]
         for row in stored
         if row["model"] == model
         and row["instructions"] == instructions_checksum
-        and row["status"] == "answered"
+        and is_settled(row)
     }
-    to_answer = [f for f in listed if f["accession"] not in answered_before]
+    to_answer = [f for f in listed if f["accession"] not in settled_before]
 
     new_rows = []
     pending = pending_path(data_folder, model, filings)
@@ -473,8 +503,10 @@ def answer_run(
             note = "no filings to answer"
         elif not new_rows:
             note = "every filing has an answer, nothing to ask"
-        elif failed:
+        elif any(not is_settled(row) for row in new_rows):
             note = "the next run asks for the failed ones again"
+        elif failed:
+            note = "the failed ones are not asked for again"
         else:
             note = "all answered"
     row = {

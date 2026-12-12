@@ -38,7 +38,7 @@ from extraction.files import (
 from extraction.files import (
     RUN_COLUMNS as ANSWER_RUN_COLUMNS,
 )
-from extraction.service import BatchService, ServiceFailed
+from extraction.service import BatchService, Reply, ServiceFailed
 from source_check.filings import submission_address
 from source_check.sec_client import PROJECT_FOLDER, SecClient
 
@@ -278,10 +278,15 @@ def test_the_wait_limit_counts_for_all_batches_of_a_run_together():
 # Criterion 8
 
 
-def test_at_the_budget_nothing_is_sent_to_the_model_or_to_the_sec(world):
+def spend_the_budget(world):
+    """Adds a run of the answer program that cost the whole budget of December."""
     spent = dict.fromkeys(ANSWER_RUN_COLUMNS, 0)
     spent.update(run="answer-20261203T101500Z", filings="2026-12-02", cost=15)
     append_row(spent, world.folder / "extraction" / RUN_LOG_NAME, ANSWER_RUN_COLUMNS)
+
+
+def test_at_the_budget_nothing_is_sent_to_the_model_or_to_the_sec(world):
+    spend_the_budget(world)
 
     row = world.run("schedule")
 
@@ -289,6 +294,24 @@ def test_at_the_budget_nothing_is_sent_to_the_model_or_to_the_sec(world):
     assert "15.00 dollars" in row["note"]
     assert world.sec.requests == []
     assert (world.batches.sent, world.names.asked) == ([], [])
+
+
+def test_at_the_budget_a_batch_that_waits_is_still_read(world):
+    world.batches.fail_results = "not ended after 120 minutes of waiting"
+    assert world.run()["outcome"] == "waiting"
+    spend_the_budget(world)
+    world.sec.requests.clear()
+
+    world.batches.fail_results = ""
+    row = world.run("schedule")
+
+    # The two batches are paid for, so their answers are read
+    assert (row["outcome"], row["answered"]) == ("stopped: budget", 3)
+    assert [a["label"] for a in world.answers()] == ["yes", "no", "no"]
+    assert run.pending_notes(world.parts) == []
+    # Nothing new: no batch, and no request to the SEC
+    assert len(world.batches.sent) == 2
+    assert world.sec.requests == []
 
 
 def test_money_spent_in_another_month_does_not_count(world):
@@ -450,6 +473,57 @@ def test_only_a_note_of_a_filing_day_makes_a_run_wait(world):
 
     assert world.run()["outcome"] == "published"
     assert trial.exists()
+
+
+# Failed answers
+
+
+def test_an_answer_that_failed_for_good_is_not_asked_again(world):
+    # As for a filing that is too long for the model
+    too_long = Reply(error="error from the service: invalid_request_error")
+    world.batches.replies[C] = too_long
+    assert world.run()["failed"] == 1
+    before, sent = world.data(), len(world.batches.sent)
+    world.sec.requests.clear()
+
+    row = world.run("schedule")
+
+    assert row["outcome"] == "nothing new"
+    assert len(world.batches.sent) == sent
+    assert world.sec.requests == [collect.listing_address(THURSDAY)]
+    assert world.data() == before
+
+
+def test_an_answer_that_failed_while_the_service_was_busy_is_asked_again(world):
+    world.batches.replies[C] = Reply(error="error from the service: overloaded_error")
+    assert world.run()["failed"] == 1
+    world.sec.requests.clear()
+
+    del world.batches.replies[C]
+    row = world.run("schedule")
+
+    # Only C is sent again. Its cut is in the cache, so the SEC is not asked for it
+    assert set(world.batches.sent[-1]) == {C}
+    assert submission_address("3", C) not in world.sec.requests
+    assert (row["outcome"], row["answered"], row["failed"]) == ("published", 1, 0)
+    assert [a["status"] for a in world.answers()] == ["answered"] * 3
+
+
+def test_when_the_service_takes_no_batch_the_run_goes_to_no_further_day(world):
+    world.batches.fail_create = "AuthenticationError, status 401"
+
+    row = world.run()
+
+    assert (
+        row["note"]
+        == "the service took no batch on 2026-12-10, so the run stopped there"
+    )
+    assert collect.daily_index_address(FRIDAY) not in world.sec.requests
+    assert world.batches.sent == []
+    # Nothing reached the model, so the next run asks for A and B again
+    assert [a["status"] for a in world.answers()] == ["failed", "failed"]
+    world.batches.fail_create = ""
+    assert world.run()["answered"] == 3
 
 
 # The SEC says no

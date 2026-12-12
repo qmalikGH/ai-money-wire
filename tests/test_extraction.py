@@ -468,16 +468,68 @@ def test_a_second_run_sends_nothing_and_changes_only_the_run_log(run_answer, wor
 
 
 def test_a_failed_answer_is_asked_for_again_and_an_answer_is_not(run_answer, world):
-    refusal = Reply(stop_reason="refusal", text="")
-    row, _, _ = run_answer(service=FakeService({A: YES_A, B: refusal}))
+    busy = Reply(error="error from the service: overloaded_error")
+    row, _, _ = run_answer(service=FakeService({A: YES_A, B: busy}))
     assert row["failed"] == 1
-    assert stored(world)[1]["reason"] == "the model refused"
+    assert row["note"] == "the next run asks for the failed ones again"
+    assert stored(world)[1]["reason"] == "error from the service: overloaded_error"
 
     row, requests, fake = run_answer()
     assert list(fake.sent[0]) == [B]
     # The cut of B is in the cache, so the SEC is not asked again
     assert requests == []
     assert [r["status"] for r in stored(world)] == ["answered", "answered"]
+
+
+@pytest.mark.parametrize(
+    ("given", "reason"),
+    [
+        (Reply(stop_reason="refusal", text=""), "the model refused"),
+        (
+            Reply(stop_reason="max_tokens", text='{"lab'),
+            "the answer was cut off at the token limit",
+        ),
+        (
+            Reply(stop_reason="end_turn", text="Yes, it is."),
+            "the answer is not in the fixed form",
+        ),
+        (
+            # As for a filing that is too long for the model
+            Reply(error="error from the service: invalid_request_error"),
+            "error from the service: invalid_request_error",
+        ),
+    ],
+)
+def test_an_answer_that_failed_for_good_is_not_asked_again(
+    run_answer, world, given, reason
+):
+    row, _, _ = run_answer(service=FakeService({A: YES_A, B: given}))
+    assert row["note"] == "the failed ones are not asked for again"
+    before = stored(world)
+    assert before[1]["reason"] == reason
+
+    row, requests, fake = run_answer()
+    assert requests == [] and fake.sent == []
+    assert row["note"] == "every filing has an answer, nothing to ask"
+    assert stored(world) == before
+
+
+@pytest.mark.parametrize(
+    ("status", "reason", "settled"),
+    [
+        ("answered", "", True),
+        ("failed", "the model refused", True),
+        ("failed", "error from the service: invalid_request_error", True),
+        ("failed", "error from the service: overloaded_error", False),
+        ("failed", "the request was expired", False),
+        ("failed", "filing not fetched: status 503", False),
+        ("failed", "the batch was not sent: AuthenticationError, status 401", False),
+        ("failed", "the check for names got no answer: status 529", False),
+        ("failed", "the quote has more than 30 words", False),
+    ],
+)
+def test_only_a_reason_that_can_go_away_is_asked_again(status, reason, settled):
+    assert answer.is_settled({"status": status, "reason": reason}) is settled
 
 
 def test_a_too_long_quote_keeps_its_label_and_is_not_stored():
