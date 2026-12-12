@@ -9,8 +9,8 @@ The owner, Q, is building this as a portfolio project. Claude writes the specs, 
 ## How we work
 
 1. Every change starts from a spec in `specs/`. If there is no spec, or the spec is unclear, ask before doing anything.
-2. Plan first. Name the files you will touch, the approach, and how the result will be checked. Wait for approval before editing.
-3. One work package = one branch = one small change.
+2. Plan first. Name the files you will touch, the approach, and how the result will be checked. The plan comes in the same message as the spec, and Q's one "yes" approves both. Wait for it before editing.
+3. One work package = one branch. Since 2026-12-12 a package may hold several parts that belong together, for example reading a field and measuring it ("How the packages are cut" in `docs/roadmap.md`). What stays apart: a measurement and the work that builds on its result, and a threshold is always decided before its measurement.
 4. Build only what the spec asks for. Put other ideas in the summary of the change, not in the code.
 5. Prefer the simplest solution that meets the acceptance criteria. Readability beats cleverness: Q must be able to follow every line when he reviews it.
 6. Ask before adding a dependency, a service or a tool. Give the reason and one alternative.
@@ -20,11 +20,11 @@ The owner, Q, is building this as a portfolio project. Claude writes the specs, 
 ## Who does what
 
 - Claude drafts specs, writes code and tests, runs the checks, and reports the results, including the ones that failed.
-- Q approves specs, reviews changes, and makes every choice listed under "Decisions needed" in a spec. Nothing listed there gets decided by writing code.
+- Q approves specs, reviews changes, and makes every choice listed under "Decisions needed" in a spec. Nothing listed there gets decided by writing code. Since 2026-12-12 Claude enters the recommended choice for each decision into the draft and shows Q all of them in one short list. Q says "yes" once, or names the one he wants otherwise.
 - Claude labels the filings of the labelled set under the rule in `docs/ai-deal-rule.md`, which Q decides. Q labelled 15 of them, in package 001 and without seeing Claude's labels. The numbers file of the labelled set compares the two. These 15 showed where the rule was unclear. They do not show that Claude's labels are right: apart from the five examples written into the rule, each of them is "no" on both sides (`docs/labelled-set.md`, "Not measured").
 - Q labelled the fresh sample of package 007: 40 filings of December, without seeing the model's answers, and a second time where he and the model differed. Both labels are in `fresh_sample/data/labels_q.csv`, and a label that is committed is never changed. The page shows his label next to the model's and calls him "a person".
 - Every change comes with a short summary: what was built, how it was checked, open questions, and the order in which to read the files.
-- Claude writes to Q in German, with "du", in a few short sentences: about results and what he has to decide, not about the rules in this file. At most one decision per message, as a plain question with the options. Where a decision refers to a document, quote the passage and name the file and its section heading, never a line number. Say plainly when nothing is needed from him.
+- Claude writes to Q in German, with "du", in a few short sentences: about results and what he has to decide, not about the rules in this file. One question per message, as a plain question with the options. The decisions of a spec come together in one list, with the recommended choice in each row. Where a decision refers to a document, quote the passage and name the file and its section heading, never a line number. Say plainly when nothing is needed from him.
 - At the end of every package, Claude updates the section "Where we stand" in `docs/roadmap.md`, so Q can see at any time where the project is and what comes next. Claude also brings this file up to date wherever it no longer matches the project.
 
 ## Git

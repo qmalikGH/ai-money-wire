@@ -4,7 +4,7 @@ The order in which AI Money Wire gets built. Each row below is one work package:
 
 This file is a plan, not a promise. It changes when we learn something. A package gets a detailed spec in `specs/` shortly before it starts.
 
-Status of this file: approved by Q on 2026-12-06, in package 002.
+Status of this file: approved by Q on 2026-12-06, in package 002. On 2026-12-12 Q decided to cut the twelve packages that were left into seven ("How the packages are cut").
 
 ## Where we stand
 
@@ -75,7 +75,7 @@ What package 006 changed:
 
 Next steps:
 
-1. Claude writes the spec of "Schedule", when Q asks for it.
+1. Claude writes the spec of "Schedule". Q asked for it on 2026-12-12.
 2. The run of "Schedule" on GitHub needs the SEC contact string and a key for Anthropic's API as secrets of `ai-money-wire`. Secrets belong to a repository: the copy took none along from `AI-Money-Map`.
 3. Q revokes the key of package 004 in Anthropic's console, if not done yet. It is no longer in the cloud environment.
 4. Cloud sessions start with the repository `ai-money-wire`, in the cloud environment "ai-money-map", which can reach the SEC and, since 2026-12-07, the page.
@@ -107,6 +107,19 @@ Found on 2026-12-06 by a web search, after Q pointed to it: "The AI money map: e
 
 Only packages with a spec have a number. Later packages get a number when their spec is written, so nothing has to be renumbered when the plan changes.
 
+### How the packages are cut
+
+Decided by Q on 2026-12-12, because the work moved too slowly: the twelve packages that were left became seven. Parts that belong together share a package: "Schedule", "Fields and their quality", "History and the ledger", "More sources", "Deals and company names", "Map and design", "Portfolio".
+
+What stays apart, because joining it would cost quality:
+
+- A measurement and the work that builds on its result. The history runs after the fields are measured, or it is paid for twice.
+- A threshold and its measurement. The threshold is decided first.
+
+The price of larger packages: a pull request holds more, and Q can look at less of it himself. The tests, the check programs and the measurements stay as they are.
+
+Decided on the same day: Claude enters the recommended choice for every decision into the draft of a spec and shows them in one list. Q approves the spec, its decisions and the plan with one "yes".
+
 ### Phase 0: Foundation
 
 | Package | Result |
@@ -130,10 +143,8 @@ Only packages with a spec have a number. Later packages get a number when their 
 
 | Package | Result |
 |---|---|
-| More fields | Who pays, who receives, kind of deal, amount, binding or not. Each field with its own quote |
-| Quality per field | Accuracy for each field, and the share of deals the run misses. Both are on the page, and both can be recomputed |
-| History | The same chain over the filings since January 2025 |
-| Comparison with the ledger | How many of the ledger's deals the run found, and where the ledger gives the date, how many days earlier |
+| Fields and their quality | Who pays, who receives, kind of deal, amount, binding or not. Each field with its own quote. In the same package: the accuracy for each field, and the share of deals the run misses. Both are on the page, and both can be recomputed. Until 2026-12-12 two packages, "More fields" and "Quality per field" |
+| History and the ledger | The same chain over the filings since January 2025. Then: how many of the ledger's deals the run found, and where the ledger gives the date, how many days earlier. It comes after the fields, so the history is paid for once. Until 2026-12-12 two packages, "History" and "Comparison with the ledger" |
 
 ### Phase 3: Widen the source
 
@@ -141,17 +152,14 @@ The order follows the numbers from package 001 and from the comparison with the 
 
 | Package | Result |
 |---|---|
-| Forms 6-K and 10-Q | Foreign companies, and deals that first appear in a quarterly report |
-| Company newsrooms | Press releases of large companies that file nothing for a deal. Stored are title, date, link and the extracted fields, not the full text |
+| More sources | The forms 6-K and 10-Q: foreign companies, and deals that first appear in a quarterly report. And the newsrooms of large companies that file nothing for a deal: stored are title, date, link and the extracted fields, not the full text. Until 2026-12-12 two packages, "Forms 6-K and 10-Q" and "Company newsrooms" |
 
 ### Phase 4: Deals and map
 
 | Package | Result |
 |---|---|
-| Deals | Filings that report the same deal are merged into one deal. The deal lists all its filings |
-| Company names | One name per company across all filings. The SEC's company number is the key where one exists |
-| Map | The map of money flows from the mock-up |
-| Design | The look of the page, from Q's mock-up. Until then the page is plain, as Q decided in spec 005 |
+| Deals and company names | Filings that report the same deal are merged into one deal. The deal lists all its filings. For that, one name per company across all filings: the SEC's company number is the key where one exists. Until 2026-12-12 two packages, "Deals" and "Company names" |
+| Map and design | The map of money flows and the look of the page, both from Q's mock-up. Until then the page is plain, as Q decided in spec 005. Until 2026-12-12 two packages, "Map" and "Design" |
 
 ### Phase 5: Finish
 
@@ -203,6 +211,7 @@ This one is Q's to make. It is asked in the spec named in the second column, as 
 | The licence of the repository | On 2026-12-06 in spec 006: the MIT licence for everything of ours, with the GitHub account as the holder of the rights. The copy of the ledger stays under CC BY 4.0 |
 | An answer whose quote has more than 30 words | On 2026-12-06 in spec 006: the label and the document are stored, the quote is not, and the answer is not asked again. In T8 it counts as a quote not found |
 | How long a refusal by the SEC is remembered | On 2026-12-06 in spec 006: 24 hours, through every request log of the project |
+| How the packages are cut, and how a spec is decided | On 2026-12-12: seven packages instead of twelve, and one "yes" for a spec, its decisions and its plan. See "How the packages are cut" |
 | The status of a spec merged with an open criterion | On 2026-12-06 in spec 006: "done", followed by the criteria not checked or not met |
 
 ## What we know so far

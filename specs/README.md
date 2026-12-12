@@ -67,7 +67,7 @@ Why: Q must be able to verify the work without trusting anyone's word, including
 
 ### Decisions needed
 
-What: every new dependency, service or tool, with the recommended choice, the reason, and one alternative. Also any other choice that is Q's to make.
+What: every new dependency, service or tool, with the recommended choice, the reason, and one alternative. Also any other choice that is Q's to make. Since 2026-12-12 the draft holds the recommended choice for each decision already. Q approves them all with one "yes", or names the ones he wants otherwise, and that same "yes" approves the plan.
 
 Why: each tool is something Q has to understand and maintain. The choice is made on purpose, before the code makes it for us.
 
