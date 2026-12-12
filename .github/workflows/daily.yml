@@ -85,6 +85,9 @@ jobs:
             name="$(git log -1 --format=%an)"
             address="$(git log -1 --format=%ae)"
             git -c user.name="$name" -c user.email="$address" pull --rebase origin main
+            # The checks ran before main moved. The tests run again on the two
+            # together. Their output could hold text of a filing: not shown.
+            .venv/bin/pytest -q > /dev/null 2>&1
             git push origin HEAD:main
           fi
           if git diff --quiet ${{ steps.start.outputs.commit }} HEAD -- page/site; then

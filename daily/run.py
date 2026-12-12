@@ -37,6 +37,7 @@ the tests and the check programs wrote: the log of a run on GitHub is public.
 
 import contextlib
 import os
+import re
 import subprocess
 import sys
 import time
@@ -153,6 +154,13 @@ def window(today: date) -> list[str]:
     return [day.isoformat() for day in days if day.isoformat() >= FIRST_DAY]
 
 
+def waiting_days(parts: Parts) -> list[str]:
+    """The filing days for which a batch is noted as sent and not read yet."""
+    start = f"pending-{MODEL}-"
+    days = [path.stem.removeprefix(start) for path in pending_notes(parts)]
+    return sorted(day for day in days if re.fullmatch(r"\d{4}-\d{2}-\d{2}", day))
+
+
 def is_collected(day: str, parts: Parts) -> bool:
     """True if the day has filings and each is stored as fetched.
 
@@ -218,10 +226,13 @@ def handle_days(
     The answer is an outcome and a note, or two empty texts if it went
     through every day. Into `read_notes` goes the note of each batch whose
     answers were read.
+
+    A day with a batch that waits is handled too, also when it is no longer
+    among `days`: the batch is paid for, so its answers are read.
     """
     month = f"{now:%Y-%m}"
     fresh_listings = set()
-    for day in days:
+    for day in sorted(set(days) | set(waiting_days(parts))):
         spent = spent_in_month(month, parts.extraction_data)
         if spent >= MONTHLY_BUDGET:
             return STOPPED_BUDGET, (
@@ -378,7 +389,7 @@ def daily_run(started_by: str, now: datetime, parts: Parts) -> dict:
         row.update(counts(sizes_before, shown_before, parts), note=note)
         if outcome:
             row["outcome"] = outcome
-        elif any(pending_path(parts.extraction_data, MODEL, d).exists() for d in days):
+        elif waiting_days(parts):
             row["outcome"] = WAITING
         elif row["fetched"] or row["answered"]:
             row["outcome"] = PUBLISHED
