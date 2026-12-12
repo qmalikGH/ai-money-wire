@@ -4,6 +4,7 @@ None of them sends a request. A table answers in place of the SEC, stand-ins
 answer in place of the model, and a fake clock lets no test wait.
 """
 
+import subprocess
 from datetime import UTC, date, datetime
 
 import pytest
@@ -26,7 +27,7 @@ from test_names import FakeNames
 
 from collector import collect
 from collector.files import RUN_LOG_NAME as COLLECTOR_RUN_LOG_NAME
-from daily import run
+from daily import check, commit, run
 from daily.files import RUN_COLUMNS
 from extraction.files import (
     NAME_CHECK_LOG_NAME,
@@ -39,7 +40,7 @@ from extraction.files import (
 )
 from extraction.service import BatchService, ServiceFailed
 from source_check.filings import submission_address
-from source_check.sec_client import SecClient
+from source_check.sec_client import PROJECT_FOLDER, SecClient
 
 # A Saturday. The seven days before it are 2026-12-05 to 2026-12-11.
 NOW = datetime(2026, 12, 12, 7, 23, tzinfo=UTC)
@@ -443,3 +444,252 @@ def test_the_checks_get_no_secret(monkeypatch):
     assert len(seen) == len(run.CHECKS)
     assert all("ANTHROPIC_API_KEY" not in env for env in seen)
     assert all("SEC_USER_AGENT" not in env for env in seen)
+
+
+# Criterion 10: what a commit of the run may hold
+
+
+def git(folder, *words):
+    result = subprocess.run(
+        ["git", "-c", "commit.gpgsign=false", *words],
+        cwd=folder,
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return result.stdout
+
+
+@pytest.fixture
+def repository(tmp_path):
+    """A small repository with one commit: a program, a data file and the run log."""
+    files = {
+        "daily/run.py": "print('code')\n",
+        "collector/data/filings-2026-12.csv": "day\n",
+        "daily/data/runs.csv": ",".join(RUN_COLUMNS) + "\n",
+    }
+    for path, text in files.items():
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / path).write_text(text)
+    git(tmp_path, "init", "-q", "-b", "main")
+    git(tmp_path, "add", "-A")
+    someone = ["-c", "user.name=Someone", "-c", "user.email=someone" + "@mail.test"]
+    git(tmp_path, *someone, "commit", "-q", "-m", "008: start")
+    return tmp_path
+
+
+def commits(folder):
+    return git(folder, "log", "--format=%s").splitlines()
+
+
+def test_the_run_commits_data_logs_the_numbers_file_and_the_page(repository):
+    row = dict.fromkeys(RUN_COLUMNS, 0)
+    row.update(run="daily-20261214T072301Z", outcome="published", fetched=212)
+    append_row(row, repository / "daily/data/runs.csv", RUN_COLUMNS)
+    written = [
+        "collector/data/filings-2026-12.csv",
+        "extraction/data/answers-2026-12.csv",
+        "extraction/data/pending-haiku-2026-12-11.json",
+        "docs/extraction-numbers.md",
+        "page/site/index.html",
+    ]
+    for path in written:
+        (repository / path).parent.mkdir(parents=True, exist_ok=True)
+        (repository / path).write_text("new\n")
+
+    assert commit.commit(repository, repository / "daily/data/runs.csv") == 0
+
+    assert commits(repository)[0] == (
+        "run: published. 212 filings fetched, 0 answered, 0 new rows on the page "
+        "(daily-20261214T072301Z)"
+    )
+    in_commit = git(repository, "show", "--name-only", "--format=").split()
+    assert in_commit == sorted([*written, "daily/data/runs.csv"])
+    assert git(repository, "status", "--porcelain") == ""
+    # Author and committer are GitHub's account for workflows
+    people = git(repository, "log", "-1", "--format=%an %ae %cn %ce").split()
+    assert people[0] == people[2] == "github-actions[bot]"
+    assert people[1] == people[3]
+    assert people[1].endswith("github-actions[bot]" + "@users.noreply.github.com")
+
+
+@pytest.mark.parametrize(
+    "path",
+    [
+        "daily/run.py",
+        "README.md",
+        "extraction/instructions.md",
+        "docs/roadmap.md",
+        ".github/workflows/daily.yml",
+        "collector/data.py",
+    ],
+)
+def test_the_commit_is_refused_if_any_other_file_changed(repository, path, capsys):
+    (repository / "collector/data/filings-2026-12.csv").write_text("day\nnew\n")
+    (repository / path).parent.mkdir(parents=True, exist_ok=True)
+    (repository / path).write_text("changed\n")
+
+    assert commit.commit(repository, repository / "daily/data/runs.csv") == 1
+
+    assert commits(repository) == ["008: start"]
+    assert path in capsys.readouterr().out
+
+
+def test_without_a_change_there_is_no_commit(repository):
+    assert commit.commit(repository, repository / "daily/data/runs.csv") == 0
+    assert commits(repository) == ["008: start"]
+
+
+# Criterion 13: when the workflow starts, and who gets the secrets
+
+
+def workflow_steps():
+    """The text of the workflow, and its steps: each from its name to the next one."""
+    text = (PROJECT_FOLDER / ".github" / "workflows" / "daily.yml").read_text()
+    code = "\n".join(
+        line for line in text.splitlines() if not line.strip().startswith("#")
+    )
+    steps = {}
+    for step in code.split("      - name: ")[1:]:
+        name, _, rest = step.partition("\n")
+        steps[name] = rest
+    return code, steps
+
+
+def test_the_workflow_starts_twice_a_day_and_by_hand_and_never_otherwise():
+    code, _ = workflow_steps()
+    triggers = code.split("\non:\n")[1].split("\npermissions:")[0]
+    assert [line.strip() for line in triggers.splitlines() if line.strip()] == [
+        "schedule:",
+        '- cron: "23 7 * * *"',
+        '- cron: "23 13 * * *"',
+        "workflow_dispatch:",
+    ]
+    assert "pull_request" not in code
+
+
+def test_only_the_step_that_runs_the_chain_gets_the_secrets():
+    code, steps = workflow_steps()
+    assert code.count("secrets.") == 2
+    chain = steps["Run the chain"]
+    assert "secrets.ANTHROPIC_API_KEY" in chain
+    assert "secrets.SEC_USER_AGENT" in chain
+    assert "python -m daily.run" in chain
+
+
+def test_the_workflow_runs_only_from_main_and_pushes_only_what_was_committed():
+    code, steps = workflow_steps()
+    assert "if: github.ref == 'refs/heads/main'" in code
+    names = list(steps)
+    assert names.index("Run the chain") < names.index(
+        "Commit what the run wrote, and nothing else"
+    )
+    assert (
+        "python -m daily.commit" in steps["Commit what the run wrote, and nothing else"]
+    )
+    # The only push comes after the commit step, and only if that step passed
+    assert code.count("git push") == 1
+    push = steps[names[-1]]
+    assert "steps.commit.outcome == 'success'" in push
+    assert "git push origin HEAD:main" in push
+    assert "git add" not in code and "git commit" not in code
+
+
+# The check program of the package
+
+
+def test_a_run_that_looked_too_far_back_is_found():
+    fine = {"run": "daily-1", "first_day": "2026-12-05", "last_day": "2026-12-11"}
+    nothing = {"run": "daily-2", "first_day": "", "last_day": ""}
+    assert check.windows_as_decided([fine, nothing])[0]
+    early = {"run": "daily-3", "first_day": "2026-12-04", "last_day": "2026-12-10"}
+    long = {"run": "daily-4", "first_day": "2026-12-05", "last_day": "2026-12-12"}
+    ok, detail = check.windows_as_decided([fine, early, long])
+    assert not ok and "daily-3" in detail and "daily-4" in detail
+
+
+def test_a_request_of_the_answer_program_in_the_rehearsal_is_found():
+    def answer_run(name, filings, requests):
+        return {"run": name, "filings": filings, "sec_requests": requests}
+
+    rehearsal = answer_run("answer-20261212T150000Z", "2026-12-08", "0")
+    # A later run for the same day, and a run for a day of package 006
+    later = answer_run("answer-20261215T072500Z", "2026-12-08", "3")
+    older = answer_run("answer-20261206T193548Z", "2026-12-02", "200")
+    assert check.answer_program_fetched_nothing([rehearsal, later, older])[0]
+    assert not check.answer_program_fetched_nothing([later, older])[0]
+    fetched = answer_run("answer-20261212T160000Z", "2026-12-09", "2")
+    ok, detail = check.answer_program_fetched_nothing([rehearsal, fetched])
+    assert not ok and "2 requests to the SEC" in detail
+
+
+def test_a_stored_quote_without_a_passed_check_is_found():
+    days = {A: THURSDAY, B: THURSDAY}
+    answers = [
+        {"accession": A, "quote": QUOTE_A},
+        {"accession": B, "quote": ""},
+        # A filing of the sample of package 007, stored before the check existed
+        {"accession": C, "quote": "an older quote"},
+    ]
+    passed = [{"accession": A, "verdict": "no person"}]
+    unclear = [{"accession": A, "verdict": "no clear answer"}]
+    assert check.quotes_passed_the_check(answers, days, passed)[0]
+    assert not check.quotes_passed_the_check(answers, days, unclear)[0]
+    assert not check.quotes_passed_the_check(answers, days, [])[0]
+
+
+def test_a_quote_in_the_log_of_the_check_is_found():
+    header = ",".join(check.LOG_COLUMNS)
+    row = f"answer-1,{A},haiku,abc,no person,400,30,0.0001"
+    assert check.log_holds_no_quote("", [QUOTE_A])[0]
+    assert check.log_holds_no_quote(f"{header}\n{row}\n", [QUOTE_A])[0]
+    assert not check.log_holds_no_quote(f"{header}\n{row},{QUOTE_A}\n", [QUOTE_A])[0]
+    assert not check.log_holds_no_quote(f"{header},quote\n{row}\n", [QUOTE_A])[0]
+
+
+def test_the_rehearsal_is_complete_only_with_every_filing_fetched_and_answered():
+    def filing(day, accession, status="fetched"):
+        return {"day": day, "accession": accession, "status": status}
+
+    days = check.REHEARSAL_DAYS
+    filings = [filing(day, f"{number}") for number, day in enumerate(days)]
+    answers = [
+        {"accession": f"{number}", "model": "haiku", "status": "answered"}
+        for number in range(len(days))
+    ]
+    assert check.rehearsal_complete(filings, answers, [])[0]
+    assert not check.rehearsal_complete(filings[1:], answers, [])[0]
+    assert not check.rehearsal_complete(filings, answers[1:], [])[0]
+    assert not check.rehearsal_complete(filings, answers, ["a note"])[0]
+    failed = [filing(days[0], "0", "failed"), *filings[1:]]
+    ok, detail = check.rehearsal_complete(failed, answers, [])
+    assert not ok and f"{days[0]}: 1 not fetched, 0 not answered" in detail
+
+
+def test_two_requests_of_different_runs_less_than_a_second_apart_are_found():
+    def request(name, time):
+        return {"run": name, "sent_at": f"2026-12-12T15:00:{time}+00:00"}
+
+    apart = [request("collect-20261212T150000Z", "01.000")]
+    apart.append(request("answer-20261212T150001Z", "02.100"))
+    assert check.seconds_between_requests(apart)[0]
+    close = [*apart, request("collect-20261212T150002Z", "02.900")]
+    assert not check.seconds_between_requests(close)[0]
+    # Requests of earlier packages do not count here
+    older = [{"run": "collect-20261206T161852Z", "sent_at": "2026-12-12T15:00:01.500"}]
+    assert not check.seconds_between_requests(older)[0]
+
+
+def test_a_commit_of_the_run_that_changed_code_is_found(repository):
+    (repository / "collector/data/filings-2026-12.csv").write_text("day\nnew\n")
+    commit.commit(repository, repository / "daily/data/runs.csv")
+    ok, detail = check.run_commits(repository)
+    assert ok and detail == "1 commits of the daily run"
+
+    (repository / "daily/run.py").write_text("print('changed')\n")
+    git(repository, "add", "-A")
+    someone = ["-c", "user.name=Someone", "-c", "user.email=someone" + "@mail.test"]
+    git(repository, *someone, "commit", "-q", "-m", "run: by someone else")
+    ok, detail = check.run_commits(repository)
+    assert not ok
+    assert "changed daily/run.py" in detail and "carries another address" in detail

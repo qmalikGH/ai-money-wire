@@ -1,0 +1,78 @@
+# The daily run (spec 008): collects the last filing days, asks the model,
+# checks the answers and rebuilds the page, without a person.
+#
+# It starts every day at 07:23 and at 13:23 UTC, and by hand. The second
+# start is the reserve: if the first one did everything, the second finds
+# nothing new. It never starts from a pull request or a push.
+#
+# It is the one place that commits to main directly. It commits only what
+# the run wrote: data, logs, the numbers file and the page. daily.commit
+# refuses anything else. A push made with GitHub's own token starts no other
+# workflow, so this one starts "Page" itself when the page changed.
+#
+# The log of a run is public. The run prints counts, and no text of a filing.
+name: Daily run
+
+on:
+  schedule:
+    - cron: "23 7 * * *"
+    - cron: "23 13 * * *"
+  workflow_dispatch:
+
+# The code can be read, nothing more, unless a job asks for more
+permissions:
+  contents: read
+
+# One run at a time, and a run that has started is never cancelled
+concurrency:
+  group: daily
+  cancel-in-progress: false
+
+jobs:
+  run:
+    # Only from main, and only in the repository that publishes the page
+    if: github.ref == 'refs/heads/main' && github.repository == 'qmalikGH/ai-money-wire'
+    runs-on: ubuntu-latest
+    # A run waits up to 120 minutes for the model. GitHub ends it after 240.
+    timeout-minutes: 240
+    permissions:
+      # To commit the data to main
+      contents: write
+      # To start the workflow "Page"
+      actions: write
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v7
+
+      - name: Install Python 3.14
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Setup
+        run: python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt
+
+      # The only step that gets the two secrets
+      - name: Run the chain
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+        run: .venv/bin/python -m daily.run ${{ github.event_name == 'schedule' && 'schedule' || 'hand' }}
+
+      # Also after a run that failed: its logs are kept
+      - name: Commit what the run wrote, and nothing else
+        id: commit
+        if: success() || failure()
+        run: .venv/bin/python -m daily.commit
+
+      - name: Push to main, and start "Page" if the page changed
+        if: (success() || failure()) && steps.commit.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git push origin HEAD:main
+          if git diff --quiet ${{ github.sha }} HEAD -- page/site; then
+            echo "The page did not change."
+          else
+            gh workflow run page.yml --ref main
+          fi
