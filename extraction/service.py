@@ -83,7 +83,9 @@ def filing_text(accession: str, docs: list[Document]) -> str:
     return "\n\n".join(parts)
 
 
-def request_params(model_id: str, instructions: str, text: str) -> dict:
+def request_params(
+    model_id: str, instructions: str, text: str, schema: dict = ANSWER_SCHEMA
+) -> dict:
     """One request: the instructions, then the filing, and the fixed form of the answer."""
     return {
         "model": model_id,
@@ -92,7 +94,7 @@ def request_params(model_id: str, instructions: str, text: str) -> dict:
         "messages": [{"role": "user", "content": text}],
         "output_config": {
             "effort": EFFORT,
-            "format": {"type": "json_schema", "schema": ANSWER_SCHEMA},
+            "format": {"type": "json_schema", "schema": schema},
         },
     }
 

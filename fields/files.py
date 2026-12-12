@@ -7,6 +7,14 @@ Everything stored stays in fields/data:
 - reference.csv: the fields of these filings as Claude recorded them by
   hand, before a model was asked
 - requests.csv: the request log, one row per request to the SEC
+- answers-sets.csv: the fields a model gave for the filings of the sets, one
+  row per filing and model. The measurement of T13 and T14 reads it
+- fields-YYYY-MM.csv: the fields of the rows of the page, one row per
+  filing, one file per month of filing days
+- runs.csv: the run log, one row per run that asked a model for fields
+- name-checks.csv: one row per quote and per name that was checked for the
+  name of a person. It holds no quote and no name
+- pending-MODEL-USE.json: a batch that was sent and not answered yet
 
 The fetched filings go to fields/cache, which git ignores.
 """
@@ -22,6 +30,17 @@ CACHE_FOLDER = FOLDER / "cache"
 SETS_PATH = DATA_FOLDER / "sets.csv"
 REFERENCE_PATH = DATA_FOLDER / "reference.csv"
 REQUEST_LOG_PATH = DATA_FOLDER / "requests.csv"
+INSTRUCTIONS_PATH = FOLDER / "instructions.md"
+# The instructions of the check for a person in the name of the other party
+PARTY_CHECK_PATH = FOLDER / "name_check.md"
+
+SETS_ANSWERS_NAME = "answers-sets.csv"
+RUN_LOG_NAME = "runs.csv"
+NAME_CHECK_LOG_NAME = "name-checks.csv"
+
+# The model that answers the fields of the rows of the page: the short name
+# of extraction.files.MODELS. Chosen by the measurement of T13 and T14.
+MODEL = "haiku"
 
 # The seed of every draw of this package (spec 009, "Other decisions")
 SEED = 20261213
@@ -80,3 +99,54 @@ def sec_client(program: str, contact_string: str) -> SecClient:
         log_path=REQUEST_LOG_PATH,
         cache_folder=CACHE_FOLDER,
     )
+
+
+# What a model answered for one filing, after the checks. The value of a
+# field is stored only if its check says "found", or if the value needs no
+# quote. Otherwise the cells of the field are empty and the check says why.
+ANSWER_COLUMNS = [
+    "accession",
+    # The short name of the model, for example "haiku"
+    "model",
+    # The checksum of the instructions the answer was given with
+    "instructions",
+    # "answered" or "failed". Not the status of the agreement, which is the
+    # field "status" below
+    "state",
+    # Why an answer failed. "read in part" for an answer to the beginning of
+    # a filing that is too long for the model
+    "reason",
+    "other_party",
+    "other_party_quote",
+    "other_party_document",
+    # "found", "not found", "too long", "no quote", "names a person" or "not
+    # in the fixed form". Empty for a value that needs no quote
+    "other_party_check",
+    "who_pays",
+    "who_pays_quote",
+    "who_pays_document",
+    "who_pays_check",
+    "kind",
+    "kind_quote",
+    "kind_document",
+    "kind_check",
+    "amount_stated",
+    "amount",
+    "amount_unit",
+    "amount_quote",
+    "amount_document",
+    "amount_check",
+    "status",
+    "status_quote",
+    "status_document",
+    "status_check",
+    "further_agreements",
+    # Tokens as the service reports them, also for a failed answer
+    "tokens_in",
+    "tokens_out",
+]
+
+
+def fields_path(month: str, data_folder: Path = DATA_FOLDER) -> Path:
+    """The file with the fields of the rows of one month, for example "2026-12"."""
+    return Path(data_folder) / f"fields-{month}.csv"
