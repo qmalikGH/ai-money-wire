@@ -26,19 +26,21 @@ The owner, Q, is building this as a portfolio project. Claude writes the specs, 
 - Every change comes with a short summary: what was built, how it was checked, open questions, and the order in which to read the files.
 - Claude writes to Q in German, with "du", in a few short sentences: about results and what he has to decide, not about the rules in this file. One question per message, as a plain question with the options. The decisions of a spec come together in one list, with the recommended choice in each row. Where a decision refers to a document, quote the passage and name the file and its section heading, never a line number. Say plainly when nothing is needed from him.
 - At the end of every package, Claude updates the section "Where we stand" in `docs/roadmap.md`, so Q can see at any time where the project is and what comes next. Claude also brings this file up to date wherever it no longer matches the project.
+- At the start of every session, Claude reads the log of the daily run on `main`, `daily/data/runs.csv`, and tells Q if a run failed or the schedule rests. Nothing else reports a failed run.
 
 ## Git
 
-- Never commit to `main`.
+- Never commit to `main`. This holds for Q and for Claude. The one exception is the daily run (spec 008): its workflow commits data, logs, the numbers file and the page to `main`, never code, with a message that starts with `run:`.
 - One branch per package. A cloud session is given its branch name. If Q names another branch, that one is used. The package number goes at the start of each commit message, for example `001: count November filings`.
 - Small commits with messages that say what changed and why.
 - At the start of a session, run `git fetch` and `git branch -r`. Another session may have pushed work that `main` lacks, as the review of spec 002 did on 2026-12-06. Ask Q before building on it or leaving it out.
 - A package reaches `main` through a pull request. Claude pushes the branch. Q reads the files or the changes, then opens and merges the pull request, or tells Claude to open it.
+- The daily run adds data to `main` every day. Before a pull request, Claude merges `main` into the branch, rebuilds the numbers file and the page, and runs the checks again.
 - The project lives in the public repository `ai-money-wire`. Its history up to package 005 is a copy of the private repository `AI-Money-Map`, which stays unchanged as the archive, with the pull requests up to package 005.
-- GitHub runs the tests and the linter on every push (the workflow "Checks"). On every push to `main` it also publishes the committed page (the workflow "Page"). A pull request shows the result of the checks for its newest commit.
+- GitHub runs the tests and the linter on every push (the workflow "Checks"). On every push to `main` it also publishes the committed page (the workflow "Page"). A pull request shows the result of the checks for its newest commit. A push of the daily run starts no workflow: the run tests its own files before it commits, and it starts "Page" itself when the page changed.
 - Commits made in GitHub's web editor carry the e-mail address of Q's account, unless "Keep my email addresses private" is on in GitHub's settings. It has been on since 2026-12-06. Before Claude pushes, it checks the author and committer of every new commit, and tells Q if one carries a personal address.
 - A schedule in a workflow file runs only from `main`, and its times are in UTC. Times in this project are given in UTC.
-- In the repository `AI-Money-Map`, GitHub's own schedule started no run: 0 of 6 in package 001, on 2026-12-06, also after Q rewrote the cron line and switched the workflow off and on. A run that has to start on time gets its start from outside GitHub, through GitHub's API (`workflow_dispatch`). Before relying on a schedule, check with `gh api` that its runs started.
+- In the repository `AI-Money-Map`, GitHub's own schedule started no run: 0 of 6 in package 001, on 2026-12-06, also after Q rewrote the cron line and switched the workflow off and on. A run that has to start on time gets its start from outside GitHub, through GitHub's API (`workflow_dispatch`). Before relying on a schedule, check with `gh api` that its runs started. Package 008 tests GitHub's schedule again, in the public repository (T12 in `docs/schedule.md`).
 
 ## Data rules
 
@@ -65,13 +67,14 @@ Filings are public, but they contain names of people, and some contain contact d
 - The project stores and publishes facts about companies, not about people.
 - No name and no contact detail of a person goes into a stored field, a quote, a log or the page, except in the legal notice (below). If a party to a deal is a private person, the data says "an individual".
 - The one exception, decided by Q in spec 005: the legal notice of the page names the person who publishes it. Its text is the secret `LEGAL_NOTICE` of the repository that publishes the page. The workflow `.github/workflows/page.yml` writes it into `page/site/legal.html` when it publishes, and git ignores that file. The text is never committed, never printed and never written to a log.
-- The full text of a filing is never committed and never published. Fetched files live in a cache outside git and are deleted when the package that needed them is done.
+- Before a quote of a filing day is stored, a program asks the model whether it names a person (`extraction/names.py`, spec 008). A quote that does, or for which no clear answer came, is not stored. No person reads a quote before it is published, and the privacy notice of the page says so.
+- The full text of a filing is never committed and never published. Fetched files live in a cache outside git and are deleted when the package that needed them is done. On GitHub the cache is gone with the machine of the run.
 - If a later package needs personal data after all, its spec says which data, why, where it is stored and when it is deleted. Q decides.
 
 ## Stack
 
 - Python for collecting, extracting and measuring
-- Checks and scheduled runs: GitHub Actions. From the package "Schedule" on, a timer outside GitHub starts the scheduled runs (see "Schedule" in `docs/roadmap.md`). Until then every run is started by hand
+- Checks and the daily run: GitHub Actions. The workflow `.github/workflows/daily.yml` starts the chain at 07:23 and 13:23 UTC (spec 008, results in `docs/schedule.md`). If GitHub's own schedule fails T12, a timer outside GitHub starts it
 - Storage: files in this repository, decided in package 003. The Collector writes one file of filings per month
 - Language model: Claude Haiku 5.5 through Anthropic's Batch API, decided in `specs/004-extraction.md` and chosen by the measurement of package 004 (`docs/extraction.md`)
 - The page: a static site in `page/site/`, written with Python's standard library and committed. GitHub Pages publishes it at `https://qmalikgh.github.io/ai-money-wire/` through `.github/workflows/page.yml`, decided in spec 005
@@ -87,12 +90,13 @@ A folder appears with its first file.
 - `source_check/` the programs of package 001, with their data files in `source_check/data/`
 - `source_check/cache` the fetched files. Git ignores it, and a new cloud session starts without it
 - `labelled_set/` the programs of package 002, with their data files in `labelled_set/data/`. Its cache `labelled_set/cache` is ignored by git, as every cache of a package is
-- `collector/` the Collector of package 003. One file of filings per month, the run log and the request log in `collector/data/`. Its cache `collector/cache` is ignored by git
-- `extraction/` the extraction of package 004: the instructions to the model, the programs, and in `extraction/data/` the answers, the run log and the request log. Its cache `extraction/cache` is ignored by git
+- `collector/` the Collector of package 003. One file of filings per month, the run log and the request logs, one per month, in `collector/data/`. Its cache `collector/cache` is ignored by git
+- `extraction/` the extraction of package 004: the instructions to the model, the programs, and in `extraction/data/` the answers, the run log and the request logs. Since package 008 also the check for names in quotes, with its instructions, its test sets and its log. Its cache `extraction/cache` is ignored by git
 - `fresh_sample/` the fresh sample of package 007: the programs that draw it, store Q's labels and count them, and in `fresh_sample/data/` the sample, Q's labels and the request log. Its cache `fresh_sample/cache` is ignored by git
 - `page/` the page of package 005: the programs that build and check it, and in `page/site/` the site as it is published. `page/site/legal.html`, the legal notice, is written when the page is published, and git ignores it
+- `daily/` the daily run of package 008: the program that runs the chain, the program that commits for the workflow, the check of the package, and in `daily/data/` the log of the runs
 - `tests/`
-- `.github/workflows/` the checks on every push, and the publishing of the page
+- `.github/workflows/` the checks on every push, the publishing of the page, and the daily run
 
 ## Conventions
 
@@ -109,3 +113,4 @@ Run from the repository root. The code runs on Python 3.13 and newer.
 - Test: `.venv/bin/pytest`
 - Lint: `.venv/bin/ruff check . && .venv/bin/ruff format --check .`
 - Build the page, after a change to the data or to `page/`: `.venv/bin/python -m page.build`. The tests fail while a committed page differs from what the build writes
+- The daily run, as the workflow starts it: `.venv/bin/python -m daily.run hand`. It needs the SEC contact string and the key, sends requests to the SEC and pays the model

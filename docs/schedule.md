@@ -1,0 +1,73 @@
+# The daily run
+
+What package 008 built, and what it measured. Spec: `specs/008-schedule.md`.
+
+State on 2026-12-12: the programs, the workflow and the tests are built. The check for names is not measured yet (T11), and the rehearsal has not run, because the cloud session has no key for the model yet. The parts below that wait for them say so.
+
+## What runs when
+
+The workflow `.github/workflows/daily.yml` starts the program `python -m daily.run` every day at 07:23 and at 13:23 UTC, and when someone clicks "Run workflow". The second start is the reserve. It runs only from `main`.
+
+A run does this:
+
+1. It takes the last seven days that are over, the oldest first, and none before 2026-12-05.
+2. For each day it runs the Collector, if a filing of the day is not stored as fetched. Then it runs the answer program, if a fetched filing has no answer. The answer program reads the filings the Collector fetched, so each filing is requested from the SEC once.
+3. Before a quote is stored, the model is asked whether it names a person. A quote that does, or for which no clear answer came, is not stored.
+4. It writes one row into `daily/data/runs.csv`: when it started, who started it, which days, how many filings and answers were new, what it cost, how it ended.
+5. It rebuilds the numbers file and the page. Then it runs the tests and three check programs: `extraction.check`, `page.check` and `fresh_sample.check`.
+
+A day that is complete costs no request. A run that finds nothing new sends one request to the SEC, for the list of the daily index files, and changes nothing but the logs.
+
+The workflow then commits what the run wrote and pushes it to `main`. If the page changed, it starts the workflow "Page", which publishes it.
+
+## What a run may commit
+
+The program `python -m daily.commit` makes the commit. It allows changes in `collector/data/`, `extraction/data/`, `daily/data/` and `page/site/`, and in the file `docs/extraction-numbers.md`. If any other file changed, it commits nothing and the run fails. The commit carries the name of GitHub's account for workflows, and its message starts with "run:".
+
+This is the one place where something reaches `main` without a pull request.
+
+## How a run can end
+
+The column `outcome` of `daily/data/runs.csv` holds one of these.
+
+| Outcome | What happened | What follows |
+|---|---|---|
+| published | New filings or answers were stored, and every check passed | The page is published |
+| nothing new | Nothing to fetch and nothing to ask | Only the logs grow |
+| waiting | A batch had not ended after 120 minutes | Its note is committed. The next run reads its answers and sends no second batch |
+| stopped: budget | The month has cost 15 dollars or more | Nothing is sent to the model until the next month. The run on GitHub shows as failed |
+| failed check | The tests or a check program failed on what the run wrote | The filings, the answers, the numbers file and the page are put back as they were. The logs are kept |
+| broke off | The program met an error it does not handle | The same as after a failed check. The log keeps the kind of error, not its text |
+| resting | The run before ended as "failed check" or "broke off", and the schedule started this one | It does nothing. A run started by hand works again |
+
+When the SEC or the model gives no answer, the run does not fail. The filing or the answer is stored as failed, and the next run asks again. After a refusal by the SEC (status 403 or 429) the run goes to no further day.
+
+## The check for names (T11)
+
+Not measured yet. The two test sets are committed, in `extraction/data/name-check-sets.csv`: 30 invented sentences that name a person, and the 68 quotes stored so far, none of which names one. The instructions of the check are in `extraction/name_check.md`. `python -m extraction.names_measure ask` asks the model, and `report` writes the numbers into `docs/name-check-numbers.md`.
+
+## The rehearsal
+
+Not run yet. It is the daily run in the cloud session for 2026-12-07 to 12-11.
+
+## GitHub's schedule (T12)
+
+Measured after the merge, over seven days.
+
+## What differs from the spec
+
+- **Where the key of the cloud session is entered.** The spec says: in a form that the Claude app shows. That form stores no key for Anthropic's hosts. The key is a variable named `MONEY_MAP_API_KEY` in the settings of the cloud environment, as in package 004.
+- **A run that breaks off.** The spec lets the schedule rest after a failed test or check program. The program does the same after an error it does not handle. Otherwise such a run would fetch the same filings and pay the model again twice a day.
+- **The Collector's check program** is not among the checks of a run. It asks the SEC for the daily index of every stored day, one request per day, and the number of days grows.
+- **The limit of 120 minutes** counts for all batches of a run together, not for each. So a run ends well before GitHub's limit of six hours.
+
+## Not measured
+
+- **When the SEC puts the daily index online.** The spec assumes about 03:00 UTC. The log of the Collector will show at which of the two starts a day was first found.
+- **Whether GitHub starts the runs.** That is T12. Until it is measured, the two start times are a plan.
+- **Whether the start of "Page" works.** GitHub's documentation says that a workflow may start another one through `workflow_dispatch` with its own token. The first run on GitHub that changes the page shows it.
+- **Whether GitHub switches the schedule off.** GitHub does that in a public repository after 60 days without activity. Each run commits at least a row of its log. Whether that counts as activity is not checked.
+- **What a filing costs that fails again and again.** A failed answer is asked for again by every run while its day is among the last seven: at most 14 times.
+- **Filings the SEC adds to a day later.** A day counts as complete once every filing of its index is fetched.
+- **A batch that waits longer than seven days.** Its note stays in `extraction/data/`, and its filings stay without an answer, until someone runs the answer program for that day by hand.
+- **Two pushes at the same time.** If someone merges into `main` while a run works, the push of the run is refused and the run fails. The next run does the work again.

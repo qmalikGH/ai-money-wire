@@ -857,6 +857,11 @@ def test_quotes_are_not_checked_when_no_cut_is_in_the_cache(run_answer, world):
     assert "0 checked against the cut, 1 not" in detail
     # Without an answer that has a quote there is nothing to check: ok
     assert check.quotes_against_cut({"answers.csv": []}, world / "elsewhere")[0]
+    # The cut can also come from the cache of the Collector (spec 008)
+    ok, detail = check.quotes_against_cut(
+        {"answers.csv": rows}, world / "elsewhere", collector_cache=world / "cache"
+    )
+    assert not ok and "1 checked against the cut, 0 not" in detail
 
 
 def test_a_line_that_was_not_checked_says_so_and_does_not_fail_the_program():

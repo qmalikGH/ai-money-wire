@@ -27,8 +27,9 @@ from collections import Counter
 from pathlib import Path
 
 from collector.check import seconds_within_runs
+from collector.files import CACHE_FOLDER as COLLECTOR_CACHE_FOLDER
 from collector.files import DATA_FOLDER as COLLECTOR_DATA_FOLDER
-from extraction.answer import cached_cut
+from extraction.answer import cut_in_a_cache
 from extraction.files import (
     CACHE_FOLDER,
     DATA_FOLDER,
@@ -196,19 +197,23 @@ def quotes_follow_rules(files: dict[str, list[dict]]) -> tuple[bool, str]:
 
 
 def quotes_against_cut(
-    files: dict[str, list[dict]], cache_folder: Path = CACHE_FOLDER
+    files: dict[str, list[dict]],
+    cache_folder: Path = CACHE_FOLDER,
+    collector_cache: Path | None = None,
 ) -> tuple[bool | None, str]:
     """The document is in the cut, and the mark found or not found is right.
 
-    The result is None, not checked, when no cut of these answers is in the
-    cache any more.
+    The cut is read from the cache of the extraction, or from the Collector's,
+    which holds the filings of a daily run while it runs (spec 008). The
+    result is None, not checked, when no cut of these answers is in a cache
+    any more.
     """
     checked, not_cached, problems = 0, 0, []
     for name, rows in files.items():
         for row in rows:
             if row["quote_check"] not in ("found", "not found"):
                 continue
-            docs = cached_cut(cache_folder, row["accession"])
+            docs = cut_in_a_cache(row["accession"], (cache_folder, collector_cache))
             if docs is None:
                 not_cached += 1
                 continue
@@ -390,7 +395,12 @@ def main() -> int:
         )
 
     results.append(("5 quote rules", quotes_follow_rules(files)))
-    results.append(("5 quotes against the cut", quotes_against_cut(files)))
+    results.append(
+        (
+            "5 quotes against the cut",
+            quotes_against_cut(files, collector_cache=COLLECTOR_CACHE_FOLDER),
+        )
+    )
 
     paths = repository_files()
     results.append(
