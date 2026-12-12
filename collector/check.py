@@ -41,7 +41,11 @@ from source_check.sec_client import ContactStringMissing, read_contact_string
 
 # A line of the daily index for an 8-K or 8-K/A, read with a pattern of its
 # own and not with the Collector's code, so a mistake there shows up here.
-INDEX_LINE = re.compile(r"(8-K|8-K/A)\s.*\s(\d{8})\s+edgar/data/\d+/(\S+)\.txt\s*")
+# In the index sorted by company name, the form stands after the name and
+# before the CIK: "EXAMPLE CORP   8-K   1234567   20261201   edgar/data/...".
+INDEX_LINE = re.compile(
+    r".*\s(?:8-K|8-K/A)\s+\d+\s+(\d{8})\s+edgar/data/\d+/(\S+)\.txt\s*"
+)
 
 COUNT_COLUMNS = ("listed", "fetched", "failed", "requests")
 
@@ -62,8 +66,8 @@ def index_accessions(day: str, index_text: str) -> set[str]:
     found = set()
     for line in index_text.splitlines():
         match = INDEX_LINE.fullmatch(line)
-        if match and match.group(2) == day.replace("-", ""):
-            found.add(match.group(3))
+        if match and match.group(1) == day.replace("-", ""):
+            found.add(match.group(2))
     return found
 
 

@@ -13,6 +13,9 @@ What a run does:
    listing grows every day, so it is fetched anew in every run.
 3. It reads the daily index of the day and lists every filing of form 8-K or
    8-K/A once, with the CIK and the company name of the first filer listed.
+   The SEC writes the daily index in several orders. The Collector reads the
+   one sorted by company name, "company.YYYYMMDD.idx": since 2026-12-07 it
+   is the only one the SEC puts out for a day (decided by Q on 2026-12-12).
 4. It fetches each listed filing that is not stored as fetched yet: one
    request for the complete submission. It checks what came back, keeps the
    plain text of the cut (the main document and the press releases, exhibits
@@ -89,22 +92,28 @@ def listing_address(day: str) -> str:
     return quarter_folder(day) + "index.json"
 
 
+def daily_index_name(day: str) -> str:
+    """The name of the day's index file in the listing, sorted by company name."""
+    return f"company.{day.replace('-', '')}.idx"
+
+
 def daily_index_address(day: str) -> str:
-    return quarter_folder(day) + f"form.{day.replace('-', '')}.idx"
+    return quarter_folder(day) + daily_index_name(day)
 
 
 def listed_filings(day: str, index_text: str) -> list[dict]:
     """Every 8-K and 8-K/A in the daily index of the day, once each, by accession number.
 
-    A line of the daily index holds the form, the company name, the CIK, the
+    A line of the daily index holds the company name, the form, the CIK, the
     day and the file name, for example
-    "8-K   EXAMPLE CORP   1234567   20261201   edgar/data/1234567/0001234567-26-000001.txt".
+    "EXAMPLE CORP   8-K   1234567   20261201   edgar/data/1234567/0001234567-26-000001.txt".
+    The company name may hold spaces, so a line is read from its end.
     A filing with several filers has one line per filer. The first one is kept.
     """
     filings = {}
     for line in index_text.splitlines():
         parts = line.split()
-        if len(parts) < 5 or parts[0] not in FORMS:
+        if len(parts) < 5 or parts[-4] not in FORMS:
             continue
         if parts[-2] != day.replace("-", ""):
             continue
@@ -117,9 +126,9 @@ def listed_filings(day: str, index_text: str) -> list[dict]:
             {
                 "day": day,
                 "accession": accession,
-                "form": parts[0],
+                "form": parts[-4],
                 "cik": cik,
-                "company": " ".join(parts[1:-3]),
+                "company": " ".join(parts[:-4]),
             },
         )
     if not filings:
@@ -146,7 +155,7 @@ def list_day(
         names = {item["name"] for item in json.loads(listing.body)["directory"]["item"]}
     except (ValueError, KeyError, TypeError):
         return [], "the listing of the daily index cannot be read"
-    if f"form.{day.replace('-', '')}.idx" not in names:
+    if daily_index_name(day) not in names:
         return (
             [],
             "the SEC has no daily index for this day: no filing day, or not out yet",
