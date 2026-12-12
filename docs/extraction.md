@@ -20,7 +20,7 @@ Every number comes from `docs/extraction-numbers.md`. A program writes that file
 
 **The trial.** On 2026-12-06 Claude Haiku 5.5 answered 5 filings of 2026-12-01: the first three by accession number whose cut holds an AI word, and the first two without one. To find them, the program fetched 16 cuts. All 5 answers were "no", and Claude checked them: the three AI words stand in a list of risks, in the company's own use of AI, and in "computes" in a note on pensions. Each answer had 18 tokens out, and the trial cost 0.05 dollars. It showed no reason to change the instructions. Its answers were deleted with the cache, and its run stays in the run log.
 
-**The measurement.** The 332 filings of the measurement set, fetched again from the SEC with one request each, all answered with status 200 (`extraction/data/requests.csv`). Every request went out in one batch through the Batch API, with effort "medium" and the fixed form of the answer. The batch was answered within minutes.
+**The measurement.** The 332 filings of the measurement set, fetched again from the SEC with one request each, all answered with status 200 (`extraction/data/requests-2026-12.csv`). Every request went out in one batch through the Batch API, with effort "medium" and the fixed form of the answer. The batch was answered within minutes.
 
 **What the model gave back.** 92 of the 332 answers have more than 18 tokens out: there the model thought before it answered. On average an answer "yes" took 638 tokens out, a "borderline" 855 and a "no" 58.
 

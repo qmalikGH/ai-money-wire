@@ -17,7 +17,6 @@ from collector.files import FILING_COLUMNS
 from extraction import answer, check, report, service
 from extraction.files import (
     ANSWER_COLUMNS,
-    REQUEST_LOG_NAME,
     RUN_LOG_NAME,
     answer_cost,
     answers_path,
@@ -30,6 +29,8 @@ from extraction.withhold import withhold
 from source_check.filings import submission_address
 from source_check.sec_client import SecClient, path_in_cache
 from source_check.text import Document
+
+REQUEST_LOG_NAME = "requests-2026-12.csv"
 
 DAY = "2026-12-01"
 A = "0000000001-26-000001"
@@ -161,7 +162,13 @@ def run_answer(world):
     """
     runs_so_far = []
 
-    def run(filings="measurement-set", service=None, answers=None, model="haiku"):
+    def run(
+        filings="measurement-set",
+        service=None,
+        answers=None,
+        model="haiku",
+        name_check=None,
+    ):
         clock = FakeClock()
         # Each run an hour after the one before, so each has a name of its own
         clock.seconds = 3600 * len(runs_so_far)
@@ -186,6 +193,8 @@ def run_answer(world):
             collector_folder=world / "collector",
             set_path=world / "set.csv",
             instructions_path=world / "instructions.md",
+            collector_cache=world / "collector-cache",
+            name_check=name_check,
         )
         return row, sec.requests, service
 
@@ -539,7 +548,7 @@ def test_a_batch_the_service_did_not_take_fails_and_is_asked_again(run_answer, w
     reason = "the batch was not sent: AuthenticationError, status 401"
     assert [r["reason"] for r in stored(world)] == [reason, reason]
     assert row["note"] == reason
-    assert not list((world / "cache").glob("pending-*"))
+    assert not list((world / "data").glob("pending-*"))
 
     _, requests, fake = run_answer()
     assert list(fake.sent[0]) == [A, B]
@@ -551,7 +560,7 @@ def test_answers_that_did_not_come_are_picked_up_without_sending_again(
 ):
     row, _, _ = run_answer(service=FakeService(fail_results="APIConnectionError"))
     assert "did not come" in row["note"]
-    assert (world / "cache" / "pending-haiku-measurement-set.json").exists()
+    assert (world / "data" / "pending-haiku-measurement-set.json").exists()
     assert stored(world) == []
 
     later = FakeService({A: YES_A, B: reply("no")})
@@ -559,7 +568,7 @@ def test_answers_that_did_not_come_are_picked_up_without_sending_again(
     assert fake.sent == [] and fake.asked == ["batch-1"] and requests == []
     assert row["note"] == "picked up batch batch-1"
     assert [r["label"] for r in stored(world)] == ["yes", "no"]
-    assert not (world / "cache" / "pending-haiku-measurement-set.json").exists()
+    assert not (world / "data" / "pending-haiku-measurement-set.json").exists()
 
 
 def test_the_trial_takes_three_filings_with_an_ai_word_and_two_without(

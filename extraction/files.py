@@ -7,7 +7,11 @@ Everything it stores stays in extraction/data:
 - answers-YYYY-MM.csv: the answers for the filings of the Collector, one
   file per month
 - runs.csv: the run log, one row per run
-- requests.csv: the request log, one row per request to the SEC
+- requests-YYYY-MM.csv: the request log, one row per request to the SEC,
+  one file per month since spec 008
+- name-checks.csv: one row per quote that was checked for names (spec 008)
+- pending-MODEL-FILINGS.json: a batch that was sent and not answered yet.
+  The next run reads its answers and deletes the file
 
 The fetched filings go to extraction/cache, which git ignores. So do the
 answers of the trial, which spec 004 does not keep.
@@ -17,7 +21,13 @@ import csv
 import hashlib
 from pathlib import Path
 
-from collector.files import append_row, read_rows, write_rows
+from collector.files import (
+    append_row,
+    read_rows,
+    request_log_path,
+    request_log_rows,
+    write_rows,
+)
 from source_check.sec_client import SecClient
 
 FOLDER = Path(__file__).parent
@@ -26,7 +36,6 @@ CACHE_FOLDER = FOLDER / "cache"
 INSTRUCTIONS_PATH = FOLDER / "instructions.md"
 PRICES_PATH = FOLDER.parent / "source_check" / "data" / "prices.csv"
 
-REQUEST_LOG_NAME = "requests.csv"
 RUN_LOG_NAME = "runs.csv"
 MEASUREMENT_SET_NAME = "answers-measurement-set.csv"
 TRIAL_NAME = "answers-trial.csv"
@@ -76,7 +85,7 @@ MODELS = {
     "opus": ("claude-opus-5-5", "Claude Opus 5.5"),
 }
 
-__all__ = ["append_row", "read_rows", "write_rows"]
+__all__ = ["append_row", "read_rows", "request_log_rows", "write_rows"]
 
 
 def sec_client(program: str, contact_string: str) -> SecClient:
@@ -84,7 +93,7 @@ def sec_client(program: str, contact_string: str) -> SecClient:
     return SecClient(
         program,
         contact_string,
-        log_path=DATA_FOLDER / REQUEST_LOG_NAME,
+        log_path=request_log_path(DATA_FOLDER),
         cache_folder=CACHE_FOLDER,
     )
 

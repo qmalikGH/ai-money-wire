@@ -31,11 +31,11 @@ from extraction.files import (
     CACHE_FOLDER,
     DATA_FOLDER,
     INSTRUCTIONS_PATH,
-    REQUEST_LOG_NAME,
     RUN_LOG_NAME,
     answers_path,
     read_prices,
     read_rows,
+    request_log_rows,
 )
 from extraction.report import (
     DECEMBER_DAYS,
@@ -379,7 +379,7 @@ def main() -> int:
     )
     results.append(("6 no key for the API", no_api_keys(paths)))
 
-    request_log = read_rows(DATA_FOLDER / REQUEST_LOG_NAME)
+    request_log = request_log_rows(DATA_FOLDER)
     runs = read_rows(DATA_FOLDER / RUN_LOG_NAME)
     if request_log:
         results.append(("8 requests per run", requests_per_run(request_log)))

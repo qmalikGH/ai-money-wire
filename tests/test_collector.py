@@ -13,7 +13,6 @@ from conftest import CONTACT_STRING, FakeClock
 from collector import check, collect
 from collector.files import (
     FILING_COLUMNS,
-    REQUEST_LOG_NAME,
     RUN_LOG_NAME,
     read_rows,
     write_rows,
@@ -27,6 +26,8 @@ TODAY = date(2026, 12, 6)
 A = "0000000001-26-000001"
 B = "0000000002-26-000002"
 C = "0000000003-26-000003"
+
+REQUEST_LOG_NAME = "requests-2026-12.csv"
 
 
 def index_line(form, company, cik, accession, day=DAY):

@@ -16,8 +16,8 @@ What a run does:
 4. It fetches each listed filing that is not stored as fetched yet: one
    request for the complete submission. It checks what came back, keeps the
    plain text of the cut (the main document and the press releases, exhibits
-   99) in collector/cache/text, and deletes the complete submission, which
-   is much larger. A filing that fails is stored as failed, with the reason,
+   99) in collector/cache/text and the cut itself in collector/cache/cuts,
+   and deletes the complete submission, which is much larger. A filing that fails is stored as failed, with the reason,
    and the next run for the day fetches it again.
 5. It writes the rows of the day into the file of the month and adds one row
    to the run log.
@@ -40,6 +40,7 @@ from collector.files import (
     month_path,
     read_rows,
     sec_client,
+    store_cut,
     text_folder,
     write_rows,
 )
@@ -197,6 +198,8 @@ def fetch_filing(client: SecClient, filing: dict) -> dict:
     folder = text_folder(client.cache_folder)
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f"{accession}.txt").write_text(readable_text(accession, docs))
+    # The answer program reads the cut from here and does not fetch it again.
+    store_cut(client.cache_folder, accession, docs)
     return {
         **filing,
         "status": "fetched",

@@ -26,9 +26,9 @@ from pathlib import Path
 from collector.collect import daily_index_address
 from collector.files import (
     DATA_FOLDER,
-    REQUEST_LOG_NAME,
     RUN_LOG_NAME,
     read_rows,
+    request_log_rows,
     sec_client,
 )
 from source_check.check import (
@@ -197,7 +197,7 @@ def main() -> int:
     results.append(("2 every filing fetched or failed", filings_complete(rows)))
 
     # Read after criterion 1, so the requests of this check count too.
-    request_log = read_rows(DATA_FOLDER / REQUEST_LOG_NAME)
+    request_log = request_log_rows(DATA_FOLDER)
     runs = read_rows(DATA_FOLDER / RUN_LOG_NAME)
     results.append(("4 run log", run_log_complete(runs, request_log)))
     if request_log:

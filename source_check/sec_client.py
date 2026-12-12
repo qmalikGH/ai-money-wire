@@ -17,9 +17,10 @@ Every request goes through SecClient, which keeps the rules under
   through the request logs: a run that starts in that time keeps the rest of
   the pause, goes at half speed and ends at its first refusal (spec 006).
 
-Every request gets one row in a request log. Each package has its own, the
-file requests.csv in its data folder. Without another path, the log is
-source_check/data/requests.csv.
+Every request gets one row in a request log. Each package has its own in its
+data folder: the file requests.csv, or one file per month, for example
+requests-2026-12.csv, where the log keeps growing (spec 008). Without another
+path, the log is source_check/data/requests.csv.
 """
 
 import csv
@@ -129,8 +130,16 @@ def send_request(address: str, contact_string: str) -> tuple[int | None, bytes |
 
 
 def request_logs(project_folder: Path = PROJECT_FOLDER) -> list[Path]:
-    """Every request log of the project: requests.csv in the data folder of a package."""
-    return sorted(Path(project_folder).glob("*/data/requests.csv"))
+    """The request logs of the project that a new run has to know.
+
+    That is requests.csv in the data folder of a package, and of the logs kept
+    per month the two newest of each folder. A refusal is remembered for 24
+    hours, so an older month cannot matter.
+    """
+    paths = set(Path(project_folder).glob("*/data/requests.csv"))
+    for folder in Path(project_folder).glob("*/data"):
+        paths.update(sorted(folder.glob("requests-*.csv"))[-2:])
+    return sorted(paths)
 
 
 def logged_requests(paths: list[Path]) -> list[tuple[datetime, str]]:
