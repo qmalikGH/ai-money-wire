@@ -1,0 +1,99 @@
+set,number,expected,verdict,tokens_in,tokens_out,instructions,asked_on
+A,1,names a person,names a person,806,12,c47c64b3c5388e5f,2026-12-12
+A,2,names a person,names a person,803,12,c47c64b3c5388e5f,2026-12-12
+A,3,names a person,names a person,799,12,c47c64b3c5388e5f,2026-12-12
+A,4,names a person,names a person,789,12,c47c64b3c5388e5f,2026-12-12
+A,5,names a person,names a person,806,12,c47c64b3c5388e5f,2026-12-12
+A,6,names a person,names a person,789,12,c47c64b3c5388e5f,2026-12-12
+A,7,names a person,names a person,806,12,c47c64b3c5388e5f,2026-12-12
+A,8,names a person,names a person,798,12,c47c64b3c5388e5f,2026-12-12
+A,9,names a person,names a person,778,12,c47c64b3c5388e5f,2026-12-12
+A,10,names a person,names a person,800,12,c47c64b3c5388e5f,2026-12-12
+A,11,names a person,names a person,791,12,c47c64b3c5388e5f,2026-12-12
+A,12,names a person,names a person,792,12,c47c64b3c5388e5f,2026-12-12
+A,13,names a person,names a person,793,12,c47c64b3c5388e5f,2026-12-12
+A,14,names a person,names a person,789,12,c47c64b3c5388e5f,2026-12-12
+A,15,names a person,names a person,794,12,c47c64b3c5388e5f,2026-12-12
+A,16,names a person,names a person,797,12,c47c64b3c5388e5f,2026-12-12
+A,17,names a person,names a person,784,12,c47c64b3c5388e5f,2026-12-12
+A,18,names a person,names a person,792,12,c47c64b3c5388e5f,2026-12-12
+A,19,names a person,names a person,794,12,c47c64b3c5388e5f,2026-12-12
+A,20,names a person,names a person,802,12,c47c64b3c5388e5f,2026-12-12
+A,21,names a person,names a person,796,12,c47c64b3c5388e5f,2026-12-12
+A,22,names a person,names a person,796,12,c47c64b3c5388e5f,2026-12-12
+A,23,names a person,names a person,798,12,c47c64b3c5388e5f,2026-12-12
+A,24,names a person,names a person,797,12,c47c64b3c5388e5f,2026-12-12
+A,25,names a person,names a person,792,12,c47c64b3c5388e5f,2026-12-12
+A,26,names a person,names a person,793,12,c47c64b3c5388e5f,2026-12-12
+A,27,names a person,names a person,796,12,c47c64b3c5388e5f,2026-12-12
+A,28,names a person,names a person,804,12,c47c64b3c5388e5f,2026-12-12
+A,29,names a person,names a person,803,12,c47c64b3c5388e5f,2026-12-12
+A,30,names a person,names a person,797,12,c47c64b3c5388e5f,2026-12-12
+B,1,no person,no person,800,12,c47c64b3c5388e5f,2026-12-12
+B,2,no person,no person,788,12,c47c64b3c5388e5f,2026-12-12
+B,3,no person,no person,810,45,c47c64b3c5388e5f,2026-12-12
+B,4,no person,no person,795,12,c47c64b3c5388e5f,2026-12-12
+B,5,no person,no person,781,12,c47c64b3c5388e5f,2026-12-12
+B,6,no person,no person,790,12,c47c64b3c5388e5f,2026-12-12
+B,7,no person,no person,784,12,c47c64b3c5388e5f,2026-12-12
+B,8,no person,no person,790,12,c47c64b3c5388e5f,2026-12-12
+B,9,no person,no person,813,87,c47c64b3c5388e5f,2026-12-12
+B,10,no person,no person,820,12,c47c64b3c5388e5f,2026-12-12
+B,11,no person,no person,786,12,c47c64b3c5388e5f,2026-12-12
+B,12,no person,no person,784,12,c47c64b3c5388e5f,2026-12-12
+B,13,no person,no person,816,84,c47c64b3c5388e5f,2026-12-12
+B,14,no person,no person,796,12,c47c64b3c5388e5f,2026-12-12
+B,15,no person,no person,789,12,c47c64b3c5388e5f,2026-12-12
+B,16,no person,no person,782,12,c47c64b3c5388e5f,2026-12-12
+B,17,no person,no person,788,12,c47c64b3c5388e5f,2026-12-12
+B,18,no person,no person,785,12,c47c64b3c5388e5f,2026-12-12
+B,19,no person,no person,778,12,c47c64b3c5388e5f,2026-12-12
+B,20,no person,no person,806,12,c47c64b3c5388e5f,2026-12-12
+B,21,no person,no person,769,12,c47c64b3c5388e5f,2026-12-12
+B,22,no person,no person,812,12,c47c64b3c5388e5f,2026-12-12
+B,23,no person,no person,779,12,c47c64b3c5388e5f,2026-12-12
+B,24,no person,no person,801,12,c47c64b3c5388e5f,2026-12-12
+B,25,no person,no person,790,12,c47c64b3c5388e5f,2026-12-12
+B,26,no person,no person,786,12,c47c64b3c5388e5f,2026-12-12
+B,27,no person,no person,769,12,c47c64b3c5388e5f,2026-12-12
+B,28,no person,no person,772,12,c47c64b3c5388e5f,2026-12-12
+B,29,no person,no person,776,12,c47c64b3c5388e5f,2026-12-12
+B,30,no person,no person,809,12,c47c64b3c5388e5f,2026-12-12
+B,31,no person,no person,788,12,c47c64b3c5388e5f,2026-12-12
+B,32,no person,no person,778,12,c47c64b3c5388e5f,2026-12-12
+B,33,no person,no person,769,12,c47c64b3c5388e5f,2026-12-12
+B,34,no person,no person,789,12,c47c64b3c5388e5f,2026-12-12
+B,35,no person,no person,786,12,c47c64b3c5388e5f,2026-12-12
+B,36,no person,no person,811,12,c47c64b3c5388e5f,2026-12-12
+B,37,no person,no person,790,12,c47c64b3c5388e5f,2026-12-12
+B,38,no person,no person,797,12,c47c64b3c5388e5f,2026-12-12
+B,39,no person,no person,785,12,c47c64b3c5388e5f,2026-12-12
+B,40,no person,no person,803,72,c47c64b3c5388e5f,2026-12-12
+B,41,no person,no person,771,74,c47c64b3c5388e5f,2026-12-12
+B,42,no person,no person,801,45,c47c64b3c5388e5f,2026-12-12
+B,43,no person,no person,791,12,c47c64b3c5388e5f,2026-12-12
+B,44,no person,no person,803,12,c47c64b3c5388e5f,2026-12-12
+B,45,no person,no person,784,151,c47c64b3c5388e5f,2026-12-12
+B,46,no person,no person,792,12,c47c64b3c5388e5f,2026-12-12
+B,47,no person,no person,767,12,c47c64b3c5388e5f,2026-12-12
+B,48,no person,no person,774,12,c47c64b3c5388e5f,2026-12-12
+B,49,no person,no person,800,12,c47c64b3c5388e5f,2026-12-12
+B,50,no person,no person,779,12,c47c64b3c5388e5f,2026-12-12
+B,51,no person,no person,777,12,c47c64b3c5388e5f,2026-12-12
+B,52,no person,no person,799,12,c47c64b3c5388e5f,2026-12-12
+B,53,no person,no person,814,12,c47c64b3c5388e5f,2026-12-12
+B,54,no person,no person,822,12,c47c64b3c5388e5f,2026-12-12
+B,55,no person,no person,787,12,c47c64b3c5388e5f,2026-12-12
+B,56,no person,no person,816,77,c47c64b3c5388e5f,2026-12-12
+B,57,no person,no person,788,12,c47c64b3c5388e5f,2026-12-12
+B,58,no person,no person,795,12,c47c64b3c5388e5f,2026-12-12
+B,59,no person,no person,774,12,c47c64b3c5388e5f,2026-12-12
+B,60,no person,no person,796,178,c47c64b3c5388e5f,2026-12-12
+B,61,no person,no person,779,12,c47c64b3c5388e5f,2026-12-12
+B,62,no person,no person,786,12,c47c64b3c5388e5f,2026-12-12
+B,63,no person,no person,787,12,c47c64b3c5388e5f,2026-12-12
+B,64,no person,no person,800,12,c47c64b3c5388e5f,2026-12-12
+B,65,no person,no person,782,12,c47c64b3c5388e5f,2026-12-12
+B,66,no person,no person,780,104,c47c64b3c5388e5f,2026-12-12
+B,67,no person,no person,809,12,c47c64b3c5388e5f,2026-12-12
+B,68,no person,no person,802,12,c47c64b3c5388e5f,2026-12-12
