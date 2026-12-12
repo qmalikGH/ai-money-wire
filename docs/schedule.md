@@ -97,6 +97,8 @@ What the rehearsal showed:
 
 The first run of the rehearsal, at 20:46 UTC, found nothing, for the reason the section above tells. Its row is in the log too.
 
+A third run, at 21:32 UTC on the final code, had nothing to do. It sent one request to the SEC, for the listing, fetched nothing, and asked once more for the filing that is too long, which the service refused again at no cost. The files of the filings and of the answers are the same byte for byte before and after. Besides the logs, one line changed in each of two files that are built from the logs: the count of runs in `docs/extraction-numbers.md`, and the time of the last run on the page.
+
 After the rehearsal, `python -m daily.check`, `extraction.check`, `page.check`, `fresh_sample.check` and `collector.check` ended no line in "FAILED". `collector.check` read the daily index of all nine stored days again: 1,873 filings stored, the same 1,873 in the index.
 
 ## GitHub's schedule (T12)
@@ -108,6 +110,7 @@ Measured after the merge, over seven days.
 - **Where the key of the cloud session is entered.** The spec says: in a form that the Claude app shows. That form stores no key for Anthropic's hosts. The key is a variable named `MONEY_MAP_API_KEY` in the settings of the cloud environment, as in package 004.
 - **The source of a day's list.** Spec 003 names the daily index sorted by form. The Collector now reads the one sorted by company name, see "The SEC changed its daily index". Step 1 of the test instructions of spec 003 works with `company.<day>.idx` in place of `form.<day>.idx`.
 - **Criterion 14 asks for an answer to every filing of the rehearsal.** 1,070 of 1,071 have one. The one that is too long for the model is stored as failed with its reason, and `python -m daily.check` counts such a filing and says how many there are (decided by Q on 2026-12-12).
+- **A run with nothing new changes more than the logs.** Criterion 3 says it changes nothing but the logs. The numbers file and the page are built from the logs too, so one line changes in each: the count of runs, and the time of the last run. The filings and the answers stay as they are. And the criterion says such a run sends nothing to the model. That holds only while no answer is stored as failed: a failed one is asked for again, as the spec says in another place.
 - **What a failed run keeps.** The spec says: only its logs. The run also keeps the note of each batch it read, a small file with the number of the batch and its filings. Without it the next run would send the same filings to the model and pay again.
 - **A run that breaks off.** The spec lets the schedule rest after a failed test or check program. The program does the same after an error it does not handle. Otherwise such a run would fetch the same filings and pay the model again twice a day.
 - **The Collector's check program** is not among the checks of a run. It asks the SEC for the daily index of every stored day, one request per day, and the number of days grows.
