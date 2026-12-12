@@ -48,7 +48,16 @@ After a "failed check" or "broke off" the logs hold runs whose data is gone. The
 
 ## The check for names (T11)
 
-Not measured yet. The two test sets are committed, in `extraction/data/name-check-sets.csv`: 30 invented sentences that name a person, and the 68 quotes stored so far, none of which names one. The instructions of the check are in `extraction/name_check.md`. `python -m extraction.names_measure ask` asks the model, and `report` writes the numbers into `docs/name-check-numbers.md`.
+Measured on 2026-12-12, once, before the first daily run. The two test sets were committed before the first number, in `extraction/data/name-check-sets.csv`: 30 invented sentences that name a person (set A), and the 68 quotes stored before this package, none of which names one (set B). The instructions of the check are in `extraction/name_check.md`.
+
+| Set | Texts | Held back | Threshold | Met |
+|---|---|---|---|---|
+| A, each names a person | 30 | 30 | 30 of 30 | yes |
+| B, none names a person | 68 | 0 | at most 3 | yes |
+
+So the daily run stores the quotes that pass the check, as the table of T11 in the spec says. The verdict for each text is in `extraction/data/name-check-measurement.csv`, and `docs/name-check-numbers.md` is written from it by `python -m extraction.names_measure report`. The program refuses a second measurement with the same instructions.
+
+What this does not show: the sentences of set A are invented, by Claude, in the style of a filing. A real quote may name a person in a way none of the 30 does.
 
 ## The rehearsal
 
@@ -70,6 +79,7 @@ Measured after the merge, over seven days.
 
 - **When the SEC puts the daily index online.** The spec assumes about 03:00 UTC. The log of the Collector will show at which of the two starts a day was first found.
 - **Whether GitHub starts the runs.** That is T12. Until it is measured, the two start times are a plan.
+- **Whether the logs of a failed run reach `main`.** The workflow commits after a failed run only if the run wrote that it reached its end. GitHub's runner reads that line also after a step that failed. The first failed run on GitHub shows it.
 - **Whether the start of "Page" works.** GitHub's documentation says that a workflow may start another one through `workflow_dispatch` with its own token. The first run on GitHub that changes the page shows it.
 - **Whether GitHub switches the schedule off.** GitHub does that in a public repository after 60 days without activity. Each run commits at least a row of its log. Whether that counts as activity is not checked.
 - **What a filing costs that fails again and again.** A failed answer is asked for again by every run while its day is among the last seven: at most 14 times.
