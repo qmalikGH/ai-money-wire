@@ -39,7 +39,6 @@ from pathlib import Path
 from extraction.answer import cut_of
 from extraction.files import MODELS, read_prices
 from extraction.report import (
-    DECEMBER_DAYS,
     chosen_model,
     model_results,
     read_measurement,
@@ -54,6 +53,7 @@ from fresh_sample.files import (
     NO_WITHOUT,
     ROW,
     SAMPLE_COLUMNS,
+    SAMPLE_DAYS,
     SAMPLE_PATH,
     append_row,
     read_rows,
@@ -94,7 +94,7 @@ def december_answers() -> tuple[str, str, list[dict], dict[str, dict]]:
     answers = [
         answer
         for answer in read_answers(model, measurement["instructions"])
-        if filings[answer["accession"]]["day"] in DECEMBER_DAYS
+        if filings[answer["accession"]]["day"] in SAMPLE_DAYS
     ]
     return model, measurement["instructions"], answers, filings
 

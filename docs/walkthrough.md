@@ -39,7 +39,7 @@ From left to right: the day, the accession number, the form, the company's numbe
 Every request to the SEC goes through one class, `SecClient`. Its function `fetch` first looks into the cache. Only if the file is not there does it send a request: with a contact string that says who is asking, and at least one second after the last request of any of our programs. It writes every request into a log. If the SEC refuses a request (status 403 or 429), it waits ten minutes and goes on at half speed. After a second refusal it ends the run.
 
 ```
-collector/data/requests.csv
+collector/data/requests-2026-12.csv
 collect-20261206T161852Z,2026-12-06T16:19:31.485+00:00,www.sec.gov,https://www.sec.gov/Archives/edgar/data/1964789/0001104659-26-133026.txt,200,235832
 ```
 

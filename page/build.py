@@ -23,6 +23,8 @@ from pathlib import Path
 
 from collector.files import DATA_FOLDER as COLLECTOR_DATA_FOLDER
 from collector.files import read_rows
+from daily.files import BY_SCHEDULE, PASSED
+from daily.files import RUN_LOG_PATH as DAILY_RUN_LOG_PATH
 from extraction.files import DATA_FOLDER as EXTRACTION_DATA_FOLDER
 from extraction.files import INSTRUCTIONS_PATH, MODELS, RUN_LOG_NAME, read_prices
 from extraction.report import (
@@ -197,7 +199,7 @@ def table_rows(
 def counts_per_day(answers: list[dict], filings: dict[str, dict]) -> list[dict]:
     """For each filing day: the filings with an answer, and how many got each one.
 
-    Counted as in the table "The filings of 2026-12-01 to 12-04" of
+    Counted as in the table "The filings per filing day" of
     docs/extraction-numbers.md. Newest day first.
     """
     days = sorted({filings[row["accession"]]["day"] for row in answers}, reverse=True)
@@ -289,14 +291,27 @@ def intro_part(model_name: str, check: dict) -> list[str]:
     ]
 
 
-def run_part(run_time: str, days: list[str]) -> list[str]:
+def how_runs_start(daily_runs: list[dict]) -> str:
+    """One sentence on who starts the runs, from the log of the daily run.
+
+    It changes by itself with the first run that the schedule started and
+    that passed its checks (spec 008). A run that failed leaves the page alone.
+    """
+    if any(
+        row["started_by"] == BY_SCHEDULE and row["outcome"] in PASSED
+        for row in daily_runs
+    ):
+        return "A run starts by itself every day, without a person."
+    return "For now each run is started by hand. A daily run is planned."
+
+
+def run_part(run_time: str, days: list[str], starts: str) -> list[str]:
     first, last = min(days), max(days)
     span = first if first == last else f"{first} to {last}"
     return [
         (
             f"<p>Last run: {escape(run_time)}. Filing days read: {len(days)}, "
-            f"{escape(span)}. For now each run is started by hand. A daily run is "
-            "planned.</p>"
+            f"{escape(span)}. {escape(starts)}</p>"
         ),
     ]
 
@@ -441,6 +456,7 @@ def render(
     run_time: str,
     result: dict,
     check: dict,
+    starts: str,
 ) -> str:
     body = [
         "<header>",
@@ -449,7 +465,7 @@ def render(
         "</header>",
         "<main>",
         *intro_part(model_name, check),
-        *run_part(run_time, [count["day"] for count in counts]),
+        *run_part(run_time, [count["day"] for count in counts], starts),
         *rows_part(rows),
         *counts_part(counts),
         *accuracy_part(result, model_name),
@@ -468,6 +484,7 @@ def build_page(
     instructions_path: Path = INSTRUCTIONS_PATH,
     sample_path: Path = SAMPLE_PATH,
     labels_q_path: Path = LABELS_Q_PATH,
+    daily_run_log: Path = DAILY_RUN_LOG_PATH,
 ) -> str:
     measurement = read_measurement(
         data_folder, set_path, labels_path, instructions_path
@@ -487,6 +504,7 @@ def build_page(
         last_run(read_rows(Path(data_folder) / RUN_LOG_NAME)),
         accuracy(measurement, model),
         check,
+        how_runs_start(read_rows(daily_run_log)),
     )
 
 

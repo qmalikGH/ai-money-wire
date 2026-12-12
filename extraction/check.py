@@ -26,19 +26,19 @@ from collections import Counter
 from pathlib import Path
 
 from collector.check import seconds_within_runs
-from extraction.answer import cached_cut, day_filings
+from collector.files import CACHE_FOLDER as COLLECTOR_CACHE_FOLDER
+from collector.files import DATA_FOLDER as COLLECTOR_DATA_FOLDER
+from extraction.answer import cut_in_a_cache
 from extraction.files import (
     CACHE_FOLDER,
     DATA_FOLDER,
     INSTRUCTIONS_PATH,
-    REQUEST_LOG_NAME,
     RUN_LOG_NAME,
-    answers_path,
     read_prices,
     read_rows,
+    request_log_rows,
 )
 from extraction.report import (
-    DECEMBER_DAYS,
     chosen_model,
     model_results,
     read_measurement,
@@ -112,14 +112,31 @@ def models_to_measure(results: dict[str, dict]) -> list[str]:
     return ["haiku", "sonnet", "opus"]
 
 
+def waiting_filings(filings: list[dict], note_names: list[str]) -> set[str]:
+    """The fetched filings of every day for which a batch is noted as sent.
+
+    The name of a note ends in its day, for example "pending-haiku-2026-12-10".
+    Such a day is not complete yet: a filing of it may have no answer.
+    """
+    days = {name[-10:] for name in note_names}
+    return {
+        row["accession"]
+        for row in filings
+        if row["day"] in days and row["status"] == "fetched"
+    }
+
+
 def answers_complete(
-    accessions: list[str], rows: list[dict], model: str
+    accessions: list[str], rows: list[dict], model: str, may_wait=frozenset()
 ) -> tuple[bool, str]:
-    """Each filing has one answer from the model, or is failed with a reason."""
+    """Each filing has one answer from the model, or is failed with a reason.
+
+    A filing in `may_wait` may have no answer yet.
+    """
     of_model = [row for row in rows if row["model"] == model]
     counts = Counter(row["accession"] for row in of_model)
     listed = set(accessions)
-    missing = [a for a in accessions if a not in counts]
+    missing = [a for a in accessions if a not in counts and a not in may_wait]
     problems = []
     if missing:
         problems.append(f"{len(missing)} without an answer, the first {missing[0]}")
@@ -196,19 +213,23 @@ def quotes_follow_rules(files: dict[str, list[dict]]) -> tuple[bool, str]:
 
 
 def quotes_against_cut(
-    files: dict[str, list[dict]], cache_folder: Path = CACHE_FOLDER
+    files: dict[str, list[dict]],
+    cache_folder: Path = CACHE_FOLDER,
+    collector_cache: Path | None = None,
 ) -> tuple[bool | None, str]:
     """The document is in the cut, and the mark found or not found is right.
 
-    The result is None, not checked, when no cut of these answers is in the
-    cache any more.
+    The cut is read from the cache of the extraction, or from the Collector's,
+    which holds the filings of a daily run while it runs (spec 008). The
+    result is None, not checked, when no cut of these answers is in a cache
+    any more.
     """
     checked, not_cached, problems = 0, 0, []
     for name, rows in files.items():
         for row in rows:
             if row["quote_check"] not in ("found", "not found"):
                 continue
-            docs = cached_cut(cache_folder, row["accession"])
+            docs = cut_in_a_cache(row["accession"], (cache_folder, collector_cache))
             if docs is None:
                 not_cached += 1
                 continue
@@ -345,33 +366,57 @@ def main() -> int:
             )
         )
 
-    december = [
+    # Every filing day the Collector stored, not only the four of spec 004
+    of_days = [
         row
-        for row in read_rows(answers_path(DECEMBER_DAYS[0]))
+        for path in sorted(DATA_FOLDER.glob("answers-????-??.csv"))
+        for row in read_rows(path)
         if row["instructions"] == measurement["instructions"]
     ]
     chosen = chosen_model(model_result)
     if chosen:
-        accessions = [
-            filing["accession"] for day in DECEMBER_DAYS for filing in day_filings(day)
+        filings = [
+            row
+            for path in sorted(COLLECTOR_DATA_FOLDER.glob("filings-*.csv"))
+            for row in read_rows(path)
         ]
-        results.append(("4 December", answers_complete(accessions, december, chosen)))
+        accessions = [row["accession"] for row in filings if row["status"] == "fetched"]
+        # A batch that was sent and not answered yet is noted in the data
+        # folder. The filings of its day may have no answer yet.
+        notes = [path.stem for path in sorted(DATA_FOLDER.glob("pending-*.json"))]
+        waiting = waiting_filings(filings, notes)
+        results.append(
+            (
+                "4 the filing days",
+                answers_complete(accessions, of_days, chosen, may_wait=waiting),
+            )
+        )
+        if waiting:
+            results.append(
+                (
+                    "4 filings of days that wait for the answers of a batch",
+                    (True, f"{len(waiting)}"),
+                )
+            )
     else:
         results.append(
             (
-                "4 December",
+                "4 the filing days",
                 (
-                    not december,
+                    not of_days,
                     "no model chosen, "
-                    + (
-                        "no answers" if not december else f"but {len(december)} answers"
-                    ),
+                    + ("no answers" if not of_days else f"but {len(of_days)} answers"),
                 ),
             )
         )
 
     results.append(("5 quote rules", quotes_follow_rules(files)))
-    results.append(("5 quotes against the cut", quotes_against_cut(files)))
+    results.append(
+        (
+            "5 quotes against the cut",
+            quotes_against_cut(files, collector_cache=COLLECTOR_CACHE_FOLDER),
+        )
+    )
 
     paths = repository_files()
     results.append(
@@ -379,7 +424,7 @@ def main() -> int:
     )
     results.append(("6 no key for the API", no_api_keys(paths)))
 
-    request_log = read_rows(DATA_FOLDER / REQUEST_LOG_NAME)
+    request_log = request_log_rows(DATA_FOLDER)
     runs = read_rows(DATA_FOLDER / RUN_LOG_NAME)
     if request_log:
         results.append(("8 requests per run", requests_per_run(request_log)))

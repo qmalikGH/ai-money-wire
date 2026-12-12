@@ -4,7 +4,7 @@ The order in which AI Money Wire gets built. Each row below is one work package:
 
 This file is a plan, not a promise. It changes when we learn something. A package gets a detailed spec in `specs/` shortly before it starts.
 
-Status of this file: approved by Q on 2026-12-06, in package 002.
+Status of this file: approved by Q on 2026-12-06, in package 002. On 2026-12-12 Q decided to cut the twelve packages that were left into seven ("How the packages are cut").
 
 ## Where we stand
 
@@ -19,8 +19,8 @@ State on 2026-12-12. This section is updated at the end of every package.
 | 1 | 004 Extraction of one field | Done, on `main` since 2026-12-06 (pull request 12). Claude Haiku 5.5 passed T6 (22 of 25 "yes"), T7 (0 wrong "yes" of 288) and T8 (96.1 % of quotes found) and is the chosen model. It answered the 802 filings of 2026-12-01 to 12-04. The package cost 1.02 dollars. Results in `docs/extraction.md` |
 | 1 | 005 Page v0 | Done, on `main` since 2026-12-06. The page is online at `https://qmalikgh.github.io/ai-money-wire/`, published by the workflow "Page" from the public repository `ai-money-wire`: 19 rows (4 "yes", 15 "borderline"), the counts per filing day, the accuracy and the time of the last run. `python -m page.check` finds criteria 2 to 9 met, `python -m page.history` criteria 10 and 11. Criterion 12 was checked on 2026-12-07, in package 006: the page on the web is the committed file byte for byte, and the legal notice and the privacy notice answer. Not checked: Q's search for his street in both histories (criterion 13), which only Q can run |
 | 1 | 006 Corrections from the review | Done, on `main` since 2026-12-07 (pull request 3 of `ai-money-wire`). A review of packages 001 to 005 found no wrong number and no broken check, and a list of mistakes and weak spots. The package corrects those that need no new measurement (`specs/006-corrections-from-the-review.md`). The numbers files and the page are unchanged. After the merge was published, `curl -s https://qmalikgh.github.io/ai-money-wire/ | cmp - page/site/index.html` printed nothing (criterion 14) |
-| 1 | 007 Fresh sample and walkthrough | Built on the branch, not merged yet. On 2026-12-07 Q labelled 40 filings of December without seeing the model's answers: the 19 rows of the page and 21 of the model's "no". After a second look at the 16 filings where the two differed, he labels 1 of the 19 rows "no" (T9, band "0 to 4") and none of the 21 "no" as "yes" (T10, band "0"). With his first labels, T9 would be 12. The page shows both labels in each row and both numbers. Results in `docs/fresh-sample.md`. Q went through the seven stops of the walkthrough with Claude in the chat, from 2026-12-07 to 2026-12-12, and answered the question of each stop. His answers are in the section "Questions" of `docs/walkthrough.md` |
-| 1 | Schedule | Not started. Until then, every run is started by hand |
+| 1 | 007 Fresh sample and walkthrough | Done, on `main` since 2026-12-12 (pull request 4 of `ai-money-wire`). On 2026-12-07 Q labelled 40 filings of December without seeing the model's answers: the 19 rows of the page and 21 of the model's "no". After a second look at the 16 filings where the two differed, he labels 1 of the 19 rows "no" (T9, band "0 to 4") and none of the 21 "no" as "yes" (T10, band "0"). With his first labels, T9 would be 12. The page shows both labels in each row and both numbers. Results in `docs/fresh-sample.md`. Q went through the seven stops of the walkthrough with Claude in the chat, from 2026-12-07 to 2026-12-12, and answered the question of each stop. His answers are in the section "Questions" of `docs/walkthrough.md`. After the merge was published, the page on the web was the committed file byte for byte, and the four check programs passed |
+| 1 | 008 Schedule | Built and measured, not merged yet. Q approved the spec `specs/008-schedule.md`, its decisions and the plan on 2026-12-12 with one "yes". The check for names passed T11: it held back 30 of 30 invented sentences that name a person, and none of the 68 stored quotes. The rehearsal, a daily run in a cloud session on 2026-12-12, collected and answered 2026-12-07 to 12-11: 1,071 filings, 1,070 answered, 1 too long for the model, 16 new rows for the page, 1.01 dollars. The page now covers 9 filing days and shows 35 rows. `python -m daily.check` ends no line in "FAILED". After a review of the pull request, a run no longer asks again for an answer that failed for good, and it reads the batches that are paid for also at the budget. Open, after the merge: the first run on GitHub (criterion 15), and whether GitHub's schedule starts the runs, measured over seven days (T12). Results in `docs/schedule.md` |
 
 The pull requests named above are those of the private repository `AI-Money-Map`, which stays unchanged as the archive. Since the copy, the work happens in `ai-money-wire`.
 
@@ -73,12 +73,23 @@ What package 006 changed:
 - The repository has a README and the MIT licence.
 - Q allowed the address `qmalikgh.github.io` in the cloud environment. A cloud session can now compare the published page with the committed file.
 
+What package 008 found (details in `docs/schedule.md`):
+
+- Since 2026-12-07 the SEC puts out the daily index only sorted by company name. The first rehearsal run therefore found no filing. Q decided on 2026-12-12 that the Collector reads that file. On the four days stored before, it lists the same 802 filings.
+- A weekday without a daily index looks like a holiday to the run: it ends as "nothing new", and nothing warns. The next spec asks whether a run should fail when the last filing day it knows is several working days old.
+- One filing of 1,071 is too long for the model: 2.9 million tokens, where the model reads 1 million. It stands as failed, and no run asks for it again. The next spec asks whether such a filing is read in part.
+- A filing day cost 0.09 to 0.47 dollars, 0.20 on average. A few very long filings make most of the difference.
+- Two independent readings of the daily run found weak points before it ran once on GitHub: a batch paid twice after a failed check, a run that worked on an old commit, a refusal of the SEC that stopped later runs for a day. They are corrected, each with a test. A review of the pull request found two more: every run asked again for each failed answer, also for one that would fail the same way, and at the budget a run did not read the batches already paid for. They are corrected too, each with a test.
+
 Next steps:
 
-1. Q reads package 007 and opens the pull request, or tells Claude to open it. After the merge, Claude compares the page on the web with the committed file and sets the spec to done.
-2. The spec of "Schedule". Its run on GitHub needs the SEC contact string and a key for Anthropic's API as secrets of `ai-money-wire`. Secrets belong to a repository: the copy took none along from `AI-Money-Map`.
-3. Q revokes the key of package 004 in Anthropic's console, if not done yet. It is no longer in the cloud environment.
-4. Cloud sessions start with the repository `ai-money-wire`, in the cloud environment "ai-money-map", which can reach the SEC and, since 2026-12-07, the page.
+1. Q stores two secrets in the repository `ai-money-wire` (Settings, Secrets and variables, Actions): `ANTHROPIC_API_KEY`, a second key from Anthropic's console, and `SEC_USER_AGENT`, the contact string for the SEC. Secrets belong to a repository: the copy took none along from `AI-Money-Map`. If the console offers a monthly limit, Q sets it to 20 dollars.
+2. Q reads the pull request of package 008 and merges it.
+3. Claude starts the first run on GitHub through the API, or Q clicks "Run workflow" on the workflow "Daily run". Claude checks criterion 15: the run ends without a failure, its commit on `main` carries a no-reply address and changes only data, logs, the numbers file and the page, and the page on the web is the committed file.
+4. Seven days after the merge, Claude reads the log of the daily run and writes T12 into `docs/schedule.md`: on how many of the seven days a run started by the schedule before 17:00 UTC. With 7 of 7, GitHub's schedule stays. With fewer, a small package builds the timer outside GitHub.
+5. Q revokes the key of package 004 in Anthropic's console, if not done yet.
+6. Claude writes the spec of the next package, "Fields and their quality".
+7. Cloud sessions start with the repository `ai-money-wire`, in the cloud environment "ai-money-map", which can reach the SEC and the page. A session that needs the model finds its key in the variable `MONEY_MAP_API_KEY` of that environment.
 
 ## Principles
 
@@ -107,6 +118,19 @@ Found on 2026-12-06 by a web search, after Q pointed to it: "The AI money map: e
 
 Only packages with a spec have a number. Later packages get a number when their spec is written, so nothing has to be renumbered when the plan changes.
 
+### How the packages are cut
+
+Decided by Q on 2026-12-12, because the work moved too slowly: the twelve packages that were left became seven. Parts that belong together share a package: "Schedule", "Fields and their quality", "History and the ledger", "More sources", "Deals and company names", "Map and design", "Portfolio".
+
+What stays apart, because joining it would cost quality:
+
+- A measurement and the work that builds on its result. The history runs after the fields are measured, or it is paid for twice.
+- A threshold and its measurement. The threshold is decided first.
+
+The price of larger packages: a pull request holds more, and Q can look at less of it himself. The tests, the check programs and the measurements stay as they are.
+
+Decided on the same day: Claude enters the recommended choice for every decision into the draft of a spec and shows them in one list. Q approves the spec, its decisions and the plan with one "yes".
+
 ### Phase 0: Foundation
 
 | Package | Result |
@@ -124,16 +148,14 @@ Only packages with a spec have a number. Later packages get a number when their 
 | 005 Page v0 | Spec: `specs/005-page-v0.md`, approved on 2026-12-06. A public page, "AI Money Wire", on GitHub Pages: the answers "yes" and "borderline" with their quotes and links to the filings, the counts per filing day, the measured accuracy and the time of the last run. A program builds it from the files in this repository |
 | 006 Corrections from the review | Spec: `specs/006-corrections-from-the-review.md`, approved on 2026-12-07, built and merged on the same day (pull request 3). Sentences that say more than was checked, a label that the answer program throws away, a check that says "ok" without checking, the SEC client's memory of a refusal, and a README. No new measurement |
 | 007 Fresh sample and walkthrough | Spec: `specs/007-fresh-sample-and-walkthrough.md`, approved on 2026-12-07. Proposed by the review of 2026-12-06. Filings of December that Q labels in the browser, without seeing the model's answers: the rows of the page and filings drawn from the answers "no". The page then shows a number that a person checked. Decided by Q on 2026-12-07: the package also holds a walkthrough of the code and the whole project for Q. It must be short and in plain words, and it follows the main path from the SEC to the page, not every file |
-| Schedule | GitHub Actions runs the chain on every filing day. A timer outside GitHub starts it through GitHub's API, because GitHub's own schedule started no run in package 001, in the private repository `AI-Money-Map`. Q chose the timer built into Supabase, if no fix within GitHub is found. The log shows every run, also the ones that failed or found nothing. Each run looks back a few days, so a failed run leaves no gap. Its spec decides how often the page updates |
+| 008 Schedule | Spec: `specs/008-schedule.md`, approved on 2026-12-12. GitHub Actions runs the chain every day, at 07:23 and 13:23 UTC. GitHub's own schedule is tried first, in the public repository, and measured over seven days (T12). If it fails, a small package builds a timer outside GitHub, with Supabase, as Q chose on 2026-12-06. The log shows every run, also the ones that failed or found nothing. Each run looks back seven days, so a failed run leaves no gap. Before a quote is stored, the model is asked whether it names a person |
 
 ### Phase 2: Fields and quality
 
 | Package | Result |
 |---|---|
-| More fields | Who pays, who receives, kind of deal, amount, binding or not. Each field with its own quote |
-| Quality per field | Accuracy for each field, and the share of deals the run misses. Both are on the page, and both can be recomputed |
-| History | The same chain over the filings since January 2025 |
-| Comparison with the ledger | How many of the ledger's deals the run found, and where the ledger gives the date, how many days earlier |
+| Fields and their quality | Who pays, who receives, kind of deal, amount, binding or not. Each field with its own quote. In the same package: the accuracy for each field, and the share of deals the run misses. Both are on the page, and both can be recomputed. Until 2026-12-12 two packages, "More fields" and "Quality per field" |
+| History and the ledger | The same chain over the filings since January 2025. Then: how many of the ledger's deals the run found, and where the ledger gives the date, how many days earlier. It comes after the fields, so the history is paid for once. Until 2026-12-12 two packages, "History" and "Comparison with the ledger" |
 
 ### Phase 3: Widen the source
 
@@ -141,17 +163,14 @@ The order follows the numbers from package 001 and from the comparison with the 
 
 | Package | Result |
 |---|---|
-| Forms 6-K and 10-Q | Foreign companies, and deals that first appear in a quarterly report |
-| Company newsrooms | Press releases of large companies that file nothing for a deal. Stored are title, date, link and the extracted fields, not the full text |
+| More sources | The forms 6-K and 10-Q: foreign companies, and deals that first appear in a quarterly report. And the newsrooms of large companies that file nothing for a deal: stored are title, date, link and the extracted fields, not the full text. Until 2026-12-12 two packages, "Forms 6-K and 10-Q" and "Company newsrooms" |
 
 ### Phase 4: Deals and map
 
 | Package | Result |
 |---|---|
-| Deals | Filings that report the same deal are merged into one deal. The deal lists all its filings |
-| Company names | One name per company across all filings. The SEC's company number is the key where one exists |
-| Map | The map of money flows from the mock-up |
-| Design | The look of the page, from Q's mock-up. Until then the page is plain, as Q decided in spec 005 |
+| Deals and company names | Filings that report the same deal are merged into one deal. The deal lists all its filings. For that, one name per company across all filings: the SEC's company number is the key where one exists. Until 2026-12-12 two packages, "Deals" and "Company names" |
+| Map and design | The map of money flows and the look of the page, both from Q's mock-up. Until then the page is plain, as Q decided in spec 005. Until 2026-12-12 two packages, "Map" and "Design" |
 
 ### Phase 5: Finish
 
@@ -175,11 +194,7 @@ The chain stays the same for every later source: collect, read, check, publish. 
 
 ## Open decisions
 
-This one is Q's to make. It is asked in the spec named in the second column, as a question with options under "Decisions needed".
-
-| Decision | Asked in the spec of | Facts come from |
-|---|---|---|
-| How often the page updates: every filing day, or less often | "Schedule". Until then every run is started by hand | Real deals per filing day, measured in 002. December's answers in 004: 4 "yes" and 15 "borderline" on 4 filing days |
+None at the moment. The spec of the next package lists its own under "Decisions needed".
 
 ## Decisions made
 
@@ -190,6 +205,12 @@ This one is Q's to make. It is asked in the spec named in the second column, as 
 | Keyword filter, or read every filing of the source | On 2026-12-06 in spec 002: no keyword |
 | Storage: files in this repository, or a database such as Supabase | On 2026-12-06 in spec 003: files in this repository, one file of filings per month in `collector/data/`. The text of a filing is kept only in the ignored cache, and not beyond the package |
 | Whether Q labels 30 filings to check Claude's labels (threshold T5) | On 2026-12-06 in spec 002, after Claude's labels: no. Claude's labels are the reference of the labelled set. The rule was checked on Q's 15 labels of package 001 |
+| How often the page updates | On 2026-12-12 in spec 008: once per filing day. The workflow starts at 07:23 and 13:23 UTC, the second start is the reserve, and each run looks back seven days |
+| Which daily index the Collector reads | On 2026-12-12, in package 008: the one sorted by company name, `company.YYYYMMDD.idx`, for every day. Since 2026-12-07 the SEC puts out no other one |
+| What happens to a filing that is too long for the model | On 2026-12-12, in package 008: it stands as failed, with the reason, and the page counts it. Whether it is read in part is asked in the next spec |
+| Which failed answers are asked again | On 2026-12-12, in package 008: only those that failed for a reason that can go away by itself, such as a busy service or a batch that was not sent. A refusal, an answer cut off or not in the fixed form, or a request that is not valid, as for a filing that is too long, stays failed. The list is in `docs/schedule.md`, "How a run can end" |
+| What a run does at the budget | On 2026-12-12, in package 008: it still reads the batches that are paid for, with the check for names. It collects no day and sends no new batch |
+| Merging while the daily run works | On 2026-12-12: Q merges a pull request only while no daily run is queued or in progress. Before Claude says a pull request can be merged, it checks that with `gh api`. See "Git" in `CLAUDE.md` |
 | Where the scheduled run lives | On 2026-12-06, after package 001: the run stays on GitHub Actions, and a timer outside GitHub starts it through GitHub's API, the one built into Supabase, if no fix within GitHub is found. The spec of "Schedule" says how |
 | Language model and monthly budget | On 2026-12-06 in spec 004: only Claude models, through Anthropic's Batch API. Claude Haiku 5.5 is measured first. The cheapest model that passes T6 to T8 is chosen, if one month of it costs at most 25 dollars. The package may cost 60 dollars. Each place has a key of its own; in the cloud session it is an environment variable of the cloud environment. Package 004 measured it: Claude Haiku 5.5 passed and is the chosen model, at about 5 dollars a month |
 | Which answers the page shows | On 2026-12-06 in spec 005: "yes" and "borderline", each with its label, and only with a quote found word for word |
@@ -203,6 +224,7 @@ This one is Q's to make. It is asked in the spec named in the second column, as 
 | The licence of the repository | On 2026-12-06 in spec 006: the MIT licence for everything of ours, with the GitHub account as the holder of the rights. The copy of the ledger stays under CC BY 4.0 |
 | An answer whose quote has more than 30 words | On 2026-12-06 in spec 006: the label and the document are stored, the quote is not, and the answer is not asked again. In T8 it counts as a quote not found |
 | How long a refusal by the SEC is remembered | On 2026-12-06 in spec 006: 24 hours, through every request log of the project |
+| How the packages are cut, and how a spec is decided | On 2026-12-12: seven packages instead of twelve, and one "yes" for a spec, its decisions and its plan. See "How the packages are cut" |
 | The status of a spec merged with an open criterion | On 2026-12-06 in spec 006: "done", followed by the criteria not checked or not met |
 
 ## What we know so far

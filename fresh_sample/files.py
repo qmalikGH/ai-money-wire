@@ -53,6 +53,9 @@ SAMPLE_COLUMNS = [
     "group",
 ]
 # The groups of the sample, as the column "group" names them
+# The filing days the sample of spec 007 was drawn from
+SAMPLE_DAYS = ("2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04")
+
 ROW = "row"
 NO_WITH = "no with AI word"
 NO_WITHOUT = "no without AI word"

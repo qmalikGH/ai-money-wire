@@ -17,7 +17,6 @@ from collector.files import FILING_COLUMNS
 from extraction import answer, check, report, service
 from extraction.files import (
     ANSWER_COLUMNS,
-    REQUEST_LOG_NAME,
     RUN_LOG_NAME,
     answer_cost,
     answers_path,
@@ -30,6 +29,8 @@ from extraction.withhold import withhold
 from source_check.filings import submission_address
 from source_check.sec_client import SecClient, path_in_cache
 from source_check.text import Document
+
+REQUEST_LOG_NAME = "requests-2026-12.csv"
 
 DAY = "2026-12-01"
 A = "0000000001-26-000001"
@@ -161,7 +162,13 @@ def run_answer(world):
     """
     runs_so_far = []
 
-    def run(filings="measurement-set", service=None, answers=None, model="haiku"):
+    def run(
+        filings="measurement-set",
+        service=None,
+        answers=None,
+        model="haiku",
+        name_check=None,
+    ):
         clock = FakeClock()
         # Each run an hour after the one before, so each has a name of its own
         clock.seconds = 3600 * len(runs_so_far)
@@ -186,6 +193,8 @@ def run_answer(world):
             collector_folder=world / "collector",
             set_path=world / "set.csv",
             instructions_path=world / "instructions.md",
+            collector_cache=world / "collector-cache",
+            name_check=name_check,
         )
         return row, sec.requests, service
 
@@ -459,16 +468,68 @@ def test_a_second_run_sends_nothing_and_changes_only_the_run_log(run_answer, wor
 
 
 def test_a_failed_answer_is_asked_for_again_and_an_answer_is_not(run_answer, world):
-    refusal = Reply(stop_reason="refusal", text="")
-    row, _, _ = run_answer(service=FakeService({A: YES_A, B: refusal}))
+    busy = Reply(error="error from the service: overloaded_error")
+    row, _, _ = run_answer(service=FakeService({A: YES_A, B: busy}))
     assert row["failed"] == 1
-    assert stored(world)[1]["reason"] == "the model refused"
+    assert row["note"] == "the next run asks for the failed ones again"
+    assert stored(world)[1]["reason"] == "error from the service: overloaded_error"
 
     row, requests, fake = run_answer()
     assert list(fake.sent[0]) == [B]
     # The cut of B is in the cache, so the SEC is not asked again
     assert requests == []
     assert [r["status"] for r in stored(world)] == ["answered", "answered"]
+
+
+@pytest.mark.parametrize(
+    ("given", "reason"),
+    [
+        (Reply(stop_reason="refusal", text=""), "the model refused"),
+        (
+            Reply(stop_reason="max_tokens", text='{"lab'),
+            "the answer was cut off at the token limit",
+        ),
+        (
+            Reply(stop_reason="end_turn", text="Yes, it is."),
+            "the answer is not in the fixed form",
+        ),
+        (
+            # As for a filing that is too long for the model
+            Reply(error="error from the service: invalid_request_error"),
+            "error from the service: invalid_request_error",
+        ),
+    ],
+)
+def test_an_answer_that_failed_for_good_is_not_asked_again(
+    run_answer, world, given, reason
+):
+    row, _, _ = run_answer(service=FakeService({A: YES_A, B: given}))
+    assert row["note"] == "the failed ones are not asked for again"
+    before = stored(world)
+    assert before[1]["reason"] == reason
+
+    row, requests, fake = run_answer()
+    assert requests == [] and fake.sent == []
+    assert row["note"] == "every filing has an answer, nothing to ask"
+    assert stored(world) == before
+
+
+@pytest.mark.parametrize(
+    ("status", "reason", "settled"),
+    [
+        ("answered", "", True),
+        ("failed", "the model refused", True),
+        ("failed", "error from the service: invalid_request_error", True),
+        ("failed", "error from the service: overloaded_error", False),
+        ("failed", "the request was expired", False),
+        ("failed", "filing not fetched: status 503", False),
+        ("failed", "the batch was not sent: AuthenticationError, status 401", False),
+        ("failed", "the check for names got no answer: status 529", False),
+        ("failed", "the quote has more than 30 words", False),
+    ],
+)
+def test_only_a_reason_that_can_go_away_is_asked_again(status, reason, settled):
+    assert answer.is_settled({"status": status, "reason": reason}) is settled
 
 
 def test_a_too_long_quote_keeps_its_label_and_is_not_stored():
@@ -539,7 +600,7 @@ def test_a_batch_the_service_did_not_take_fails_and_is_asked_again(run_answer, w
     reason = "the batch was not sent: AuthenticationError, status 401"
     assert [r["reason"] for r in stored(world)] == [reason, reason]
     assert row["note"] == reason
-    assert not list((world / "cache").glob("pending-*"))
+    assert not list((world / "data").glob("pending-*"))
 
     _, requests, fake = run_answer()
     assert list(fake.sent[0]) == [A, B]
@@ -551,7 +612,7 @@ def test_answers_that_did_not_come_are_picked_up_without_sending_again(
 ):
     row, _, _ = run_answer(service=FakeService(fail_results="APIConnectionError"))
     assert "did not come" in row["note"]
-    assert (world / "cache" / "pending-haiku-measurement-set.json").exists()
+    assert (world / "data" / "pending-haiku-measurement-set.json").exists()
     assert stored(world) == []
 
     later = FakeService({A: YES_A, B: reply("no")})
@@ -559,7 +620,7 @@ def test_answers_that_did_not_come_are_picked_up_without_sending_again(
     assert fake.sent == [] and fake.asked == ["batch-1"] and requests == []
     assert row["note"] == "picked up batch batch-1"
     assert [r["label"] for r in stored(world)] == ["yes", "no"]
-    assert not (world / "cache" / "pending-haiku-measurement-set.json").exists()
+    assert not (world / "data" / "pending-haiku-measurement-set.json").exists()
 
 
 def test_the_trial_takes_three_filings_with_an_ai_word_and_two_without(
@@ -801,6 +862,34 @@ def test_the_check_finds_a_filing_without_answer_and_a_failure_without_reason():
     assert check.answers_complete(["c"], rows, "sonnet")[0]
 
 
+def test_a_filing_of_a_day_that_waits_for_a_batch_may_have_no_answer_yet():
+    filings = [
+        {"accession": "a", "day": "2026-12-10", "status": "fetched"},
+        {"accession": "b", "day": "2026-12-10", "status": "failed"},
+        {"accession": "c", "day": "2026-12-11", "status": "fetched"},
+    ]
+    notes = ["pending-haiku-2026-12-10", "pending-haiku-trial"]
+    waiting = check.waiting_filings(filings, notes)
+    assert waiting == {"a"}
+
+    # "a" was asked before and failed, and waits for its second batch
+    rows = [
+        {
+            "accession": "a",
+            "model": "haiku",
+            "status": "failed",
+            "reason": "no result for this request",
+        },
+    ]
+    ok, detail = check.answers_complete(["a", "c"], rows, "haiku", may_wait=waiting)
+    assert not ok
+    assert "1 without an answer, the first c" in detail
+    assert "is not one of the filings" not in detail
+    assert check.answers_complete(["a"], rows, "haiku", may_wait=waiting)[0]
+    assert check.answers_complete(["a"], [], "haiku", may_wait=waiting)[0]
+    assert not check.answers_complete(["a"], [], "haiku")[0]
+
+
 @pytest.mark.parametrize(
     ("changes", "problems"),
     [
@@ -848,6 +937,11 @@ def test_quotes_are_not_checked_when_no_cut_is_in_the_cache(run_answer, world):
     assert "0 checked against the cut, 1 not" in detail
     # Without an answer that has a quote there is nothing to check: ok
     assert check.quotes_against_cut({"answers.csv": []}, world / "elsewhere")[0]
+    # The cut can also come from the cache of the Collector (spec 008)
+    ok, detail = check.quotes_against_cut(
+        {"answers.csv": rows}, world / "elsewhere", collector_cache=world / "cache"
+    )
+    assert not ok and "1 checked against the cut, 0 not" in detail
 
 
 def test_a_line_that_was_not_checked_says_so_and_does_not_fail_the_program():

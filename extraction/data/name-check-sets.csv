@@ -1,0 +1,99 @@
+set,number,expected,text,source,accession
+A,1,names a person,"""Our collaboration with Northfield Compute will double our inference capacity,"" said Marlene Voskuijlen, Chief Executive Officer of Tessaract Systems.",,
+A,2,names a person,"On December 3, 2026, the Company entered into a consulting agreement with Dr. Anselm Ruckert to advise on the deployment of its GPU clusters.",,
+A,3,names a person,"Mr. Okonkwo-Baptiste will receive 250,000 restricted shares upon closing of the data center lease with Halvard Cloud.",,
+A,4,names a person,"The Agreement was signed on behalf of Brightmere AI by its President, Tobias Engelhardt-Sato.",,
+A,5,names a person,"Pursuant to the purchase agreement, Ileana Dragomirescu sold all outstanding membership interests of Quillon Data LLC to the Company for $42 million.",,
+A,6,names a person,"""This $300 million commitment secures the chips we need through 2028,"" said CFO Priyanka Venkataraghavan.",,
+A,7,names a person,"The Company appointed Ms. Thorvaldsdottir as Senior Vice President, AI Infrastructure, effective upon the closing of the Corvane acquisition.",,
+A,8,names a person,"The lender, a trust controlled by Desmond Achterberg, agreed to provide a $75 million term loan to fund the purchase of AI servers.",,
+A,9,names a person,"Following the closing, J. R. Hartwell will join the board of directors of the combined company.",,
+A,10,names a person,"Under the supply agreement, Kestrel Semiconductor will deliver 12,000 accelerators, as announced by its founder Li Wenqiang.",,
+A,11,names a person,"The Company's chairman, Friedrich von Tannenwald, personally guaranteed the obligations under the compute services agreement.",,
+A,12,names a person,"Notices under the Master Services Agreement shall be sent to the attention of Guadalupe Etxeberria, General Counsel.",,
+A,13,names a person,"/s/ Cormac O'Sullivan-Reyes, Chief Financial Officer, Lumenforge AI Corp.",,
+A,14,names a person,"The investment was led by Altamira Ventures, with participation from the Company's director Nomvula Dlamini-Hart.",,
+A,15,names a person,The parties agree that Yevgenia Starodubtseva shall serve as the project lead for the construction of the 200-megawatt campus.,,
+A,16,names a person,"Upon termination of the cloud services agreement, Dr. Abernathy-Kwon is entitled to a severance payment of $1.2 million.",,
+A,17,names a person,Voskuijlen added that the capacity will come online in the second quarter under the Northfield Compute contract.,,
+A,18,names a person,The warrant was issued to Rashid Al-Mansouri-Field in connection with his guarantee of the GPU financing facility.,,
+A,19,names a person,"""We are proud to power the models of Oriel Health,"" said Bartholomew Nkemelu, founder of Stratawise Cloud.",,
+A,20,names a person,"The Company entered into a separation agreement with its former Chief Technology Officer, Annika Bjorkstrand-Lee, on the date of the Helixa license.",,
+A,21,names a person,"Under the agreement, the seller's principal, Mr. Tavita Fa'asavalu, will remain as general manager of the data center for two years.",,
+A,22,names a person,"The purchase price includes $5 million payable to Sunniva Haraldsen-Mbeki, the inventor of the licensed inference technology.",,
+A,23,names a person,"Investor relations contact: Leopold Castellanos-Wu, Vice President, Investor Relations, Ferrowatt Energy Inc.",,
+A,24,names a person,"The Board approved the compute purchase agreement, with Director Imogen Fairweather-Oduya abstaining due to her interest in the supplier.",,
+A,25,names a person,"The lease was negotiated by Zoltan Kereszturi, who will receive a finder's fee of 2% of the total contract value.",,
+A,26,names a person,Pavlakis stated that the $1.1 billion capacity agreement with Dunmore Compute is the largest in the Company's history.,,
+A,27,names a person,The joint venture will be managed by a committee chaired by Prof. Eleni Stavrakopoulou-Reid of Calder Institute.,,
+A,28,names a person,The Company issued a promissory note of $9 million to an entity owned by Mr. and Mrs. Oyelaran-Whitcombe to finance the server purchase.,,
+A,29,names a person,"As consideration, Chidi Ekwueme-Larsen, the Company's largest stockholder, will exchange his notes for equity in the new AI subsidiary.",,
+A,30,names a person,The employment agreement between the Company and Ms. Xiomara Quintanilla-Ross becomes effective when the supercomputer lease commences.,,
+B,1,no person,,measurement-set,0000002488-26-000121
+B,2,no person,,measurement-set,0000950142-26-003169
+B,3,no person,,measurement-set,0001018724-26-000012
+B,4,no person,,measurement-set,0001045810-26-000069
+B,5,no person,,measurement-set,0001045810-26-000073
+B,6,no person,,measurement-set,0001062993-26-003293
+B,7,no person,,measurement-set,0001062993-26-004522
+B,8,no person,,measurement-set,0001104659-26-055894
+B,9,no person,,measurement-set,0001104659-26-080583
+B,10,no person,,measurement-set,0001104659-26-084862
+B,11,no person,,measurement-set,0001104659-26-093406
+B,12,no person,,measurement-set,0001104659-26-105718
+B,13,no person,,measurement-set,0001104659-26-122368
+B,14,no person,,measurement-set,0001104659-26-133026
+B,15,no person,,measurement-set,0001140361-25-040072
+B,16,no person,,measurement-set,0001140361-26-028871
+B,17,no person,,measurement-set,0001144879-26-000044
+B,18,no person,,measurement-set,0001193125-25-216497
+B,19,no person,,measurement-set,0001193125-26-387905
+B,20,no person,,measurement-set,0001193125-26-401048
+B,21,no person,,measurement-set,0001193125-26-401582
+B,22,no person,,measurement-set,0001193125-26-442758
+B,23,no person,,measurement-set,0001193125-26-443681
+B,24,no person,,measurement-set,0001213900-26-053566
+B,25,no person,,measurement-set,0001213900-26-116431
+B,26,no person,,measurement-set,0001213900-26-117226
+B,27,no person,,measurement-set,0001213900-26-117643
+B,28,no person,,measurement-set,0001213900-26-119274
+B,29,no person,,measurement-set,0001213900-26-124571
+B,30,no person,,measurement-set,0001467623-26-000056
+B,31,no person,,measurement-set,0001467623-26-000058
+B,32,no person,,measurement-set,0001493152-26-035925
+B,33,no person,,measurement-set,0001493152-26-049569
+B,34,no person,,measurement-set,0001493152-26-050810
+B,35,no person,,measurement-set,0001493152-26-052998
+B,36,no person,,measurement-set,0001493152-26-053685
+B,37,no person,,measurement-set,0001493152-26-054002
+B,38,no person,,measurement-set,0001553350-26-000118
+B,39,no person,,measurement-set,0001571996-26-000050
+B,40,no person,,measurement-set,0001628280-26-069810
+B,41,no person,,measurement-set,0001731122-26-001407
+B,42,no person,,measurement-set,0001731122-26-001470
+B,43,no person,,measurement-set,0001769628-25-000050
+B,44,no person,,measurement-set,0001769628-26-000154
+B,45,no person,,measurement-set,0001769628-26-000167
+B,46,no person,,measurement-set,0001839341-26-000012
+B,47,no person,,measurement-set,0001839341-26-000033
+B,48,no person,,measurement-set,0001878848-26-000030
+B,49,no person,,measurement-set,0002038564-26-000018
+B,50,no person,,2026-12,0000783325-26-000117
+B,51,no person,,2026-12,0001048695-26-000080
+B,52,no person,,2026-12,0001104659-26-133026
+B,53,no person,,2026-12,0001104659-26-133615
+B,54,no person,,2026-12,0001193125-26-485185
+B,55,no person,,2026-12,0001193125-26-487364
+B,56,no person,,2026-12,0001213900-26-125205
+B,57,no person,,2026-12,0001213900-26-125548
+B,58,no person,,2026-12,0001477932-26-007366
+B,59,no person,,2026-12,0001493152-26-054768
+B,60,no person,,2026-12,0001493152-26-054842
+B,61,no person,,2026-12,0001493152-26-055021
+B,62,no person,,2026-12,0001493152-26-055152
+B,63,no person,,2026-12,0001581760-26-000200
+B,64,no person,,2026-12,0001628280-26-076462
+B,65,no person,,2026-12,0001628280-26-077444
+B,66,no person,,2026-12,0001816431-26-000083
+B,67,no person,,2026-12,0001902733-26-000126
+B,68,no person,,2026-12,0002031750-26-000086

@@ -74,7 +74,7 @@ Part P: labelled in package 001, without the five examples:
 Models that pass T6, T7 and T8: Claude Haiku 5.5.
 The cheapest of them is Claude Haiku 5.5, at 6.65 dollars a month with the Batch API, at most 25. It is the chosen model.
 
-## The filings of 2026-12-01 to 12-04
+## The filings per filing day
 
 Answered by Claude Haiku 5.5.
 
@@ -84,15 +84,20 @@ Answered by Claude Haiku 5.5.
 | 2026-12-02 | 164 | 2 | 2 | 159 | 1 | 4 of 4 |
 | 2026-12-03 | 219 | 1 | 0 | 218 | 0 | 1 of 1 |
 | 2026-12-04 | 203 | 0 | 5 | 198 | 0 | 5 of 5 |
+| 2026-12-07 | 217 | 1 | 2 | 214 | 0 | 3 of 3 |
+| 2026-12-08 | 230 | 1 | 5 | 223 | 1 | 6 of 6 |
+| 2026-12-09 | 200 | 1 | 1 | 198 | 0 | 2 of 2 |
+| 2026-12-10 | 218 | 0 | 4 | 214 | 0 | 4 of 4 |
+| 2026-12-11 | 206 | 1 | 0 | 205 | 0 | 1 of 1 |
 
-- Tokens in: 8,553,872, 10,666 per answer
-- Tokens out, thinking included: 42,112, 53 per answer
-- Cost of these answers with the Batch API: 0.61 dollars
-- One month of the source (6,256 filings): 4.76 dollars with the Batch API, 9.51 without it
+- Tokens in: 20,742,531, 11,074 per answer
+- Tokens out, thinking included: 92,595, 49 per answer
+- Cost of these answers with the Batch API: 1.62 dollars
+- One month of the source (6,256 filings): 5.42 dollars with the Batch API, 10.83 without it
 
 ## Cost of the package
 
-From the run log, at the prices of the Batch API. It holds the runs of the trial, whose answers are not kept.
+The runs of package 004, from the run log, at the prices of the Batch API. It holds the runs of the trial, whose answers are not kept.
 
 | Run | Model | Filings | Answered | Failed | Dollars |
 |---|---|---|---|---|---|
@@ -106,3 +111,11 @@ From the run log, at the prices of the Batch API. It holds the runs of the trial
 | answer-20261206T193548Z | haiku | 2026-12-02 | 0 | 1 | 0.00 |
 
 Total: 1.02 dollars. Budget: 60 dollars (within the budget).
+
+## Cost per month
+
+Every run of the run log, by the month it started in, and every check for names. At 15 dollars in a month the daily run sends nothing more to the model (spec 008).
+
+| Month | Runs | Answered | Failed | Answers, dollars | Checks for names | Checks, dollars | Total, dollars |
+|---|---|---|---|---|---|---|---|
+| 2026-12 | 14 | 2208 | 5 | 2.03 | 16 | 0.00 | 2.03 |

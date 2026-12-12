@@ -18,16 +18,22 @@ What a run does:
 
 1. It reads the instructions and their checksum.
 2. It leaves out every filing that has an answer from this model with these
-   instructions. A failed answer is asked for again.
-3. It fetches the cut of each remaining filing from the SEC, or reads it from
-   extraction/cache/cuts. The complete submission is deleted at once, as the
-   Collector does. The cut stays in the cache until the package is done.
+   instructions. A failed answer is asked for again only if it failed for a
+   reason that can go away by itself (ASKED_AGAIN below).
+3. It reads the cut of each remaining filing from the cache: its own, or
+   the Collector's, which stored the cut when it fetched the filing (spec
+   008). Only a cut that is in neither is fetched from the SEC. The complete
+   submission is deleted at once, as the Collector does.
 4. It sends all requests in one batch and waits for the answers. A batch
    whose run stopped before the answers came is picked up by the next run
-   for the same model and filings, and not sent again. If the service does
-   not take the batch, each of its filings fails with the reason, and the
-   next run asks again.
-5. It checks each answer, stores it, and adds one row to the run log.
+   for the same model and filings, and not sent again: the batch is noted
+   in a file in extraction/data until its answers are stored. If the
+   service does not take the batch, each of its filings fails with the
+   reason, and the next run asks again.
+5. It checks each answer. For a filing day, it then asks the model whether
+   the quote names a person (extraction/names.py). A quote that does is not
+   stored. If that check gets no answer, the filing fails and is asked again.
+6. It stores the answers and adds one row to the run log.
 
 An answer is checked like this. A refusal, an answer cut off at the token
 limit, an error, or an answer not in the fixed form fails. So does a "yes"
@@ -44,8 +50,9 @@ from datetime import date
 from pathlib import Path
 
 from collector.collect import check_submission
+from collector.files import CACHE_FOLDER as COLLECTOR_CACHE_FOLDER
 from collector.files import DATA_FOLDER as COLLECTOR_DATA_FOLDER
-from collector.files import month_path
+from collector.files import cached_cut, month_path, store_cut
 from extraction.files import (
     ANSWER_COLUMNS,
     DATA_FOLDER,
@@ -61,6 +68,7 @@ from extraction.files import (
     sec_client,
     write_rows,
 )
+from extraction.names import NameCheck, NameService
 from extraction.service import (
     BatchService,
     KeyMissing,
@@ -100,6 +108,35 @@ TRIAL_DAY = "2026-12-01"
 TRIAL_WITH_AI_WORD = 3
 TRIAL_WITHOUT_AI_WORD = 2
 
+# The failed answers that a later run asks for again, by how their reason
+# starts (decided by Q on 2026-12-12). Each failed for a reason that can go
+# away by itself: nothing reached the model, no answer came back, or the
+# service was busy. Every other failed answer stays as it is: the model
+# refused, cut its answer off or broke the fixed form, or the request was not
+# valid, as for a filing that is too long for the model. Asked again, it
+# would cost the same and end the same.
+ASKED_AGAIN = (
+    "the batch was not sent:",
+    "no result for this request",
+    "filing not fetched:",
+    "the check for names got no answer:",
+    "the request was canceled",
+    "the request was expired",
+    "error from the service: overloaded_error",
+    "error from the service: api_error",
+    "error from the service: rate_limit_error",
+    # A reason from before spec 006. Since then such an answer keeps its
+    # label, so asked again it ends otherwise.
+    "the quote has more than 30 words",
+)
+
+
+def is_settled(row: dict) -> bool:
+    """True if a stored answer is not asked for again: answered, or failed for good."""
+    if row["status"] == "answered":
+        return True
+    return not row["reason"].startswith(ASKED_AGAIN)
+
 
 # The filings
 
@@ -126,11 +163,13 @@ def day_filings(day: str, collector_folder: Path = COLLECTOR_DATA_FOLDER) -> lis
     )
 
 
-def trial_filings(client: SecClient, day_rows: list[dict]) -> list[dict]:
+def trial_filings(
+    client: SecClient, day_rows: list[dict], collector_cache: Path | None = None
+) -> list[dict]:
     """The first three filings with an AI word in the cut, and the first two without."""
     with_word, without_word = [], []
     for filing in day_rows:
-        docs, reason = cut_of(client, filing)
+        docs, reason = cut_of(client, filing, collector_cache)
         if reason:
             continue
         if holds_ai_word("\n".join(d.text for d in docs)):
@@ -145,24 +184,31 @@ def trial_filings(client: SecClient, day_rows: list[dict]) -> list[dict]:
     return with_word + without_word
 
 
-# The cut of a filing, kept in the cache while the package runs
+# The cut of a filing, kept in a cache while the package runs
 
 
-def cut_path(cache_folder: Path, accession: str) -> Path:
-    return Path(cache_folder) / "cuts" / f"{accession}.json"
+def cut_in_a_cache(
+    accession: str, cache_folders: tuple[Path | None, ...]
+) -> list[Document] | None:
+    """The cut from the first of these caches that holds it."""
+    for folder in cache_folders:
+        if folder is None:
+            continue
+        docs = cached_cut(folder, accession)
+        if docs is not None:
+            return docs
+    return None
 
 
-def cached_cut(cache_folder: Path, accession: str) -> list[Document] | None:
-    path = cut_path(cache_folder, accession)
-    if not path.exists():
-        return None
-    return [Document(**doc) for doc in json.loads(path.read_text())]
+def cut_of(
+    client: SecClient, filing: dict, collector_cache: Path | None = None
+) -> tuple[list[Document], str]:
+    """The cut of a filing from a cache, or else from the SEC. No reason: it worked.
 
-
-def cut_of(client: SecClient, filing: dict) -> tuple[list[Document], str]:
-    """The cut of a filing from the cache, or else from the SEC. No reason: it worked."""
+    The caches are the client's own and the Collector's.
+    """
     accession = filing["accession"]
-    docs = cached_cut(client.cache_folder, accession)
+    docs = cut_in_a_cache(accession, (client.cache_folder, collector_cache))
     if docs is not None:
         return docs, ""
 
@@ -179,9 +225,7 @@ def cut_of(client: SecClient, filing: dict) -> tuple[list[Document], str]:
     if reason:
         return [], reason
 
-    path = cut_path(client.cache_folder, accession)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps([doc.__dict__ for doc in docs]))
+    store_cut(client.cache_folder, accession, docs)
     return docs, ""
 
 
@@ -261,11 +305,48 @@ def failed_without_request(accession: str, model: str, instructions: str, reason
     return answer_row(accession, model, instructions, Reply(error=reason), [])
 
 
-# A batch that was sent, kept until its answers are stored
+def names_a_quote(reply: Reply) -> bool:
+    """True if the reply holds a "yes" or a "borderline", so its cut is needed."""
+    try:
+        answer = json.loads(reply.text)
+    except json.JSONDecodeError:
+        return False
+    return isinstance(answer, dict) and answer.get("label") in ("yes", "borderline")
 
 
-def pending_path(cache_folder: Path, model: str, filings: str) -> Path:
-    return Path(cache_folder) / f"pending-{model}-{filings}.json"
+def checked_for_names(row: dict, name_check) -> dict:
+    """The row after the check for names (spec 008). A row without a quote stays.
+
+    A quote that does not pass is not stored: the answer keeps its label and
+    its document. If the check got no answer, the whole answer fails, so the
+    next run asks again and no quote is lost or stored unchecked.
+    """
+    if name_check is None or not row["quote"]:
+        return row
+    try:
+        passes = name_check.passes(row["accession"], row["quote"])
+    except ServiceFailed as problem:
+        return {
+            **row,
+            "status": "failed",
+            "reason": f"the check for names got no answer: {problem}",
+            "label": "",
+            "quote": "",
+            "document": "",
+            "quote_check": "",
+        }
+    if passes:
+        return row
+    return {**row, "quote": "", "quote_check": "names a person"}
+
+
+# A batch that was sent, noted until its answers are stored. The note is in
+# the data folder and is committed with it: a machine at GitHub is gone after
+# the run, and its cache with it (spec 008).
+
+
+def pending_path(data_folder: Path, model: str, filings: str) -> Path:
+    return Path(data_folder) / f"pending-{model}-{filings}.json"
 
 
 # A run
@@ -280,8 +361,19 @@ def answer_run(
     collector_folder: Path = COLLECTOR_DATA_FOLDER,
     set_path: Path = SET_PATH,
     instructions_path: Path = INSTRUCTIONS_PATH,
+    collector_cache: Path | None = COLLECTOR_CACHE_FOLDER,
+    name_check=None,
+    read_notes: dict | None = None,
 ) -> dict:
-    """Answers the filings named by `filings`. Returns the row it added to the run log."""
+    """Answers the filings named by `filings`. Returns the row it added to the run log.
+
+    With a `name_check`, every quote is checked for names before it is stored.
+    Into `read_notes` goes the note of a batch whose answers this run read,
+    by its path. The daily run puts such a note back when it has to take the
+    answers back, so the batch is read again and not paid for again. If two
+    batches of one day are read, the note of the first one is kept: the
+    first batch holds the filings of the day, the second the few that came later.
+    """
     instructions = Path(instructions_path).read_text()
     instructions_checksum = checksum(instructions)
     cache = client.cache_folder
@@ -291,21 +383,23 @@ def answer_run(
     if filings == "measurement-set":
         listed = measurement_set(set_path)
     elif filings == "trial":
-        listed = trial_filings(client, day_filings(TRIAL_DAY, collector_folder))
+        listed = trial_filings(
+            client, day_filings(TRIAL_DAY, collector_folder), collector_cache
+        )
     else:
         listed = day_filings(filings, collector_folder)
 
-    answered_before = {
+    settled_before = {
         row["accession"]
         for row in stored
         if row["model"] == model
         and row["instructions"] == instructions_checksum
-        and row["status"] == "answered"
+        and is_settled(row)
     }
-    to_answer = [f for f in listed if f["accession"] not in answered_before]
+    to_answer = [f for f in listed if f["accession"] not in settled_before]
 
     new_rows = []
-    pending = pending_path(cache, model, filings)
+    pending = pending_path(data_folder, model, filings)
     if pending.exists():
         sent = json.loads(pending.read_text())
         if sent["instructions"] != instructions_checksum:
@@ -317,7 +411,7 @@ def answer_run(
         for filing in to_answer:
             accession = filing["accession"]
             try:
-                docs, reason = cut_of(client, filing)
+                docs, reason = cut_of(client, filing, collector_cache)
             except RunEnded as stop:
                 docs, reason = [], f"filing not fetched: {stop}"
             if reason:
@@ -356,25 +450,33 @@ def answer_run(
                 )
 
     replies = {}
+    answers_came = False
     if batch_id:
         try:
             replies = service.results(batch_id)
         except ServiceFailed as problem:
-            # The batch was sent and is paid for. Its file stays in the cache,
-            # so the next run picks it up and does not send it again.
+            # The batch was sent and is paid for. Its note stays in the data
+            # folder, so the next run picks it up and does not send it again.
             note = (
                 f"the answers of batch {batch_id} did not come: {problem}. "
                 "The next run picks the batch up"
             )
             sent_accessions = []
         else:
-            pending.unlink()
+            answers_came = True
+    by_accession = {filing["accession"]: filing for filing in listed}
     for accession in sent_accessions:
         reply = replies.get(accession, Reply(error="no result for this request"))
-        docs = cached_cut(cache, accession) or []
-        new_rows.append(
-            answer_row(accession, model, instructions_checksum, reply, docs)
-        )
+        docs = cut_in_a_cache(accession, (cache, collector_cache))
+        if docs is None and names_a_quote(reply) and accession in by_accession:
+            # The batch comes from an earlier run whose cache is gone. The
+            # quote can only be checked against the cut, so it is fetched again.
+            try:
+                docs, _ = cut_of(client, by_accession[accession], collector_cache)
+            except RunEnded:
+                docs = None
+        row = answer_row(accession, model, instructions_checksum, reply, docs or [])
+        new_rows.append(checked_for_names(row, name_check))
 
     replaced = {(row["accession"], model, instructions_checksum) for row in new_rows}
     kept = [
@@ -388,6 +490,11 @@ def answer_run(
     )
     if new_rows or not path.exists():
         write_rows(all_rows, path, ANSWER_COLUMNS)
+    if answers_came:
+        # Only now, with the answers stored, the note of the batch goes
+        if read_notes is not None:
+            read_notes.setdefault(pending, pending.read_bytes())
+        pending.unlink()
 
     answered = sum(row["status"] == "answered" for row in new_rows)
     failed = sum(row["status"] == "failed" for row in new_rows)
@@ -396,8 +503,10 @@ def answer_run(
             note = "no filings to answer"
         elif not new_rows:
             note = "every filing has an answer, nothing to ask"
-        elif failed:
+        elif any(not is_settled(row) for row in new_rows):
             note = "the next run asks for the failed ones again"
+        elif failed:
+            note = "the failed ones are not asked for again"
         else:
             note = "all answered"
     row = {
@@ -453,14 +562,17 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     client = sec_client("answer", contact_string)
-    run = answer_run(model, filings, client, BatchService())
+    # The quotes of a filing day go to the page, so they are checked for names
+    is_a_day = filings not in ("trial", "measurement-set")
+    name_check = NameCheck(NameService(), client.run) if is_a_day else None
+    run = answer_run(model, filings, client, BatchService(), name_check=name_check)
     print(
         f"Run {run['run']}: {model}, {filings}, {run['listed']} listed, "
         f"{run['answered']} answered, {run['failed']} failed, "
         f"{run['sec_requests']} requests to the SEC, {run['tokens_in']} tokens in, "
         f"{run['tokens_out']} tokens out, {run['cost']} dollars. {run['note']}"
     )
-    waiting = pending_path(client.cache_folder, model, filings).exists()
+    waiting = pending_path(DATA_FOLDER, model, filings).exists()
     return 0 if run["listed"] and not run["failed"] and not waiting else 1
 
 

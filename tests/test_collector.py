@@ -13,7 +13,6 @@ from conftest import CONTACT_STRING, FakeClock
 from collector import check, collect
 from collector.files import (
     FILING_COLUMNS,
-    REQUEST_LOG_NAME,
     RUN_LOG_NAME,
     read_rows,
     write_rows,
@@ -28,19 +27,21 @@ A = "0000000001-26-000001"
 B = "0000000002-26-000002"
 C = "0000000003-26-000003"
 
+REQUEST_LOG_NAME = "requests-2026-12.csv"
+
 
 def index_line(form, company, cik, accession, day=DAY):
     stamp = day.replace("-", "")
     return (
-        f"{form:<12}{company:<62}{cik:<12}{stamp:<12}edgar/data/{cik}/{accession}.txt"
+        f"{company:<62}{form:<12}{cik:<12}{stamp:<12}edgar/data/{cik}/{accession}.txt"
     )
 
 
 DAILY_INDEX = "\n".join(
     [
-        "Description:           Daily Index of EDGAR Dissemination Feed by Form Type",
+        "Description:           Daily Index of EDGAR Dissemination Feed by Company Name",
         "",
-        f"{'Form Type':<12}{'Company Name':<62}{'CIK':<12}{'Date Filed':<12}File Name",
+        f"{'Company Name':<62}{'Form Type':<12}{'CIK':<12}{'Date Filed':<12}File Name",
         "-" * 140,
         index_line("10-Q", "Other Corp", "9", "0000000009-26-000009"),
         index_line("8-K", "Alpha Holdings, Inc.", "1", A),
@@ -54,7 +55,7 @@ DAILY_INDEX = "\n".join(
 
 
 def listing(*days):
-    names = [f"form.{day.replace('-', '')}.idx" for day in days] + ["index.json"]
+    names = [f"company.{day.replace('-', '')}.idx" for day in days] + ["index.json"]
     return json.dumps({"directory": {"item": [{"name": n} for n in names]}}).encode()
 
 
@@ -150,7 +151,7 @@ def test_a_day_before_december_not_over_yet_or_in_another_form_is_refused(day):
 
 def test_the_daily_index_is_in_the_folder_of_its_quarter():
     assert collect.daily_index_address("2026-12-01") == (
-        "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/form.20261201.idx"
+        "https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/company.20261201.idx"
     )
     assert collect.listing_address("2027-01-04") == (
         "https://www.sec.gov/Archives/edgar/daily-index/2027/QTR1/index.json"
@@ -350,6 +351,25 @@ def test_a_day_matches_its_index_only_with_every_filing_once():
 def test_the_check_reads_the_index_on_its_own_like_the_collector():
     listed = [f["accession"] for f in collect.listed_filings(DAY, DAILY_INDEX)]
     assert check.index_accessions(DAY, DAILY_INDEX) == set(listed)
+
+
+def test_a_company_name_that_holds_a_form_is_no_filing_of_that_form():
+    # The name of a company may hold "8-K". Only the form before the CIK counts
+    line = index_line("10-Q", "Form 8-K Services Corp", "9", A)
+    assert check.index_accessions(DAY, line) == set()
+    with pytest.raises(ValueError):
+        collect.listed_filings(DAY, line)
+    both = line + "\n" + index_line("8-K", "8-K Filing Agents 8-K Inc", "2", B)
+    assert check.index_accessions(DAY, both) == {B}
+    assert collect.listed_filings(DAY, both) == [
+        {
+            "day": DAY,
+            "accession": B,
+            "form": "8-K",
+            "cik": "2",
+            "company": "8-K Filing Agents 8-K Inc",
+        }
+    ]
 
 
 def test_a_filing_stored_on_two_days_is_found():

@@ -25,6 +25,9 @@ MAX_TOKENS = 16000
 EFFORT = "medium"
 # How long to wait between two looks at a batch that is not done yet
 WAIT_SECONDS = 30
+# How long the daily run waits for a batch before it ends as "waiting"
+# (spec 008, "Other decisions"). The next run reads the answers.
+DAILY_WAIT_SECONDS = 120 * 60
 
 # The fixed form of an answer. The service makes the model answer in it.
 ANSWER_SCHEMA = {
@@ -120,9 +123,13 @@ def reply_of(result) -> Reply:
 class BatchService:
     """Sends requests through the Batch API and waits for their answers."""
 
-    def __init__(self, client=None, sleep=time.sleep):
+    def __init__(self, client=None, sleep=time.sleep, max_wait_seconds=None):
         self.client = client or anthropic.Anthropic()
         self.sleep = sleep
+        # Without a limit, a run waits until the batch has ended. The limit
+        # counts for all batches of a run together.
+        self.max_wait_seconds = max_wait_seconds
+        self.waited = 0
 
     def create(self, requests: dict[str, dict]) -> str:
         """Sends one batch. The keys of `requests` come back with the answers."""
@@ -144,6 +151,14 @@ class BatchService:
                 batch = self.client.messages.batches.retrieve(batch_id)
                 if batch.processing_status == "ended":
                     break
+                if (
+                    self.max_wait_seconds is not None
+                    and self.waited >= self.max_wait_seconds
+                ):
+                    raise ServiceFailed(
+                        f"not ended after {self.waited // 60} minutes of waiting"
+                    )
+                self.waited += WAIT_SECONDS
                 counts = batch.request_counts
                 print(
                     f"Batch {batch_id}: {counts.processing} processing, "

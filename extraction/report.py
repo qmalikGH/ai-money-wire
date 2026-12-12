@@ -18,12 +18,14 @@ from extraction.files import (
     INSTRUCTIONS_PATH,
     MEASUREMENT_SET_NAME,
     MODELS,
+    MONTHLY_BUDGET,
+    NAME_CHECK_LOG_NAME,
     RUN_LOG_NAME,
     answer_cost,
-    answers_path,
     checksum,
     read_prices,
     read_rows,
+    run_month,
 )
 from labelled_set.files import LABELS_CLAUDE_PATH, SET_PATH
 from source_check.report import percent, wilson_interval
@@ -46,7 +48,9 @@ T7_AT_MOST = 3
 T8_AT_LEAST = 0.95
 MONTHLY_CEILING = 25
 PACKAGE_BUDGET = 60
-DECEMBER_DAYS = ("2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04")
+# The last day on which a run of package 004 started. Later runs are daily
+# runs (spec 008) and count towards the month, not towards that package.
+PACKAGE_004_UNTIL = "20261206"
 
 
 def dollars(value: float) -> str:
@@ -274,14 +278,15 @@ def choice_part(results: dict[str, dict]) -> list[str]:
     return lines + [""]
 
 
-def december_part(rows: list[dict], days: dict[str, str], prices: dict) -> list[str]:
-    """The answers for the filings the Collector stored for 2026-12-01 to 12-04."""
-    lines = ["## The filings of 2026-12-01 to 12-04", ""]
-    december = [row for row in rows if days.get(row["accession"]) in DECEMBER_DAYS]
-    if not december:
+def days_part(rows: list[dict], days: dict[str, str], prices: dict) -> list[str]:
+    """The answers for the filings the Collector stored, one row per filing day."""
+    lines = ["## The filings per filing day", ""]
+    collected = [row for row in rows if row["accession"] in days]
+    if not collected:
         return lines + ["No answers yet.", ""]
+    filing_days = sorted({days[row["accession"]] for row in collected})
     for model in MODELS:
-        of_model = [row for row in december if row["model"] == model]
+        of_model = [row for row in collected if row["model"] == model]
         if not of_model:
             continue
         lines += [
@@ -290,7 +295,7 @@ def december_part(rows: list[dict], days: dict[str, str], prices: dict) -> list[
             "| Filing day | Filings | yes | borderline | no | Failed | Quotes found |",
             "|---|---|---|---|---|---|---|",
         ]
-        for day in DECEMBER_DAYS:
+        for day in filing_days:
             of_day = [row for row in of_model if days[row["accession"]] == day]
             labels = Counter(answer_labels(of_day).values())
             quoted = [row for row in of_day if row["quote_check"]]
@@ -303,15 +308,21 @@ def december_part(rows: list[dict], days: dict[str, str], prices: dict) -> list[
     return lines
 
 
+def run_day(run: str) -> str:
+    """The day a run started, as in its name. "answer-20261206T184622Z" gives "20261206"."""
+    return run.rsplit("-", 1)[-1][:8]
+
+
 def runs_part(runs: list[dict]) -> list[str]:
-    """What every run cost, from the run log, the trial included."""
+    """What every run of package 004 cost, from the run log, the trial included."""
+    runs = [row for row in runs if run_day(row["run"]) <= PACKAGE_004_UNTIL]
     total = sum(float(row["cost"]) for row in runs)
     lines = [
         "## Cost of the package",
         "",
         (
-            "From the run log, at the prices of the Batch API. It holds the runs of "
-            "the trial, whose answers are not kept."
+            "The runs of package 004, from the run log, at the prices of the Batch "
+            "API. It holds the runs of the trial, whose answers are not kept."
         ),
         "",
         "| Run | Model | Filings | Answered | Failed | Dollars |",
@@ -331,6 +342,36 @@ def runs_part(runs: list[dict]) -> list[str]:
         "",
     ]
     return lines
+
+
+def months_part(runs: list[dict], name_checks: list[dict]) -> list[str]:
+    """What each month cost: the answers and the checks for names (spec 008)."""
+    lines = [
+        "## Cost per month",
+        "",
+        (
+            "Every run of the run log, by the month it started in, and every check "
+            f"for names. At {MONTHLY_BUDGET} dollars in a month the daily run sends "
+            "nothing more to the model (spec 008)."
+        ),
+        "",
+        "| Month | Runs | Answered | Failed | Answers, dollars | Checks for names | Checks, dollars | Total, dollars |",
+        "|---|---|---|---|---|---|---|---|",
+    ]
+    months = sorted({run_month(row["run"]) for row in runs + name_checks})
+    for month in months:
+        of_month = [row for row in runs if run_month(row["run"]) == month]
+        checks = [row for row in name_checks if run_month(row["run"]) == month]
+        answers_cost = sum(float(row["cost"]) for row in of_month)
+        checks_cost = sum(float(row["cost"]) for row in checks)
+        lines.append(
+            f"| {month} | {len(of_month)} "
+            f"| {sum(int(row['answered']) for row in of_month)} "
+            f"| {sum(int(row['failed']) for row in of_month)} "
+            f"| {dollars(answers_cost)} | {len(checks)} | {dollars(checks_cost)} "
+            f"| {dollars(answers_cost + checks_cost)} |"
+        )
+    return lines + [""]
 
 
 def read_measurement(
@@ -438,11 +479,15 @@ def build_report(
     days = {}
     for path in sorted(Path(collector_folder).glob("filings-*.csv")):
         days.update({row["accession"]: row["day"] for row in read_rows(path)})
-    december = read_rows(answers_path(DECEMBER_DAYS[0], data_folder))
-    lines += december_part(
-        [row for row in december if row["instructions"] == instructions], days, prices
+    answers = []
+    for path in sorted(Path(data_folder).glob("answers-????-??.csv")):
+        answers += read_rows(path)
+    lines += days_part(
+        [row for row in answers if row["instructions"] == instructions], days, prices
     )
-    lines += runs_part(read_rows(Path(data_folder) / RUN_LOG_NAME))
+    runs = read_rows(Path(data_folder) / RUN_LOG_NAME)
+    lines += runs_part(runs)
+    lines += months_part(runs, read_rows(Path(data_folder) / NAME_CHECK_LOG_NAME))
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
