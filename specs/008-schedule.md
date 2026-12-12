@@ -1,6 +1,6 @@
 # 008 Schedule
 
-Status: draft
+Status: approved
 
 ## Goal
 
