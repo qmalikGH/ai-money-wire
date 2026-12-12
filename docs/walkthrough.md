@@ -121,11 +121,12 @@ Five things to look at before a merge:
 
 ## Questions
 
-Q's answers in the chat, from 2026-12-07 to 2026-12-09, and what Claude added.
+Q's answers in the chat, from 2026-12-07 to 2026-12-12, and what Claude added.
 
 1. **The rule.** Q: "no", because there is no agreement between two sides and AI is not clearly stated. Claude: the label is right. But a loan is an agreement with the lender, and money flows. Only the AI purpose is missing, and the text denies it: "no", not "borderline".
 2. **Collect.** Q: because the text could hold names of people, which the project does not keep. Claude: yes. And the text is not needed: the line says where the SEC keeps it.
-3. **Talking to the SEC.** Q: to stay far below the limit, and because more is not needed. Claude: yes. The limit counts all machines of one user together, and two of our programs may run at once.
+3. **Talking to the SEC.** Q: to stay far below the limit, and because more is not needed. Claude: yes. The limit counts all machines of one user together.
 4. **Read.** Q: nothing is stored, the filing gets no row, and the model is asked again later. Claude: no row is right. But the answer is stored, marked "not found", and counts in the day's numbers. Only a failed answer is asked again.
-5. **Measure.** Q: because the model is not always right and reads a filing differently each time, and a person makes mistakes too. Claude: true. The main reason is another: Claude gave the 25 labels, not a person.
+5. **Measure.** Q: because the model is not always right, and a person makes mistakes too. Claude: true. The main reason is another: Claude gave the 25 labels, not a person.
 6. **Publish.** Q: it is not merged, because the test fails, and the web still shows the file of the repository. Claude: yes. GitHub marks the commit with a red cross, but it does not refuse the merge. Q decides.
+7. **A change.** Q: that the work is fully correct, because he has not checked it yet. Claude: yes. The tick says the tests passed. Claude wrote the tests too.
