@@ -20,7 +20,7 @@ State on 2026-12-12. This section is updated at the end of every package.
 | 1 | 005 Page v0 | Done, on `main` since 2026-12-06. The page is online at `https://qmalikgh.github.io/ai-money-wire/`, published by the workflow "Page" from the public repository `ai-money-wire`: 19 rows (4 "yes", 15 "borderline"), the counts per filing day, the accuracy and the time of the last run. `python -m page.check` finds criteria 2 to 9 met, `python -m page.history` criteria 10 and 11. Criterion 12 was checked on 2026-12-07, in package 006: the page on the web is the committed file byte for byte, and the legal notice and the privacy notice answer. Not checked: Q's search for his street in both histories (criterion 13), which only Q can run |
 | 1 | 006 Corrections from the review | Done, on `main` since 2026-12-07 (pull request 3 of `ai-money-wire`). A review of packages 001 to 005 found no wrong number and no broken check, and a list of mistakes and weak spots. The package corrects those that need no new measurement (`specs/006-corrections-from-the-review.md`). The numbers files and the page are unchanged. After the merge was published, `curl -s https://qmalikgh.github.io/ai-money-wire/ | cmp - page/site/index.html` printed nothing (criterion 14) |
 | 1 | 007 Fresh sample and walkthrough | Done, on `main` since 2026-12-12 (pull request 4 of `ai-money-wire`). On 2026-12-07 Q labelled 40 filings of December without seeing the model's answers: the 19 rows of the page and 21 of the model's "no". After a second look at the 16 filings where the two differed, he labels 1 of the 19 rows "no" (T9, band "0 to 4") and none of the 21 "no" as "yes" (T10, band "0"). With his first labels, T9 would be 12. The page shows both labels in each row and both numbers. Results in `docs/fresh-sample.md`. Q went through the seven stops of the walkthrough with Claude in the chat, from 2026-12-07 to 2026-12-12, and answered the question of each stop. His answers are in the section "Questions" of `docs/walkthrough.md`. After the merge was published, the page on the web was the committed file byte for byte, and the four check programs passed |
-| 1 | 008 Schedule | Built, not measured yet. Q approved the spec `specs/008-schedule.md`, its decisions and the plan on 2026-12-12 with one "yes". On the branch: the daily run, its workflow, the check for names in quotes, and the tests. Open: the measurement of the check for names (T11) and the rehearsal for 2026-12-07 to 12-11. Both need a key for the model in the cloud environment. `docs/schedule.md` says what is built, and `docs/handover.md` what is left. Until the package is merged, every run is started by hand, and the data ends on 2026-12-04 |
+| 1 | 008 Schedule | Built and measured, not merged yet. Q approved the spec `specs/008-schedule.md`, its decisions and the plan on 2026-12-12 with one "yes". The check for names passed T11: it held back 30 of 30 invented sentences that name a person, and none of the 68 stored quotes. The rehearsal, a daily run in a cloud session on 2026-12-12, collected and answered 2026-12-07 to 12-11: 1,071 filings, 1,070 answered, 1 too long for the model, 16 new rows for the page, 1.01 dollars. The page now covers 9 filing days and shows 35 rows. `python -m daily.check` ends no line in "FAILED". Open, after the merge: the first run on GitHub (criterion 15), and whether GitHub's schedule starts the runs, measured over seven days (T12). Results in `docs/schedule.md` |
 
 The pull requests named above are those of the private repository `AI-Money-Map`, which stays unchanged as the archive. Since the copy, the work happens in `ai-money-wire`.
 
@@ -73,13 +73,23 @@ What package 006 changed:
 - The repository has a README and the MIT licence.
 - Q allowed the address `qmalikgh.github.io` in the cloud environment. A cloud session can now compare the published page with the committed file.
 
+What package 008 found (details in `docs/schedule.md`):
+
+- Since 2026-12-07 the SEC puts out the daily index only sorted by company name. The first rehearsal run therefore found no filing. Q decided on 2026-12-12 that the Collector reads that file. On the four days stored before, it lists the same 802 filings.
+- A weekday without a daily index looks like a holiday to the run: it ends as "nothing new", and nothing warns. The next spec asks whether a run should fail when the last filing day it knows is several working days old.
+- One filing of 1,071 is too long for the model: 2.9 million tokens, where the model reads 1 million. It stands as failed. The next spec asks whether such a filing is read in part.
+- A filing day cost 0.09 to 0.47 dollars, 0.20 on average. A few very long filings make most of the difference.
+- Two independent readings of the daily run found weak points before it ran once on GitHub: a batch paid twice after a failed check, a run that worked on an old commit, a refusal of the SEC that stopped later runs for a day. They are corrected, each with a test.
+
 Next steps:
 
-1. Q creates a key in Anthropic's console and enters it as the variable `MONEY_MAP_API_KEY` in the settings of the cloud environment "ai-money-map". The form of the Claude app that spec 008 names stores no key for Anthropic's hosts.
-2. In a session that has the key, Claude measures the check for names (T11), runs the rehearsal, and completes `docs/schedule.md`. Then Q merges.
-3. The run on GitHub needs the SEC contact string and a second key for Anthropic's API as secrets of `ai-money-wire`, named `SEC_USER_AGENT` and `ANTHROPIC_API_KEY`. Secrets belong to a repository: the copy took none along from `AI-Money-Map`.
-4. Q revokes the key of package 004 in Anthropic's console, if not done yet. It is no longer in the cloud environment.
-5. Cloud sessions start with the repository `ai-money-wire`, in the cloud environment "ai-money-map", which can reach the SEC and, since 2026-12-07, the page.
+1. Q stores two secrets in the repository `ai-money-wire` (Settings, Secrets and variables, Actions): `ANTHROPIC_API_KEY`, a second key from Anthropic's console, and `SEC_USER_AGENT`, the contact string for the SEC. Secrets belong to a repository: the copy took none along from `AI-Money-Map`. If the console offers a monthly limit, Q sets it to 20 dollars.
+2. Q reads the pull request of package 008 and merges it.
+3. Claude starts the first run on GitHub through the API, or Q clicks "Run workflow" on the workflow "Daily run". Claude checks criterion 15: the run ends without a failure, its commit on `main` carries a no-reply address and changes only data, logs, the numbers file and the page, and the page on the web is the committed file.
+4. Seven days after the merge, Claude reads the log of the daily run and writes T12 into `docs/schedule.md`: on how many of the seven days a run started by the schedule before 17:00 UTC. With 7 of 7, GitHub's schedule stays. With fewer, a small package builds the timer outside GitHub.
+5. Q revokes the key of package 004 in Anthropic's console, if not done yet.
+6. Claude writes the spec of the next package, "Fields and their quality".
+7. Cloud sessions start with the repository `ai-money-wire`, in the cloud environment "ai-money-map", which can reach the SEC and the page. A session that needs the model finds its key in the variable `MONEY_MAP_API_KEY` of that environment.
 
 ## Principles
 
@@ -184,11 +194,7 @@ The chain stays the same for every later source: collect, read, check, publish. 
 
 ## Open decisions
 
-This one is Q's to make. It is asked in the spec named in the second column, as a question with options under "Decisions needed".
-
-| Decision | Asked in the spec of | Facts come from |
-|---|---|---|
-| How often the page updates: every filing day, or less often | "Schedule". Until then every run is started by hand | Real deals per filing day, measured in 002. December's answers in 004: 4 "yes" and 15 "borderline" on 4 filing days |
+None at the moment. The spec of the next package lists its own under "Decisions needed".
 
 ## Decisions made
 
@@ -199,6 +205,9 @@ This one is Q's to make. It is asked in the spec named in the second column, as 
 | Keyword filter, or read every filing of the source | On 2026-12-06 in spec 002: no keyword |
 | Storage: files in this repository, or a database such as Supabase | On 2026-12-06 in spec 003: files in this repository, one file of filings per month in `collector/data/`. The text of a filing is kept only in the ignored cache, and not beyond the package |
 | Whether Q labels 30 filings to check Claude's labels (threshold T5) | On 2026-12-06 in spec 002, after Claude's labels: no. Claude's labels are the reference of the labelled set. The rule was checked on Q's 15 labels of package 001 |
+| How often the page updates | On 2026-12-12 in spec 008: once per filing day. The workflow starts at 07:23 and 13:23 UTC, the second start is the reserve, and each run looks back seven days |
+| Which daily index the Collector reads | On 2026-12-12, in package 008: the one sorted by company name, `company.YYYYMMDD.idx`, for every day. Since 2026-12-07 the SEC puts out no other one |
+| What happens to a filing that is too long for the model | On 2026-12-12, in package 008: it stands as failed, with the reason, and the page counts it. Whether it is read in part is asked in the next spec |
 | Where the scheduled run lives | On 2026-12-06, after package 001: the run stays on GitHub Actions, and a timer outside GitHub starts it through GitHub's API, the one built into Supabase, if no fix within GitHub is found. The spec of "Schedule" says how |
 | Language model and monthly budget | On 2026-12-06 in spec 004: only Claude models, through Anthropic's Batch API. Claude Haiku 5.5 is measured first. The cheapest model that passes T6 to T8 is chosen, if one month of it costs at most 25 dollars. The package may cost 60 dollars. Each place has a key of its own; in the cloud session it is an environment variable of the cloud environment. Package 004 measured it: Claude Haiku 5.5 passed and is the chosen model, at about 5 dollars a month |
 | Which answers the page shows | On 2026-12-06 in spec 005: "yes" and "borderline", each with its label, and only with a quote found word for word |

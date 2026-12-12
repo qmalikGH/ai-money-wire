@@ -2,7 +2,7 @@
 
 What package 008 built, and what it measured. Spec: `specs/008-schedule.md`.
 
-State on 2026-12-12: the programs, the workflow and the tests are built. The check for names is not measured yet (T11), and the rehearsal has not run, because the cloud session has no key for the model yet. The parts below that wait for them say so.
+State on 2026-12-12: the programs, the workflow and the tests are built, the check for names is measured (T11), and the rehearsal has run. Still open, because they come after the merge: the first run on GitHub, and the measurement of GitHub's schedule over seven days (T12).
 
 ## What runs when
 
@@ -59,6 +59,8 @@ So the daily run stores the quotes that pass the check, as the table of T11 in t
 
 What this does not show: the sentences of set A are invented, by Claude, in the style of a filing. A real quote may name a person in a way none of the 30 does.
 
+In the rehearsal the check read its first 16 real quotes and held none back. Claude read the same 16 and found no name of a person in them either: the two differ in 0 of 16. The spec sets no threshold for this number. It says nothing about names the check misses, because none of the 16 holds one.
+
 ## The SEC changed its daily index
 
 The first run of the rehearsal, on 2026-12-12 at 20:46 UTC, fetched nothing and ended as "nothing new". The reason was not in the code. The SEC's folder of daily index files held, for every day up to 2026-12-04, the index in several orders, among them `form.YYYYMMDD.idx`, sorted by form. For 2026-12-07 to 12-11 it held only `company.YYYYMMDD.idx`, sorted by company name. The Collector read the file sorted by form, as spec 003 names it, so it took each of the five days for a day without filings.
@@ -71,7 +73,31 @@ Whether the SEC stays with this, nobody here knows. The folder also holds a new 
 
 ## The rehearsal
 
-Not run yet. It is the daily run in the cloud session for 2026-12-07 to 12-11.
+The daily run in a cloud session, started by hand on 2026-12-12 at 20:51 UTC, for the seven days 2026-12-05 to 12-11. It ended about 35 minutes later as "published". Its row in `daily/data/runs.csv`: 1,071 filings fetched, 1,070 answered, 1 failed, 16 new rows for the page, 1,077 requests to the SEC, 1.01 dollars.
+
+| Filing day | Filings | yes | borderline | no | Failed | Requests to the SEC | Dollars for the model |
+|---|---|---|---|---|---|---|---|
+| 2026-12-07 | 217 | 1 | 2 | 214 | 0 | 218 | 0.13 |
+| 2026-12-08 | 230 | 1 | 5 | 223 | 1 | 231 | 0.16 |
+| 2026-12-09 | 200 | 1 | 1 | 198 | 0 | 201 | 0.47 |
+| 2026-12-10 | 218 | 0 | 4 | 214 | 0 | 219 | 0.17 |
+| 2026-12-11 | 206 | 1 | 0 | 205 | 0 | 207 | 0.09 |
+| All | 1,071 | 4 | 12 | 1,054 | 1 | 1,076 | 1.01 |
+
+2026-12-05 and 12-06 are a Saturday and a Sunday, and the SEC has no index for them. One more request went to the SEC for the listing of the index files, which makes 1,077.
+
+What the rehearsal showed:
+
+- **Each filing was requested once.** The five runs of the answer program sent 0 requests to the SEC: they read what the Collector had fetched. No two requests were less than a second apart, the shortest gap was 1.17 seconds.
+- **No batch had to wait for a later run.** Each of the five batches ended within about two minutes.
+- **The check for names** was asked for 16 quotes and let all 16 pass, for 0.0014 dollars.
+- **One filing has no answer.** The cut of a filing of 2026-12-08 has about 3.0 million characters, which the service counts as 2.9 million tokens. The model reads at most 1 million, so the service refused the request: "prompt is too long". The filing is stored as failed, with the reason, and the page counts it under "Failed". Q decided on 2026-12-12 to let it stand. Whether a filing that long is read in part is a question for the next package.
+- **The cost depends on a few long filings.** 2026-12-09 cost 0.47 dollars, three times the other days, because two of its filings have 549,000 and 786,000 tokens, and a prompt above 100,000 tokens has a higher price. At 0.20 dollars per filing day on average, a month of 22 filing days costs about 4.50 dollars, under the budget of 15.
+- **The page** now shows 35 rows, 8 "yes" and 27 "borderline", from 9 filing days. The 16 new rows carry "not checked" where the 19 older ones carry Q's label.
+
+The first run of the rehearsal, at 20:46 UTC, found nothing, for the reason the section above tells. Its row is in the log too.
+
+After the rehearsal, `python -m daily.check`, `extraction.check`, `page.check`, `fresh_sample.check` and `collector.check` ended no line in "FAILED". `collector.check` read the daily index of all nine stored days again: 1,873 filings stored, the same 1,873 in the index.
 
 ## GitHub's schedule (T12)
 
@@ -81,6 +107,7 @@ Measured after the merge, over seven days.
 
 - **Where the key of the cloud session is entered.** The spec says: in a form that the Claude app shows. That form stores no key for Anthropic's hosts. The key is a variable named `MONEY_MAP_API_KEY` in the settings of the cloud environment, as in package 004.
 - **The source of a day's list.** Spec 003 names the daily index sorted by form. The Collector now reads the one sorted by company name, see "The SEC changed its daily index". Step 1 of the test instructions of spec 003 works with `company.<day>.idx` in place of `form.<day>.idx`.
+- **Criterion 14 asks for an answer to every filing of the rehearsal.** 1,070 of 1,071 have one. The one that is too long for the model is stored as failed with its reason, and `python -m daily.check` counts such a filing and says how many there are (decided by Q on 2026-12-12).
 - **What a failed run keeps.** The spec says: only its logs. The run also keeps the note of each batch it read, a small file with the number of the batch and its filings. Without it the next run would send the same filings to the model and pay again.
 - **A run that breaks off.** The spec lets the schedule rest after a failed test or check program. The program does the same after an error it does not handle. Otherwise such a run would fetch the same filings and pay the model again twice a day.
 - **The Collector's check program** is not among the checks of a run. It asks the SEC for the daily index of every stored day, one request per day, and the number of days grows.
@@ -94,7 +121,7 @@ Measured after the merge, over seven days.
 - **Whether the logs of a failed run reach `main`.** The workflow commits after a failed run only if the run wrote that it reached its end. GitHub's runner reads that line also after a step that failed. The first failed run on GitHub shows it.
 - **Whether the start of "Page" works.** GitHub's documentation says that a workflow may start another one through `workflow_dispatch` with its own token. The first run on GitHub that changes the page shows it.
 - **Whether GitHub switches the schedule off.** GitHub does that in a public repository after 60 days without activity. Each run commits at least a row of its log. Whether that counts as activity is not checked.
-- **What a filing costs that fails again and again.** A failed answer is asked for again by every run while its day is among the last seven: at most 14 times.
+- **What a filing costs that fails again and again.** A failed answer is asked for again by every run while its day is among the last seven: at most 14 times. The filing that is too long for the model will be refused each time. The log counts no tokens for a refused request. Whether the service bills one was not checked against an invoice.
 - **Filings the SEC adds to a day later.** A day counts as complete once every filing of its index is fetched.
 - **A day that falls out of the seven days unfinished.** That happens if the runs rest, or the budget stops them, for longer than seven days. A batch that was sent is still read. But a day that was never fetched, or a filing for which no batch was sent, is left behind, until someone runs the Collector and the answer program for that day by hand.
 - **A merge into `main` while a run works.** The commit of the run goes on top of the new `main`, and the tests run again. The three check programs do not. If both changed the same file, for example a log, or if the tests fail, nothing is pushed, and the next run does the work again: it fetches the filings again and pays the model again for batches that were already read.
