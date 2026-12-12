@@ -394,8 +394,13 @@ def run_sentence(
     runs: list[dict], answers: list[dict], filings: dict, daily_runs: list[dict]
 ) -> str:
     """The sentences the page must hold about the last run, the filing days,
-    and who starts the runs: the schedule, once it has started one (spec 008)."""
-    by_schedule = any(row["started_by"] == "schedule" for row in daily_runs)
+    and who starts the runs: the schedule, once it has started a run that
+    passed its checks (spec 008)."""
+    passed = ("published", "nothing new", "waiting", "stopped: budget")
+    by_schedule = any(
+        row["started_by"] == "schedule" and row["outcome"] in passed
+        for row in daily_runs
+    )
     starts = (
         "A run starts by itself every day, without a person."
         if by_schedule

@@ -36,11 +36,24 @@ RUN_COLUMNS = [
 BY_SCHEDULE = "schedule"
 BY_HAND = "hand"
 
-# How a run can end
+# How a run can end.
+# It stored new filings or answers, and the tests and check programs passed
 PUBLISHED = "published"
+# It found nothing to fetch and nothing to ask
 NOTHING_NEW = "nothing new"
+# A batch it sent, or an earlier run sent, has not ended. The next run reads it
 WAITING = "waiting"
-FAILED_CHECK = "failed check"
+# The month has cost its budget, so nothing more was sent to the model
 STOPPED_BUDGET = "stopped: budget"
-STOPPED_AFTER_FAILED_CHECK = "stopped: a check failed before"
-FAILED = "failed"
+# The tests or a check program failed on what it wrote. Only its logs are kept
+FAILED_CHECK = "failed check"
+# The program met an error it does not handle. Only its logs are kept
+BROKE_OFF = "broke off"
+# An earlier run failed a check or broke off, and the schedule started this
+# one. It did nothing. A run started by hand works again
+RESTING = "resting"
+
+# The outcomes of a run whose files passed the tests and the check programs
+PASSED = (PUBLISHED, NOTHING_NEW, WAITING, STOPPED_BUDGET)
+# After a run that ended like this, the runs of the schedule rest
+STOPS_THE_SCHEDULE = (FAILED_CHECK, BROKE_OFF, RESTING)

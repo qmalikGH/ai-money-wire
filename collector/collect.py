@@ -127,11 +127,18 @@ def listed_filings(day: str, index_text: str) -> list[dict]:
     return [filings[accession] for accession in sorted(filings)]
 
 
-def list_day(client: SecClient, day: str) -> tuple[list[dict], str]:
-    """The filings of the day from its daily index. If there are none, the reason."""
+def list_day(
+    client: SecClient, day: str, keep_listing: bool = False
+) -> tuple[list[dict], str]:
+    """The filings of the day from its daily index. If there are none, the reason.
+
+    The daily run collects several days one after the other. It fetches the
+    listing for the first of them and keeps it for the others (spec 008).
+    """
     address = listing_address(day)
-    # A copy from an earlier run may be older than the day.
-    path_in_cache(address, client.cache_folder).unlink(missing_ok=True)
+    if not keep_listing:
+        # A copy from an earlier run may be older than the day.
+        path_in_cache(address, client.cache_folder).unlink(missing_ok=True)
     listing = client.fetch(address)
     if listing.status != 200:
         return [], f"listing of the daily index: status {listing.status}"
@@ -233,7 +240,11 @@ def log_run(
 
 
 def collect_day(
-    day: str, client: SecClient, today: date, data_folder: Path = DATA_FOLDER
+    day: str,
+    client: SecClient,
+    today: date,
+    data_folder: Path = DATA_FOLDER,
+    keep_listing: bool = False,
 ) -> dict:
     """Collects one day. Returns the row it added to the run log."""
     check_day(day, today)
@@ -250,7 +261,7 @@ def collect_day(
             len(stored_of_day),
         )
 
-    listed, problem = list_day(client, day)
+    listed, problem = list_day(client, day, keep_listing)
     if problem:
         return log_run(client, day, data_folder, problem)
 

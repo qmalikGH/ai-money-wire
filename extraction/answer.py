@@ -67,6 +67,7 @@ from extraction.files import (
     sec_client,
     write_rows,
 )
+from extraction.names import NameCheck, NameService
 from extraction.service import (
     BatchService,
     KeyMissing,
@@ -517,7 +518,10 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     client = sec_client("answer", contact_string)
-    run = answer_run(model, filings, client, BatchService())
+    # The quotes of a filing day go to the page, so they are checked for names
+    is_a_day = filings not in ("trial", "measurement-set")
+    name_check = NameCheck(NameService(), client.run) if is_a_day else None
+    run = answer_run(model, filings, client, BatchService(), name_check=name_check)
     print(
         f"Run {run['run']}: {model}, {filings}, {run['listed']} listed, "
         f"{run['answered']} answered, {run['failed']} failed, "

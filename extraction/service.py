@@ -126,8 +126,10 @@ class BatchService:
     def __init__(self, client=None, sleep=time.sleep, max_wait_seconds=None):
         self.client = client or anthropic.Anthropic()
         self.sleep = sleep
-        # Without a limit, a run waits until the batch has ended
+        # Without a limit, a run waits until the batch has ended. The limit
+        # counts for all batches of a run together.
         self.max_wait_seconds = max_wait_seconds
+        self.waited = 0
 
     def create(self, requests: dict[str, dict]) -> str:
         """Sends one batch. The keys of `requests` come back with the answers."""
@@ -144,7 +146,6 @@ class BatchService:
 
     def results(self, batch_id: str) -> dict[str, Reply]:
         """Waits until the batch has ended, then returns a Reply for each request."""
-        waited = 0
         try:
             while True:
                 batch = self.client.messages.batches.retrieve(batch_id)
@@ -152,12 +153,12 @@ class BatchService:
                     break
                 if (
                     self.max_wait_seconds is not None
-                    and waited >= self.max_wait_seconds
+                    and self.waited >= self.max_wait_seconds
                 ):
                     raise ServiceFailed(
-                        f"not ended after {waited // 60} minutes of waiting"
+                        f"not ended after {self.waited // 60} minutes of waiting"
                     )
-                waited += WAIT_SECONDS
+                self.waited += WAIT_SECONDS
                 counts = batch.request_counts
                 print(
                     f"Batch {batch_id}: {counts.processing} processing, "

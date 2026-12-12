@@ -510,14 +510,18 @@ def test_the_last_run_of_the_check_is_the_newest_run_for_a_filing_day():
 def test_the_page_says_that_runs_start_by_themselves_once_the_schedule_started_one():
     answers, filings = small_world()
     runs = [{"run": "answer-20261206T193548Z", "filings": "2026-12-02"}]
-    by_hand = [{"started_by": "hand"}]
-    by_schedule = [*by_hand, {"started_by": "schedule"}]
+    by_hand = [{"started_by": "hand", "outcome": "published"}]
+    failed = [*by_hand, {"started_by": "schedule", "outcome": "failed check"}]
+    by_schedule = [*failed, {"started_by": "schedule", "outcome": "nothing new"}]
     counts = build.counts_per_day(answers, filings)
 
     before = check.run_sentence(runs, answers, filings, by_hand)
     after = check.run_sentence(runs, answers, filings, by_schedule)
     assert before.endswith("A daily run is planned.")
     assert after.endswith("A run starts by itself every day, without a person.")
+    # A run of the schedule that failed its check leaves the sentence alone
+    assert check.run_sentence(runs, answers, filings, failed) == before
+    assert build.how_runs_start(failed) == build.how_runs_start(by_hand)
 
     page = check.Page(page_with([], counts, daily_runs=by_schedule))
     assert check.run_matches(page, after)[0]

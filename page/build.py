@@ -23,7 +23,7 @@ from pathlib import Path
 
 from collector.files import DATA_FOLDER as COLLECTOR_DATA_FOLDER
 from collector.files import read_rows
-from daily.files import BY_SCHEDULE
+from daily.files import BY_SCHEDULE, PASSED
 from daily.files import RUN_LOG_PATH as DAILY_RUN_LOG_PATH
 from extraction.files import DATA_FOLDER as EXTRACTION_DATA_FOLDER
 from extraction.files import INSTRUCTIONS_PATH, MODELS, RUN_LOG_NAME, read_prices
@@ -294,9 +294,13 @@ def intro_part(model_name: str, check: dict) -> list[str]:
 def how_runs_start(daily_runs: list[dict]) -> str:
     """One sentence on who starts the runs, from the log of the daily run.
 
-    It changes by itself with the first run that the schedule started (spec 008).
+    It changes by itself with the first run that the schedule started and
+    that passed its checks (spec 008). A run that failed leaves the page alone.
     """
-    if any(row["started_by"] == BY_SCHEDULE for row in daily_runs):
+    if any(
+        row["started_by"] == BY_SCHEDULE and row["outcome"] in PASSED
+        for row in daily_runs
+    ):
         return "A run starts by itself every day, without a person."
     return "For now each run is started by hand. A daily run is planned."
 
