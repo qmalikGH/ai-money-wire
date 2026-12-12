@@ -59,6 +59,16 @@ So the daily run stores the quotes that pass the check, as the table of T11 in t
 
 What this does not show: the sentences of set A are invented, by Claude, in the style of a filing. A real quote may name a person in a way none of the 30 does.
 
+## The SEC changed its daily index
+
+The first run of the rehearsal, on 2026-12-12 at 20:46 UTC, fetched nothing and ended as "nothing new". The reason was not in the code. The SEC's folder of daily index files held, for every day up to 2026-12-04, the index in several orders, among them `form.YYYYMMDD.idx`, sorted by form. For 2026-12-07 to 12-11 it held only `company.YYYYMMDD.idx`, sorted by company name. The Collector read the file sorted by form, as spec 003 names it, so it took each of the five days for a day without filings.
+
+Q decided on 2026-12-12: the Collector reads the file sorted by company name, for every day. A line of it holds the same fields in another order.
+
+Checked on the four stored days, 2026-12-01 to 12-04, for which the SEC has both files. `python -m collector.check` read the new file of each day, four requests, and found the same 802 filings. Read with the Collector's own code, the form, the CIK and the company name are the same in 802 of 802.
+
+Whether the SEC stays with this, nobody here knows. The folder also holds a new kind of file for three days, `index.YYYYMMDD.json`. No program of this project reads it.
+
 ## The rehearsal
 
 Not run yet. It is the daily run in the cloud session for 2026-12-07 to 12-11.
@@ -70,6 +80,7 @@ Measured after the merge, over seven days.
 ## What differs from the spec
 
 - **Where the key of the cloud session is entered.** The spec says: in a form that the Claude app shows. That form stores no key for Anthropic's hosts. The key is a variable named `MONEY_MAP_API_KEY` in the settings of the cloud environment, as in package 004.
+- **The source of a day's list.** Spec 003 names the daily index sorted by form. The Collector now reads the one sorted by company name, see "The SEC changed its daily index". Step 1 of the test instructions of spec 003 works with `company.<day>.idx` in place of `form.<day>.idx`.
 - **What a failed run keeps.** The spec says: only its logs. The run also keeps the note of each batch it read, a small file with the number of the batch and its filings. Without it the next run would send the same filings to the model and pay again.
 - **A run that breaks off.** The spec lets the schedule rest after a failed test or check program. The program does the same after an error it does not handle. Otherwise such a run would fetch the same filings and pay the model again twice a day.
 - **The Collector's check program** is not among the checks of a run. It asks the SEC for the daily index of every stored day, one request per day, and the number of days grows.
@@ -78,6 +89,7 @@ Measured after the merge, over seven days.
 ## Not measured
 
 - **When the SEC puts the daily index online.** The spec assumes about 03:00 UTC. The log of the Collector will show at which of the two starts a day was first found.
+- **A weekday without a daily index.** The Collector logs such a day as "no filing day, or not out yet", and a run that finds only such days ends as "nothing new". That is right for a holiday and wrong when the SEC changes a file name, as it did on 2026-12-07. Nothing warns: only the log of the Collector and the last day on the page show it.
 - **Whether GitHub starts the runs.** That is T12. Until it is measured, the two start times are a plan.
 - **Whether the logs of a failed run reach `main`.** The workflow commits after a failed run only if the run wrote that it reached its end. GitHub's runner reads that line also after a step that failed. The first failed run on GitHub shows it.
 - **Whether the start of "Page" works.** GitHub's documentation says that a workflow may start another one through `workflow_dispatch` with its own token. The first run on GitHub that changes the page shows it.
