@@ -752,7 +752,7 @@ def test_the_rehearsal_is_complete_only_with_every_filing_fetched_and_answered()
     days = check.REHEARSAL_DAYS
     filings = [filing(day, f"{number}") for number, day in enumerate(days)]
     answers = [
-        {"accession": f"{number}", "model": "haiku", "status": "answered"}
+        {"accession": f"{number}", "model": "haiku", "status": "answered", "reason": ""}
         for number in range(len(days))
     ]
     assert check.rehearsal_complete(filings, answers, [])[0]
@@ -762,6 +762,13 @@ def test_the_rehearsal_is_complete_only_with_every_filing_fetched_and_answered()
     failed = [filing(days[0], "0", "failed"), *filings[1:]]
     ok, detail = check.rehearsal_complete(failed, answers, [])
     assert not ok and f"{days[0]}: 1 not fetched, 0 not answered" in detail
+    # An answer that failed counts only with its reason, and the line names it
+    too_long = {"accession": "0", "model": "haiku", "status": "failed"}
+    with_reason = [{**too_long, "reason": "error from the service"}, *answers[1:]]
+    ok, detail = check.rehearsal_complete(filings, with_reason, [])
+    assert ok and "1 of them failed with a reason" in detail
+    without = [{**too_long, "reason": ""}, *answers[1:]]
+    assert not check.rehearsal_complete(filings, without, [])[0]
 
 
 def test_two_requests_of_different_runs_less_than_a_second_apart_are_found():

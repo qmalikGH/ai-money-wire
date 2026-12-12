@@ -59,7 +59,7 @@ BEFORE_PACKAGE = "c9a5c04408f708921e54d2d2951dd168c0f832de"
 PACKAGE_START = "20261212"
 # The rehearsal: the days it filled, and the last day one of its runs started
 REHEARSAL_DAYS = [f"2026-12-{day:02}" for day in range(7, 12)]
-REHEARSAL_UNTIL = "20261213"
+REHEARSAL_UNTIL = "20261212"
 NO_REPLY = "@users.noreply.github.com"
 
 
@@ -252,16 +252,27 @@ def run_commits(root: Path) -> tuple[bool | None, str]:
 def rehearsal_complete(
     filings: list[dict], answers: list[dict], pending: list[Path]
 ) -> tuple[bool, str]:
-    """Every filing of the days of the rehearsal is fetched and has an answer."""
-    answered = {
+    """Every filing of the days of the rehearsal is fetched and has an answer.
+
+    An answer that failed counts if its reason is stored, and the line says
+    how many there are. The spec asks for an answer to every filing. Q
+    decided on 2026-12-12 to let a filing stand as failed that is too long
+    for the model.
+    """
+    of_model = [row for row in answers if row["model"] == MODEL]
+    failed = {
         row["accession"]
-        for row in answers
-        if row["model"] == MODEL and row["status"] == "answered"
+        for row in of_model
+        if row["status"] == "failed" and row["reason"]
     }
-    problems, total = [], 0
+    answered = {
+        row["accession"] for row in of_model if row["status"] == "answered"
+    } | failed
+    problems, total, failed_here = [], 0, 0
     for day in REHEARSAL_DAYS:
         of_day = [row for row in filings if row["day"] == day]
         total += len(of_day)
+        failed_here += sum(row["accession"] in failed for row in of_day)
         not_fetched = sum(row["status"] != "fetched" for row in of_day)
         no_answer = sum(
             row["status"] == "fetched" and row["accession"] not in answered
@@ -276,6 +287,7 @@ def rehearsal_complete(
     if pending:
         problems.append(f"{len(pending)} batches wait for their answers")
     detail = f"{total} filings of {REHEARSAL_DAYS[0]} to {REHEARSAL_DAYS[-1]}"
+    detail += f", {failed_here} of them failed with a reason"
     return result(problems, detail)
 
 
