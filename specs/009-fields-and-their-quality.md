@@ -1,6 +1,6 @@
 # 009 Fields and their quality
 
-Status: draft
+Status: approved
 
 ## Goal
 
@@ -37,7 +37,7 @@ What Claude found while writing this spec:
 3. **No person in a field.** The check for names reads each quote of a field and the name of the other party before they are stored. A private person is stored as "an individual". Threshold T16 below.
 4. **The reference.** Claude records the fields of 86 filings by hand, without seeing an answer of the model: the 35 rows of 2026-12-01 to 12-11, and the 51 filings of November that the model labelled "yes" or "borderline". 15 of the 51, drawn by a seed, are for writing the instructions. The other 71 are the test set.
 5. **The accuracy of each field** on the test set, thresholds T13 and T14 below. The model for the fields is chosen by them.
-6. **Q checks 10 rows of the reference**, drawn by a seed: 50 fields, each with its quote and a link to the filing. In the chat, about 30 minutes.
+6. **The cross-check of the reference.** A second Claude model, Claude Opus 5.5, records the fields of the 71 filings of the test set without seeing the reference. The numbers file and the page say how often the two agree. No person checks the reference.
 7. **The missed deals.** A stronger model reads a second time every filing of 2026-12-01 to 12-11 that got the answer "no" and holds an AI word. Q gives the final label to each filing where it says "yes". Threshold T15 below.
 8. **The page**: each row shows its fields, each with its quote. A table shows the accuracy of each field, and one line the missed deals. A field that failed its threshold is not shown.
 9. **The daily run** asks for the fields of each new row, in the same run. The fields of the rows stored so far are asked once in this package.
@@ -45,15 +45,15 @@ What Claude found while writing this spec:
 11. **A filing that is too long** is read in part, as decided below. The one of 2026-12-08 is asked again.
 12. `python -m fields.check`, tests for everything new, `docs/fields-numbers.md` written by a program, `docs/fields-and-quality.md` with the results and a section "Not measured". `CLAUDE.md`, `README.md`, the privacy notice where it changes, and "Where we stand" in `docs/roadmap.md`.
 
-Q's part, about 45 minutes in all:
+Q's part, about 15 minutes in all:
 
 - Approve this spec, its decisions and the plan with one "yes"
-- Check 10 rows of the reference in the chat
 - Label the filings where the second reading says "yes". Claude expects 0 to 5
 - Merge the pull request
 
 ## Out of scope
 
+- A check of the reference by a person, or by a model of another provider. Q decided that on 2026-12-12, see "The reference, and its cross-check"
 - Any change to the rule, to the instructions of the first request, or to a stored label. The sample of package 007 stays as it is
 - More than one agreement per filing. The fields describe one. A filing that reports more says so in a field of its own, and the package "Deals and company names" takes them apart
 - One name per company across filings, and merging filings into deals ("Deals and company names")
@@ -71,9 +71,9 @@ Q's part, about 45 minutes in all:
 3. Every stored value other than "not stated", "none" and "unclear" has a quote that stands word for word in the document it names. A value whose quote was not found is not stored.
 4. No stored field and no stored quote holds the name of a person. Every quote of a field and every name of another party has a row in the log of the check for names. The log holds no quote.
 5. The reference holds the fields of the 86 filings, and a column says for each whether it is for writing the instructions or for the test. The numbers of T13 count only the 71 of the test set.
-6. `docs/fields-numbers.md` holds, for every measured model and every field: how many of the 71 rows agree with the reference, the threshold and its band, and each row that differs with both values. It holds the numbers of T14, T15 and T16, Q's check of the 10 rows, and the cost. A program writes it from files in the repository.
+6. `docs/fields-numbers.md` holds, for every measured model and every field: how many of the 71 rows agree with the reference, the threshold and its band, and each row that differs with both values. It holds the cross-check of the reference: for every field, in how many of the 71 rows Claude Opus 5.5 gives the reference's value, each row that differs with both values, and the number of T13 of the chosen model counted once more on the rows where the two agree. It holds the numbers of T14, T15 and T16, and the cost. A program writes it from files in the repository.
 7. The second reading has an answer for every filing of 2026-12-01 to 12-11 that the first request answered "no" and whose text holds an AI word. Q's labels of the filings it calls "yes" are stored as he gave them.
-8. The page shows, for each row, the fields that passed their threshold, each with its quote, and "not stated" where the filing says nothing. It shows the accuracy of each field and the result of T15, each with a link to the numbers file. A test fails while the committed page differs from what the build writes.
+8. The page shows, for each row, the fields that passed their threshold, each with its quote, and "not stated" where the filing says nothing. It shows the accuracy of each field, the cross-check of the reference and the result of T15, each with a link to the numbers file. It says that no person checked the reference. A test fails while the committed page differs from what the build writes.
 9. A daily run asks for the fields of every row that has none, in the same run, and of no other filing. A second run right after it asks nothing. A row whose fields failed is shown without fields, and the next run asks again.
 10. A daily run whose newest filing day is more than five days before the day of the run ends as "no filing day" and shows as failed on GitHub. It rests no schedule.
 11. A filing that the service refuses as too long is asked again in part, and its answer says so. The page counts the filings read in part.
@@ -124,11 +124,17 @@ The rule names three facts: the other party, the amount, the status. These field
 
 **Alternative:** one request that gives the label and the fields. Then the instructions of the first request change, the label has to be measured again (T6 to T8), and the sample of package 007 no longer fits the answers.
 
-### The reference, and Q's check
+### The reference, and its cross-check
 
-**Recommended:** Claude records the fields of the 86 filings from their text, under `docs/fields.md`, before a model is asked. For the name of the other party the reference may list more than one spelling. Then Q checks 10 rows drawn by a seed. For each field he says "right" or "wrong". His answers are stored as he gives them and are on the page as a number of their own. They do not change the reference.
+Claude records the fields of the 86 filings from their text, under `docs/fields.md`, before a model is asked. For the name of the other party the reference may list more than one spelling.
 
-**Alternative:** no check by a person. About 30 minutes less for Q. The page then says that nobody but Claude has seen the reference.
+The draft recommended that Q checks 10 rows of the reference himself. Decided by Q on 2026-12-12: he has no time for that, and a second Claude model checks the reference in his place.
+
+**Decided:** Claude Opus 5.5 answers the 71 filings of the test set with the instructions for the fields, without seeing the reference. Its answers are compared with the reference field by field, counted as in T13. They do not change the reference. The numbers file lists every field where the two differ, and counts T13 of the chosen model a second time on the rows where they agree. The page gives the agreement as a number of its own and says that no person checked the reference. If Haiku and Sonnet fail T13, the same answers of Opus are its measurement.
+
+What this check cannot show: Claude wrote the reference, and Opus is a Claude model too. A mistake that both make stays hidden.
+
+**Alternatives Q did not choose:** a model of another provider, which shares fewer mistakes with Claude, but is a new service with a key of its own. And no cross-check at all.
 
 ### T13: is a field right
 
@@ -194,7 +200,7 @@ The quotes of the fields go through the check as it was measured under T11.
 | A value whose quote is not found, or names a person | The value is not stored. The page says "not confirmed" | No value without a quote that a program found | Store the value without a quote |
 | No filing day for more than five days | The daily run fails on GitHub with the outcome "no filing day". The schedule does not rest | Without a fault the gap is at most four days, over a weekend with a holiday, and five when the index of a day comes late | No check, as today |
 | A filing too long for the model | It is read in part: the main document first, then the press releases in their order, 800,000 characters in all. The answer says "read in part", and the page counts such filings | One request, at most about 20 cents. A deal usually stands in the main document or the first press release | It stays failed, as today |
-| The budget of this package | 13 dollars: up to 8 for the second reading, up to 5 for the fields if all three models are measured | December has cost about 2 dollars so far, and the daily runs add about 3. If Q set the limit of the console to 20 dollars, the month stays under it | 25 dollars, so that Opus reads in any case. Q then raises the limit of the console for December |
+| The budget of this package | 13 dollars: up to 8 for the second reading of T15, up to 5 for the fields, of which the cross-check of the reference takes about 4. A request that would take the package above 13 dollars is not sent, and Q decides | December has cost about 2 dollars so far, and the daily runs add about 3. If Q set the limit of the console to 20 dollars, the month stays under it | 25 dollars, so that Opus reads in any case. Q then raises the limit of the console for December |
 | The seed of every draw | 20261213 | The day of this spec | Another number |
 | The name of the folder | `fields/` | Says what it holds | `extraction/`, next to the first request |
 
@@ -208,6 +214,7 @@ None.
 - **The filer:** the company that sent the filing to the SEC. Its name and number come from the SEC's index, not from the model.
 - **Reference:** the values that count as right in a measurement. Here Claude records them by hand, before the model is asked.
 - **Test set:** the filings on which the accuracy is counted. The instructions are written without looking at them, so the number is not flattered.
+- **Cross-check:** a second model does the same work without seeing the first result. Where the two agree, a mistake is less likely. Where they differ, a reader can look.
 - **Second reading:** a stronger model reads the filings the first one answered "no". Where the two differ, a person decides. That finds missed deals without a person reading every filing.
 - **AI word:** one of the words of package 002, such as "AI" or "artificial intelligence". A filing without one can hardly be a "yes" under the rule.
 - **Read in part:** only the beginning of a very long filing goes to the model. The answer says so.

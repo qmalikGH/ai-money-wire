@@ -86,7 +86,7 @@ Next steps:
 1. On 2026-12-15, the first run that finds a new filing day uses the key for the model on GitHub and starts the workflow "Page" for the first time. Claude reads its row in `daily/data/runs.csv` and compares the page on the web with the committed file. Until then the secret `ANTHROPIC_API_KEY` is not tested: a run with a key that is not valid does not fail on GitHub, only its row shows it.
 2. After 2026-12-19, Claude reads the log of the daily run and writes T12 into `docs/schedule.md`: on how many of the seven days from 2026-12-13 to 12-19 a run started by the schedule before 17:00 UTC. With 7 of 7, GitHub's schedule stays. With fewer, a small package builds the timer outside GitHub. Then the spec of package 008 is set to "done".
 3. Q revokes the key of package 004 in Anthropic's console, if not done yet. If the console offers a monthly limit, Q sets it to 20 dollars.
-4. Q reads the draft of the spec of package 009, `specs/009-fields-and-their-quality.md`, and approves it, its decisions and the plan with one "yes". The package does not wait for steps 1 and 2.
+4. Claude builds package 009, "Fields and their quality". Q approved its spec, its decisions and the plan on 2026-12-12. Q's part in it: he labels the filings where the second reading of the answers "no" says "yes", and merges the pull request. The package does not wait for steps 1 and 2.
 5. Cloud sessions start with the repository `ai-money-wire`, in the cloud environment "ai-money-map", which can reach the SEC and the page. A session that needs the model finds its key in the variable `MONEY_MAP_API_KEY` of that environment.
 
 ## Principles
@@ -152,7 +152,7 @@ Decided on the same day: Claude enters the recommended choice for every decision
 
 | Package | Result |
 |---|---|
-| 009 Fields and their quality | Spec: `specs/009-fields-and-their-quality.md`, a draft since 2026-12-12. Who pays, who receives, kind of deal, amount, binding or not. Each field with its own quote. In the same package: the accuracy for each field, and the share of deals the run misses. Both are on the page, and both can be recomputed. Until 2026-12-12 two packages, "More fields" and "Quality per field" |
+| 009 Fields and their quality | Spec: `specs/009-fields-and-their-quality.md`, approved on 2026-12-12. Who pays, who receives, kind of deal, amount, binding or not. Each field with its own quote. In the same package: the accuracy for each field, and the share of deals the run misses. Both are on the page, and both can be recomputed. Until 2026-12-12 two packages, "More fields" and "Quality per field" |
 | History and the ledger | The same chain over the filings since January 2025. Then: how many of the ledger's deals the run found, and where the ledger gives the date, how many days earlier. It comes after the fields, so the history is paid for once. Until 2026-12-12 two packages, "History" and "Comparison with the ledger" |
 
 ### Phase 3: Widen the source
