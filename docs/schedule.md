@@ -10,7 +10,7 @@ The workflow `.github/workflows/daily.yml` starts the program `python -m daily.r
 
 A run does this:
 
-1. It takes the last seven days that are over, the oldest first, and none before 2026-12-05.
+1. It takes the last seven days that are over, the oldest first, and none before 2026-12-05. A day whose batch still waits for its answers is added, also when it is older than seven days: the batch is paid for, so it is read.
 2. For each day it runs the Collector, if a filing of the day is not stored as fetched. Then it runs the answer program, if a fetched filing has no answer. The answer program reads the filings the Collector fetched, so each filing is requested from the SEC once. If the answer program read a batch that an earlier run sent, and a filing of the day was fetched only after that, it runs once more for that filing.
 3. Before a quote is stored, the model is asked whether it names a person. A quote that does, or for which no clear answer came, is not stored.
 4. It writes one row into `daily/data/runs.csv`: when it started, who started it, which days, how many filings and answers were new, what it cost, how it ended.
@@ -20,7 +20,7 @@ A day that is complete costs no request. A run that finds nothing new sends one 
 
 The workflow then commits what the run wrote and pushes it to `main`. If the page changed, it starts the workflow "Page", which publishes it. It commits only after a run that reached its end. A run that GitHub stopped half way, for example at the limit of 240 minutes, leaves files that nobody checked, and none of them is committed.
 
-If `main` moved while the run worked, the push is refused. The workflow then puts the commit of the run on top of the new `main` and pushes again.
+If `main` moved while the run worked, the push is refused. The workflow then puts the commit of the run on top of the new `main`, runs the tests once more on the two together, and pushes again. If the tests fail there, it pushes nothing.
 
 ## What a run may commit
 
@@ -96,6 +96,7 @@ Measured after the merge, over seven days.
 - **Whether GitHub switches the schedule off.** GitHub does that in a public repository after 60 days without activity. Each run commits at least a row of its log. Whether that counts as activity is not checked.
 - **What a filing costs that fails again and again.** A failed answer is asked for again by every run while its day is among the last seven: at most 14 times.
 - **Filings the SEC adds to a day later.** A day counts as complete once every filing of its index is fetched.
-- **A day that falls out of the seven days unfinished.** That happens if a batch waits longer than seven days, or if the runs rest or the budget stops them for longer. The run does not come back to such a day. Its filings stay without an answer, or are never fetched, until someone runs the Collector and the answer program for that day by hand. While the note of a batch lies in `extraction/data/`, `extraction.check` lets the filings of its day go without an answer.
-- **A merge into `main` while a run works.** The commit of the run goes on top of the new `main`. The checks ran on the old one and do not run again. If both changed the same file, the push fails, and the next run does the work again, with the cost of the SEC's requests and, for batches already read, of the model.
-- **The budget after a failed check.** A batch that is read a second time is logged with its cost a second time. So the sum the budget is compared with can be higher than what was paid, never lower.
+- **A day that falls out of the seven days unfinished.** That happens if the runs rest, or the budget stops them, for longer than seven days. A batch that was sent is still read. But a day that was never fetched, or a filing for which no batch was sent, is left behind, until someone runs the Collector and the answer program for that day by hand.
+- **A merge into `main` while a run works.** The commit of the run goes on top of the new `main`, and the tests run again. The three check programs do not. If both changed the same file, for example a log, or if the tests fail, nothing is pushed, and the next run does the work again: it fetches the filings again and pays the model again for batches that were already read.
+- **What a second reading of a batch costs.** After a failed check the next run reads the batch again. The batch itself costs nothing then. The check for names is asked again for each quote, a fraction of a cent per run. And the cost of the batch is logged a second time, so the sum the budget is compared with can be higher than what was paid, never lower.
+- **A line of the daily index where name and form touch.** The Collector and its check program both take the form as the word before the CIK. In the 18,739 lines of the four stored days, the company name has at most 60 characters and two spaces stand before the form. If the SEC ever wrote a name up to the form without a space, that filing would be missed, and the check program would not see it either.

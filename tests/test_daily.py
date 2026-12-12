@@ -111,10 +111,10 @@ class World:
         labels = sorted(f"{row['accession']} {row['label']}" for row in answers)
         (self.folder / "page.txt").write_text("\n".join(labels))
 
-    def run(self, started_by="hand"):
+    def run(self, started_by="hand", now=NOW):
         # Each run an hour after the one before
         self.clock.seconds += 3600
-        return run.daily_run(started_by, NOW, self.parts)
+        return run.daily_run(started_by, now, self.parts)
 
     def answers(self):
         return read_rows(self.folder / "extraction" / "answers-2026-12.csv")
@@ -427,13 +427,29 @@ def test_a_filing_fetched_after_its_days_batch_was_sent_is_asked_for_too(world):
     assert run.pending_notes(world.parts) == []
 
 
-def test_a_note_of_a_day_outside_the_window_does_not_make_a_run_wait(world):
-    old = run.pending_path(world.parts.extraction_data, "haiku", "2026-12-01")
-    old.parent.mkdir(parents=True)
-    old.write_text("{}")
+def test_a_batch_is_read_also_when_its_day_has_left_the_seven_days(world):
+    world.batches.fail_results = "not ended after 120 minutes of waiting"
+    assert world.run()["outcome"] == "waiting"
+
+    # The next run comes ten days later: after a rest, or after the budget stopped it
+    world.batches.fail_results = ""
+    later = datetime(2026, 12, 22, 7, 23, tzinfo=UTC)
+    assert THURSDAY not in run.window(later.date())
+    row = world.run(now=later)
+
+    assert (row["outcome"], row["answered"]) == ("published", 3)
+    assert run.pending_notes(world.parts) == []
+    assert len(world.batches.sent) == 2
+
+
+def test_only_a_note_of_a_filing_day_makes_a_run_wait(world):
+    # A session may have sent a batch for the trial. The daily run leaves it alone
+    trial = run.pending_path(world.parts.extraction_data, "haiku", "trial")
+    trial.parent.mkdir(parents=True)
+    trial.write_text("{}")
 
     assert world.run()["outcome"] == "published"
-    assert old.exists()
+    assert trial.exists()
 
 
 # The SEC says no
@@ -669,8 +685,12 @@ def test_the_workflow_works_on_the_newest_main_and_commits_only_after_a_whole_ru
     commit_step = steps["Commit what the run wrote, and nothing else"]
     assert "steps.chain.outputs.finished == 'yes'" in commit_step
     assert "id: chain" in steps["Run the chain"]
-    # If main moved, the commit of the run goes on top of it and is pushed again
-    assert "pull --rebase origin main" in steps[list(steps)[-1]]
+    # If main moved, the commit of the run goes on top of it, the tests run
+    # on the two together without showing their output, and it is pushed again
+    push = steps[list(steps)[-1]]
+    rebase = push.index("pull --rebase origin main")
+    tests = push.index(".venv/bin/pytest -q > /dev/null 2>&1")
+    assert rebase < tests < push.rindex("git push origin HEAD:main")
 
 
 # The check program of the package
