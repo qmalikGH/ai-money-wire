@@ -42,6 +42,11 @@ ANSWER_SCHEMA = {
 }
 
 
+# The reason stored when the service refuses a filing as too long. The next
+# run then asks for it in part (spec 009).
+TOO_LONG = "the filing is too long for the model"
+
+
 class KeyMissing(Exception):
     pass
 
@@ -106,7 +111,12 @@ class Reply:
 def reply_of(result) -> Reply:
     """The Reply for one result of a batch."""
     if result.type == "errored":
-        return Reply(error=f"error from the service: {result.error.error.type}")
+        error = result.error.error
+        # The service says how many tokens the request has. Only the fact is kept
+        message = getattr(error, "message", "") or ""
+        if error.type == "invalid_request_error" and "too long" in message:
+            return Reply(error=TOO_LONG)
+        return Reply(error=f"error from the service: {error.type}")
     if result.type != "succeeded":
         # "canceled" or "expired"
         return Reply(error=f"the request was {result.type}")

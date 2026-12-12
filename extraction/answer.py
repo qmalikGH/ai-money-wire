@@ -70,6 +70,7 @@ from extraction.files import (
 )
 from extraction.names import NameCheck, NameService
 from extraction.service import (
+    TOO_LONG,
     BatchService,
     KeyMissing,
     Reply,
@@ -125,6 +126,8 @@ ASKED_AGAIN = (
     "error from the service: overloaded_error",
     "error from the service: api_error",
     "error from the service: rate_limit_error",
+    # Asked again in part, see READ_IN_PART below (spec 009)
+    TOO_LONG,
     # A reason from before spec 006. Since then such an answer keeps its
     # label, so asked again it ends otherwise.
     "the quote has more than 30 words",
@@ -182,6 +185,47 @@ def trial_filings(
         ):
             break
     return with_word + without_word
+
+
+# A filing that is too long for the model (spec 009, "Other decisions")
+
+# How many characters of such a filing the model reads
+MAX_PART_CHARACTERS = 800_000
+# What the reason of an answer says when only the beginning was read
+READ_IN_PART = "read in part"
+
+
+def part_of(docs: list[Document]) -> list[Document]:
+    """The beginning of a cut: its documents in their order, 800,000 characters in
+    all.
+
+    The main document comes first in a cut, then the press releases. The
+    document that crosses the limit is cut off there, and the ones after it
+    are left out.
+    """
+    part, left = [], MAX_PART_CHARACTERS
+    for doc in docs:
+        if left <= 0:
+            break
+        part.append(
+            Document(type=doc.type, file_name=doc.file_name, text=doc.text[:left])
+        )
+        left -= len(doc.text)
+    return part
+
+
+def marked_in_part(row: dict) -> dict:
+    """The row of a filing that was asked for in part, with a reason that says so.
+
+    An answer keeps its label and gets the reason "read in part". An answer
+    that failed for a reason that can go away is asked for in part again. Any
+    other failure stays, also when even the part was too long.
+    """
+    if row["status"] == "answered":
+        return {**row, "reason": READ_IN_PART}
+    if row["reason"] != TOO_LONG and not is_settled(row):
+        return {**row, "reason": TOO_LONG}
+    return {**row, "reason": f"{READ_IN_PART}, and failed: {row['reason']}"}
 
 
 # The cut of a filing, kept in a cache while the package runs
@@ -397,6 +441,14 @@ def answer_run(
         and is_settled(row)
     }
     to_answer = [f for f in listed if f["accession"] not in settled_before]
+    # The service refused these as too long. They are asked for in part
+    too_long_before = {
+        row["accession"]
+        for row in stored
+        if row["model"] == model
+        and row["instructions"] == instructions_checksum
+        and row["reason"] == TOO_LONG
+    }
 
     new_rows = []
     pending = pending_path(data_folder, model, filings)
@@ -405,9 +457,11 @@ def answer_run(
         if sent["instructions"] != instructions_checksum:
             raise ValueError(f"{pending} was sent with other instructions")
         batch_id, sent_accessions = sent["batch"], sent["accessions"]
+        in_part = set(sent.get("in_part", []))
         note = f"picked up batch {batch_id}"
     else:
         requests = {}
+        in_part = set()
         for filing in to_answer:
             accession = filing["accession"]
             try:
@@ -421,6 +475,9 @@ def answer_run(
                     )
                 )
                 continue
+            if accession in too_long_before:
+                docs = part_of(docs)
+                in_part.add(accession)
             requests[accession] = request_params(
                 MODELS[model][0], instructions, filing_text(accession, docs)
             )
@@ -445,6 +502,7 @@ def answer_run(
                             "batch": batch_id,
                             "instructions": instructions_checksum,
                             "accessions": sent_accessions,
+                            "in_part": sorted(in_part),
                         }
                     )
                 )
@@ -476,7 +534,8 @@ def answer_run(
             except RunEnded:
                 docs = None
         row = answer_row(accession, model, instructions_checksum, reply, docs or [])
-        new_rows.append(checked_for_names(row, name_check))
+        row = checked_for_names(row, name_check)
+        new_rows.append(marked_in_part(row) if accession in in_part else row)
 
     replaced = {(row["accession"], model, instructions_checksum) for row in new_rows}
     kept = [
