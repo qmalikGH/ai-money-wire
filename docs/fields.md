@@ -36,6 +36,7 @@ How unclear cases are read:
 - **Several companies on the other side.** The one the text names first.
 - **Banks and agents.** An underwriter, a placement agent, a trustee or an administrative agent is not the other party. In a loan, the other party is the lender that the text names first. When notes or shares are sold to buyers who are not named, the other party is "not stated".
 - **A subsidiary of the filer** is never the other party.
+- **A purchase of a company.** The seller, if the text names it. Otherwise the company that is bought. In a merger, the company on the other side of the merger.
 
 ### Who pays
 
@@ -91,7 +92,8 @@ How unclear cases are read:
 - **"up to"** when the text gives a maximum: "up to", "as much as", "not to exceed". For a range, the upper end is recorded as "up to".
 - **Money comes before capacity.** If the text gives both, the money is recorded. Capacity is recorded in megawatts: 1 gigawatt is 1000.
 - **Several numbers.** The total of the agreement, not a first part of it. A number per year is recorded as it stands and is not multiplied.
-- **A number of shares** is no amount. Shares count only with a value in money that the text states.
+- **A number of shares** is no amount. Shares count only with a value in money that the text states. A value that the text states for the whole transaction counts too, such as an enterprise value, or the valuation of the company that is bought.
+- **Another currency.** The amount is recorded in the currency of the agreement. A conversion into US dollars that the text adds is not recorded.
 - **"none"** when the text gives neither money nor capacity for the agreement.
 
 ### The status
@@ -104,6 +106,10 @@ How firm the agreement is, as the text gives it.
 | "not binding" | A letter of intent, a memorandum of understanding, a term sheet, an agreement in principle, or the text calls it non-binding or proposed |
 | "change to an earlier agreement" | An amendment, an extension or an expansion of an agreement the same parties had before. This value comes before "definitive" |
 | "unclear" | The text announces the agreement and does not say whether it is signed, or no single agreement can be made out |
+
+How unclear cases are read:
+
+- **An order under a master agreement.** A new order form, a project plan or an addendum under a master agreement that the same parties had before is a "change to an earlier agreement".
 
 ## The mark: further agreements
 
@@ -126,3 +132,5 @@ A program checks that each quote stands word for word in the document it names, 
 | Version | Decided by Q | Spec | What changed |
 |---|---|---|---|
 | 1 | 2026-12-12 | `specs/009-fields-and-their-quality.md` | The five fields, the mark, and how unclear cases are read |
+
+Four readings were added on 2026-12-12 while Claude recorded the reference, before any model was asked: a purchase of a company, a value for the whole transaction, another currency, and an order under a master agreement. Each came up in a filing of the set for writing the instructions. No reading was added because of a filing of the test set.

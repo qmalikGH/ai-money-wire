@@ -235,3 +235,20 @@ def test_a_file_has_to_hold_each_filing_of_the_sets_once(tmp_path):
     assert reference.file_problems([recorded(accession="Z")], None, tmp_path) == [
         "Z: the cut is not in the cache"
     ]
+
+
+def test_the_stored_reference_holds_each_filing_of_the_sets_with_allowed_values():
+    # The quotes were checked against the cuts when the reference was
+    # recorded. The cuts are not in the repository, so this checks the rest.
+    rows = read_rows(reference.REFERENCE_PATH)
+    assert [row["accession"] for row in rows] == [
+        row["accession"] for row in read_rows(SETS_PATH)
+    ]
+    for row in rows:
+        assert list(row) == REFERENCE_COLUMNS
+        assert values.value_problem(row) is None, row["accession"]
+        for field in values.FIELDS:
+            has_quote = bool(row[f"{field}_quote"])
+            needs_none = values.value_of(row, field) in values.WITHOUT_QUOTE[field]
+            assert has_quote != needs_none, (row["accession"], field)
+            assert len(row[f"{field}_quote"].split()) <= values.MAX_QUOTE_WORDS
