@@ -35,6 +35,7 @@ The run prints no quote and no text of a filing, and it does not print what
 the tests and the check programs wrote: the log of a run on GitHub is public.
 """
 
+import contextlib
 import os
 import subprocess
 import sys
@@ -179,11 +180,44 @@ def waits_for_answers(day: str, parts: Parts) -> bool:
     return any(filing["accession"] not in answered for filing in filings)
 
 
-def handle_days(days: list[str], now: datetime, parts: Parts) -> tuple[str, str]:
+def new_client(make: Callable[[], SecClient], parts: Parts) -> tuple[SecClient, int]:
+    """A client for one run of a program, and the refusals it starts with.
+
+    The name of a run holds the second it started in. A second apart, no two
+    runs share a name. A client remembers a refusal of the last 24 hours, so
+    only a count above the one it starts with is a refusal in this run.
+    """
+    parts.pause(1)
+    client = make()
+    return client, client.refusals
+
+
+def answer_day(day: str, parts: Parts, read_notes: dict) -> bool:
+    """Runs the answer program for the day. Returns True if the SEC refused a request."""
+    client, remembered = new_client(parts.answer_client, parts)
+    answer_run(
+        MODEL,
+        day,
+        client,
+        parts.batches,
+        data_folder=parts.extraction_data,
+        collector_folder=parts.collector_data,
+        instructions_path=parts.instructions,
+        collector_cache=parts.collector_cache,
+        name_check=NameCheck(parts.names, client.run, parts.extraction_data),
+        read_notes=read_notes,
+    )
+    return client.refusals > remembered
+
+
+def handle_days(
+    days: list[str], now: datetime, parts: Parts, read_notes: dict
+) -> tuple[str, str]:
     """Collects and answers each day that is not complete. Returns why it stopped early.
 
     The answer is an outcome and a note, or two empty texts if it went
-    through every day.
+    through every day. Into `read_notes` goes the note of each batch whose
+    answers were read.
     """
     month = f"{now:%Y-%m}"
     fresh_listings = set()
@@ -194,38 +228,28 @@ def handle_days(days: list[str], now: datetime, parts: Parts) -> tuple[str, str]
                 f"{month} has cost {spent:.2f} dollars, the budget is "
                 f"{MONTHLY_BUDGET}. Nothing was sent to the model from {day} on"
             )
-        clients = []
+        refused = False
         if not is_collected(day, parts):
-            # The name of a run holds the second it started in. A second
-            # apart, no two runs share a name.
-            parts.pause(1)
-            clients.append(parts.collect_client())
+            client, remembered = new_client(parts.collect_client, parts)
             listing = listing_address(day)
             collect_day(
                 day,
-                clients[-1],
+                client,
                 now.date(),
                 parts.collector_data,
                 keep_listing=listing in fresh_listings,
             )
             fresh_listings.add(listing)
+            refused = client.refusals > remembered
         if waits_for_answers(day, parts):
-            parts.pause(1)
-            clients.append(parts.answer_client())
-            answer_run(
-                MODEL,
-                day,
-                clients[-1],
-                parts.batches,
-                data_folder=parts.extraction_data,
-                collector_folder=parts.collector_data,
-                instructions_path=parts.instructions,
-                collector_cache=parts.collector_cache,
-                name_check=NameCheck(
-                    parts.names, clients[-1].run, parts.extraction_data
-                ),
-            )
-        if any(client.refusals for client in clients):
+            note = pending_path(parts.extraction_data, MODEL, day)
+            reads_a_batch = note.exists()
+            refused = answer_day(day, parts, read_notes) or refused
+            if reads_a_batch and not note.exists() and waits_for_answers(day, parts):
+                # The batch was sent by an earlier run. A filing fetched since
+                # then was not in it, so it is asked for now.
+                refused = answer_day(day, parts, read_notes) or refused
+        if refused:
             # The answers of this day were still asked for, from the cuts
             # that were fetched. The next run goes on.
             return "", f"the SEC refused a request on {day}, so the run stopped there"
@@ -257,9 +281,12 @@ def remember(paths: list[Path]) -> dict[Path, bytes]:
 def put_back(data: dict[Path, bytes], notes: dict[Path, bytes], parts: Parts) -> None:
     """Puts the data files back as they were before the run.
 
-    A note of a batch that the run deleted comes back, so the next run reads
-    the answers of that batch again and pays nothing. A note the run wrote
-    stays: its batch is sent and paid for.
+    `notes` holds the notes of batches that were there before the run, and
+    of batches whose answers the run read. They come back, so the next run
+    reads those answers again and pays nothing. A note of a batch that still
+    waits stays where it is: the batch is sent and paid for. Only if the run
+    read one batch of a day and sent a second one for filings that came
+    later, the note of the first replaces the note of the second.
     """
     for path in data_files(parts):
         if path not in data:
@@ -347,11 +374,11 @@ def daily_run(started_by: str, now: datetime, parts: Parts) -> dict:
     data, notes = remember(data_files(parts)), remember(pending_notes(parts))
     sizes_before, shown_before = log_sizes(parts), shown_rows(parts)
     try:
-        outcome, note = handle_days(days, now, parts)
+        outcome, note = handle_days(days, now, parts, notes)
         row.update(counts(sizes_before, shown_before, parts), note=note)
         if outcome:
             row["outcome"] = outcome
-        elif pending_notes(parts):
+        elif any(pending_path(parts.extraction_data, MODEL, d).exists() for d in days):
             row["outcome"] = WAITING
         elif row["fetched"] or row["answered"]:
             row["outcome"] = PUBLISHED
@@ -365,14 +392,28 @@ def daily_run(started_by: str, now: datetime, parts: Parts) -> dict:
             row.update(outcome=FAILED_CHECK, note="failed: " + ", ".join(failed))
     except Exception as error:  # noqa: BLE001, whatever broke, the data goes back
         # Only the kind of error is kept. Its text could hold a piece of a filing.
-        row.update(counts(sizes_before, shown_before, parts))
         row.update(outcome=BROKE_OFF, note=f"error: {type(error).__name__}")
+        # If the logs cannot be read either, the counts stay as they are
+        with contextlib.suppress(Exception):
+            row.update(counts(sizes_before, shown_before, parts))
 
     if row["outcome"] not in PASSED:
         put_back(data, notes, parts)
         # The row may be in the log already, with the outcome it had before the checks
         write_rows([*runs, row], parts.run_log, RUN_COLUMNS)
     return row
+
+
+def tell_the_workflow() -> None:
+    """Tells the workflow that the run reached its end and left its files in order.
+
+    GitHub names a file in GITHUB_OUTPUT. Without the line in it, the
+    workflow commits nothing.
+    """
+    output = os.environ.get("GITHUB_OUTPUT")
+    if output:
+        with Path(output).open("a") as file:
+            file.write("finished=yes\n")
 
 
 def summary(row: dict) -> str:
@@ -437,6 +478,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     row = daily_run(args[0], datetime.now(UTC), parts)
     print(summary(row))
+    tell_the_workflow()
     return 0 if row["outcome"] in (PUBLISHED, NOTHING_NEW, WAITING) else 1
 
 

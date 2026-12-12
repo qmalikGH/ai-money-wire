@@ -28,4 +28,6 @@ On the branch `claude/funny-planck-lah1q7`, pushed, with green checks:
 
 - The daily run writes its row into `daily/data/runs.csv` before it rebuilds the page, because the page reads that log: its sentence on who starts the runs changes with the first run of the schedule that passed its checks. If a check fails afterwards, the row is written again with the outcome "failed check".
 - After a failed check the logs stay and the data goes back. The numbers file and the page then no longer match the logs, and the tests fail on that state until a run by hand has rebuilt them. That is meant: it is a state that needs a session.
+- After a failed check the note of each batch the run read is put back too, so the next run reads the batch again and does not pay again. The answer program hands these notes to the daily run in the argument `read_notes`.
+- The run writes `finished=yes` into the file GitHub names in `GITHUB_OUTPUT`. The workflow commits only if that line is there.
 - The workflow has not run on GitHub yet. Three things only the first run can show are listed in `docs/schedule.md` under "Not measured".

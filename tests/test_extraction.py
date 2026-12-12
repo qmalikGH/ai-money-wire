@@ -810,6 +810,34 @@ def test_the_check_finds_a_filing_without_answer_and_a_failure_without_reason():
     assert check.answers_complete(["c"], rows, "sonnet")[0]
 
 
+def test_a_filing_of_a_day_that_waits_for_a_batch_may_have_no_answer_yet():
+    filings = [
+        {"accession": "a", "day": "2026-12-10", "status": "fetched"},
+        {"accession": "b", "day": "2026-12-10", "status": "failed"},
+        {"accession": "c", "day": "2026-12-11", "status": "fetched"},
+    ]
+    notes = ["pending-haiku-2026-12-10", "pending-haiku-trial"]
+    waiting = check.waiting_filings(filings, notes)
+    assert waiting == {"a"}
+
+    # "a" was asked before and failed, and waits for its second batch
+    rows = [
+        {
+            "accession": "a",
+            "model": "haiku",
+            "status": "failed",
+            "reason": "no result for this request",
+        },
+    ]
+    ok, detail = check.answers_complete(["a", "c"], rows, "haiku", may_wait=waiting)
+    assert not ok
+    assert "1 without an answer, the first c" in detail
+    assert "is not one of the filings" not in detail
+    assert check.answers_complete(["a"], rows, "haiku", may_wait=waiting)[0]
+    assert check.answers_complete(["a"], [], "haiku", may_wait=waiting)[0]
+    assert not check.answers_complete(["a"], [], "haiku")[0]
+
+
 @pytest.mark.parametrize(
     ("changes", "problems"),
     [

@@ -333,10 +333,16 @@ def answer_run(
     instructions_path: Path = INSTRUCTIONS_PATH,
     collector_cache: Path | None = COLLECTOR_CACHE_FOLDER,
     name_check=None,
+    read_notes: dict | None = None,
 ) -> dict:
     """Answers the filings named by `filings`. Returns the row it added to the run log.
 
     With a `name_check`, every quote is checked for names before it is stored.
+    Into `read_notes` goes the note of a batch whose answers this run read,
+    by its path. The daily run puts such a note back when it has to take the
+    answers back, so the batch is read again and not paid for again. If two
+    batches of one day are read, the note of the first one is kept: the
+    first batch holds the filings of the day, the second the few that came later.
     """
     instructions = Path(instructions_path).read_text()
     instructions_checksum = checksum(instructions)
@@ -414,6 +420,7 @@ def answer_run(
                 )
 
     replies = {}
+    answers_came = False
     if batch_id:
         try:
             replies = service.results(batch_id)
@@ -426,7 +433,7 @@ def answer_run(
             )
             sent_accessions = []
         else:
-            pending.unlink()
+            answers_came = True
     by_accession = {filing["accession"]: filing for filing in listed}
     for accession in sent_accessions:
         reply = replies.get(accession, Reply(error="no result for this request"))
@@ -453,6 +460,11 @@ def answer_run(
     )
     if new_rows or not path.exists():
         write_rows(all_rows, path, ANSWER_COLUMNS)
+    if answers_came:
+        # Only now, with the answers stored, the note of the batch goes
+        if read_notes is not None:
+            read_notes.setdefault(pending, pending.read_bytes())
+        pending.unlink()
 
     answered = sum(row["status"] == "answered" for row in new_rows)
     failed = sum(row["status"] == "failed" for row in new_rows)

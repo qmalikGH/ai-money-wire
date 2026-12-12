@@ -41,8 +41,15 @@ jobs:
       # To start the workflow "Page"
       actions: write
     steps:
+      # The newest commit of main, also for a run that waited for another one
       - name: Get the code
         uses: actions/checkout@v7
+        with:
+          ref: main
+
+      - name: Note the commit the run starts from
+        id: start
+        run: echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
       - name: Install Python 3.14
         uses: actions/setup-python@v7
@@ -54,15 +61,17 @@ jobs:
 
       # The only step that gets the two secrets
       - name: Run the chain
+        id: chain
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
         run: .venv/bin/python -m daily.run ${{ github.event_name == 'schedule' && 'schedule' || 'hand' }}
 
-      # Also after a run that failed: its logs are kept
+      # Also after a run that failed a check: its logs are kept. Not after a
+      # run that was stopped before its end: its files were not checked
       - name: Commit what the run wrote, and nothing else
         id: commit
-        if: success() || failure()
+        if: (success() || failure()) && steps.chain.outputs.finished == 'yes'
         run: .venv/bin/python -m daily.commit
 
       - name: Push to main, and start "Page" if the page changed
@@ -70,8 +79,15 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          git push origin HEAD:main
-          if git diff --quiet ${{ github.sha }} HEAD -- page/site; then
+          # If main moved while the run worked, the commit of the run goes on
+          # top of it. That needs a name and an address: those of the commit.
+          if ! git push origin HEAD:main; then
+            name="$(git log -1 --format=%an)"
+            address="$(git log -1 --format=%ae)"
+            git -c user.name="$name" -c user.email="$address" pull --rebase origin main
+            git push origin HEAD:main
+          fi
+          if git diff --quiet ${{ steps.start.outputs.commit }} HEAD -- page/site; then
             echo "The page did not change."
           else
             gh workflow run page.yml --ref main

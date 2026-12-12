@@ -310,7 +310,12 @@ def test_after_a_failed_check_only_the_logs_of_the_run_are_kept(world):
     assert row["note"] == "failed: page.check"
     # What the run did is in its row, and nothing of it is in the data
     assert (row["fetched"], row["answered"]) == (3, 3)
-    assert world.data() == {world.folder / "instructions.md": INSTRUCTIONS.encode()}
+    # The notes of the two batches stay: they are paid for, and the next run reads them
+    assert sorted(path.name for path in world.data()) == [
+        "instructions.md",
+        f"pending-haiku-{THURSDAY}.json",
+        f"pending-haiku-{FRIDAY}.json",
+    ]
     assert len(read_rows(world.folder / "collector" / COLLECTOR_RUN_LOG_NAME)) == 7
     assert len(read_rows(world.folder / "extraction" / RUN_LOG_NAME)) == 2
     assert [r["outcome"] for r in read_rows(world.parts.run_log)] == ["failed check"]
@@ -332,7 +337,9 @@ def test_a_failed_check_puts_the_data_back_as_it_was_before_the_run(world):
     row = world.run()
 
     assert (row["outcome"], row["fetched"]) == ("failed check", 1)
-    assert world.data() == before
+    # Only the note of Friday's batch is new: it is paid for, and the next run reads it
+    note = run.pending_path(world.parts.extraction_data, "haiku", FRIDAY)
+    assert world.data() == before | {note: note.read_bytes()}
 
 
 def test_after_a_failed_run_the_schedule_rests_until_a_run_by_hand(world):
@@ -355,6 +362,8 @@ def test_after_a_failed_run_the_schedule_rests_until_a_run_by_hand(world):
 
     assert (by_hand["outcome"], by_hand["answered"]) == ("published", 3)
     assert again["outcome"] == "nothing new"
+    # The run by hand read the two batches of the failed run. It sent none again
+    assert len(world.batches.sent) == 2
     outcomes = [r["outcome"] for r in read_rows(world.parts.run_log)]
     assert outcomes == [
         "failed check",
@@ -399,6 +408,34 @@ def test_a_note_of_a_batch_comes_back_when_the_run_that_read_it_fails(world):
     assert len(world.batches.sent) == 2
 
 
+def test_a_filing_fetched_after_its_days_batch_was_sent_is_asked_for_too(world):
+    # B cannot be fetched in the first run, so Thursday's batch holds only A
+    fetched = world.sec.answers[submission_address("2", B)]
+    world.sec.answers[submission_address("2", B)] = (500, None)
+    world.batches.fail_results = "not ended after 120 minutes of waiting"
+    assert world.run()["outcome"] == "waiting"
+    assert [set(requests) for requests in world.batches.sent] == [{A}, {C}]
+
+    world.sec.answers[submission_address("2", B)] = fetched
+    world.batches.fail_results = ""
+    row = world.run()
+
+    # The run read the batch with A and then sent a batch with B alone
+    assert [set(requests) for requests in world.batches.sent] == [{A}, {C}, {B}]
+    assert (row["outcome"], row["fetched"], row["answered"]) == ("published", 1, 3)
+    assert sorted(a["accession"] for a in world.answers()) == sorted([A, B, C])
+    assert run.pending_notes(world.parts) == []
+
+
+def test_a_note_of_a_day_outside_the_window_does_not_make_a_run_wait(world):
+    old = run.pending_path(world.parts.extraction_data, "haiku", "2026-12-01")
+    old.parent.mkdir(parents=True)
+    old.write_text("{}")
+
+    assert world.run()["outcome"] == "published"
+    assert old.exists()
+
+
 # The SEC says no
 
 
@@ -412,6 +449,23 @@ def test_after_a_refusal_the_run_goes_to_no_further_day(world):
     assert "the SEC refused a request on 2026-12-10" in row["note"]
     assert (row["outcome"], row["fetched"], row["failed"]) == ("nothing new", 0, 2)
     assert [f["status"] for f in world.filings()] == ["failed", "failed"]
+
+
+def test_a_refusal_of_an_earlier_run_does_not_stop_the_next_run(world):
+    fetched = world.sec.answers[submission_address("1", A)]
+    world.sec.answers[submission_address("1", A)] = (403, None)
+    row = world.run()
+    # The run stopped after Thursday, so Friday's filing is not there yet
+    assert "the SEC refused a request on 2026-12-10" in row["note"]
+    assert [f["status"] for f in world.filings()] == ["failed", "fetched"]
+
+    # An hour later the SEC answers again. Each client still remembers the refusal
+    world.sec.answers[submission_address("1", A)] = fetched
+    row = world.run()
+
+    assert row["note"] == ""
+    assert (row["outcome"], row["fetched"]) == ("published", 2)
+    assert [f["status"] for f in world.filings()] == ["fetched"] * 3
 
 
 # The words of the command
@@ -444,6 +498,18 @@ def test_the_checks_get_no_secret(monkeypatch):
     assert len(seen) == len(run.CHECKS)
     assert all("ANTHROPIC_API_KEY" not in env for env in seen)
     assert all("SEC_USER_AGENT" not in env for env in seen)
+
+
+def test_the_run_tells_the_workflow_that_it_reached_its_end(monkeypatch, tmp_path):
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
+    run.tell_the_workflow()
+
+    output = tmp_path / "output"
+    output.write_text("commit=abc\n")
+    monkeypatch.setenv("GITHUB_OUTPUT", str(output))
+    run.tell_the_workflow()
+
+    assert output.read_text() == "commit=abc\nfinished=yes\n"
 
 
 # Criterion 10: what a commit of the run may hold
@@ -587,12 +653,24 @@ def test_the_workflow_runs_only_from_main_and_pushes_only_what_was_committed():
     assert (
         "python -m daily.commit" in steps["Commit what the run wrote, and nothing else"]
     )
-    # The only push comes after the commit step, and only if that step passed
-    assert code.count("git push") == 1
+    # A push comes only in the last step, and only if the commit step passed
     push = steps[names[-1]]
+    assert code.count("git push") == push.count("git push origin HEAD:main") == 2
     assert "steps.commit.outcome == 'success'" in push
-    assert "git push origin HEAD:main" in push
     assert "git add" not in code and "git commit" not in code
+
+
+def test_the_workflow_works_on_the_newest_main_and_commits_only_after_a_whole_run():
+    code, steps = workflow_steps()
+    # A run that waited for another one starts from what that one pushed
+    assert "ref: main" in steps["Get the code"]
+    assert "github.sha" not in code
+    # A run that was stopped before its end left files nobody checked
+    commit_step = steps["Commit what the run wrote, and nothing else"]
+    assert "steps.chain.outputs.finished == 'yes'" in commit_step
+    assert "id: chain" in steps["Run the chain"]
+    # If main moved, the commit of the run goes on top of it and is pushed again
+    assert "pull --rebase origin main" in steps[list(steps)[-1]]
 
 
 # The check program of the package

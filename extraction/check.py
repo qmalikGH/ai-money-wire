@@ -19,7 +19,6 @@ name, so Claude reads every quote before it is committed (spec 004, "The
 quote check"). This program checks the contact details and the keys.
 """
 
-import json
 import re
 import subprocess
 import sys
@@ -113,14 +112,31 @@ def models_to_measure(results: dict[str, dict]) -> list[str]:
     return ["haiku", "sonnet", "opus"]
 
 
+def waiting_filings(filings: list[dict], note_names: list[str]) -> set[str]:
+    """The fetched filings of every day for which a batch is noted as sent.
+
+    The name of a note ends in its day, for example "pending-haiku-2026-12-10".
+    Such a day is not complete yet: a filing of it may have no answer.
+    """
+    days = {name[-10:] for name in note_names}
+    return {
+        row["accession"]
+        for row in filings
+        if row["day"] in days and row["status"] == "fetched"
+    }
+
+
 def answers_complete(
-    accessions: list[str], rows: list[dict], model: str
+    accessions: list[str], rows: list[dict], model: str, may_wait=frozenset()
 ) -> tuple[bool, str]:
-    """Each filing has one answer from the model, or is failed with a reason."""
+    """Each filing has one answer from the model, or is failed with a reason.
+
+    A filing in `may_wait` may have no answer yet.
+    """
     of_model = [row for row in rows if row["model"] == model]
     counts = Counter(row["accession"] for row in of_model)
     listed = set(accessions)
-    missing = [a for a in accessions if a not in counts]
+    missing = [a for a in accessions if a not in counts and a not in may_wait]
     problems = []
     if missing:
         problems.append(f"{len(missing)} without an answer, the first {missing[0]}")
@@ -359,26 +375,26 @@ def main() -> int:
     ]
     chosen = chosen_model(model_result)
     if chosen:
-        # A batch that was sent and not answered yet is noted in the data
-        # folder. Its filings have no answer yet, and that is no mistake.
-        waiting = {
-            accession
-            for path in sorted(DATA_FOLDER.glob("pending-*.json"))
-            for accession in json.loads(path.read_text())["accessions"]
-        }
-        accessions = [
-            row["accession"]
+        filings = [
+            row
             for path in sorted(COLLECTOR_DATA_FOLDER.glob("filings-*.csv"))
             for row in read_rows(path)
-            if row["status"] == "fetched" and row["accession"] not in waiting
         ]
+        accessions = [row["accession"] for row in filings if row["status"] == "fetched"]
+        # A batch that was sent and not answered yet is noted in the data
+        # folder. The filings of its day may have no answer yet.
+        notes = [path.stem for path in sorted(DATA_FOLDER.glob("pending-*.json"))]
+        waiting = waiting_filings(filings, notes)
         results.append(
-            ("4 the filing days", answers_complete(accessions, of_days, chosen))
+            (
+                "4 the filing days",
+                answers_complete(accessions, of_days, chosen, may_wait=waiting),
+            )
         )
         if waiting:
             results.append(
                 (
-                    "4 filings that wait for the answers of a batch",
+                    "4 filings of days that wait for the answers of a batch",
                     (True, f"{len(waiting)}"),
                 )
             )

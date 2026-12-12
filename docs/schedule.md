@@ -6,19 +6,21 @@ State on 2026-12-12: the programs, the workflow and the tests are built. The che
 
 ## What runs when
 
-The workflow `.github/workflows/daily.yml` starts the program `python -m daily.run` every day at 07:23 and at 13:23 UTC, and when someone clicks "Run workflow". The second start is the reserve. It runs only from `main`.
+The workflow `.github/workflows/daily.yml` starts the program `python -m daily.run` every day at 07:23 and at 13:23 UTC, and when someone clicks "Run workflow". The second start is the reserve. It runs only from `main`, and it works on the newest commit of `main`, also when it had to wait for another run.
 
 A run does this:
 
 1. It takes the last seven days that are over, the oldest first, and none before 2026-12-05.
-2. For each day it runs the Collector, if a filing of the day is not stored as fetched. Then it runs the answer program, if a fetched filing has no answer. The answer program reads the filings the Collector fetched, so each filing is requested from the SEC once.
+2. For each day it runs the Collector, if a filing of the day is not stored as fetched. Then it runs the answer program, if a fetched filing has no answer. The answer program reads the filings the Collector fetched, so each filing is requested from the SEC once. If the answer program read a batch that an earlier run sent, and a filing of the day was fetched only after that, it runs once more for that filing.
 3. Before a quote is stored, the model is asked whether it names a person. A quote that does, or for which no clear answer came, is not stored.
 4. It writes one row into `daily/data/runs.csv`: when it started, who started it, which days, how many filings and answers were new, what it cost, how it ended.
 5. It rebuilds the numbers file and the page. Then it runs the tests and three check programs: `extraction.check`, `page.check` and `fresh_sample.check`.
 
 A day that is complete costs no request. A run that finds nothing new sends one request to the SEC, for the list of the daily index files, and changes nothing but the logs.
 
-The workflow then commits what the run wrote and pushes it to `main`. If the page changed, it starts the workflow "Page", which publishes it.
+The workflow then commits what the run wrote and pushes it to `main`. If the page changed, it starts the workflow "Page", which publishes it. It commits only after a run that reached its end. A run that GitHub stopped half way, for example at the limit of 240 minutes, leaves files that nobody checked, and none of them is committed.
+
+If `main` moved while the run worked, the push is refused. The workflow then puts the commit of the run on top of the new `main` and pushes again.
 
 ## What a run may commit
 
@@ -36,11 +38,13 @@ The column `outcome` of `daily/data/runs.csv` holds one of these.
 | nothing new | Nothing to fetch and nothing to ask | Only the logs grow |
 | waiting | A batch had not ended after 120 minutes | Its note is committed. The next run reads its answers and sends no second batch |
 | stopped: budget | The month has cost 15 dollars or more | Nothing is sent to the model until the next month. The run on GitHub shows as failed |
-| failed check | The tests or a check program failed on what the run wrote | The filings, the answers, the numbers file and the page are put back as they were. The logs are kept |
+| failed check | The tests or a check program failed on what the run wrote | The filings, the answers, the numbers file and the page are put back as they were. The logs are kept, and the note of every batch the run read. So the next run reads those answers again and pays nothing for them |
 | broke off | The program met an error it does not handle | The same as after a failed check. The log keeps the kind of error, not its text |
 | resting | The run before ended as "failed check" or "broke off", and the schedule started this one | It does nothing. A run started by hand works again |
 
-When the SEC or the model gives no answer, the run does not fail. The filing or the answer is stored as failed, and the next run asks again. After a refusal by the SEC (status 403 or 429) the run goes to no further day.
+When the SEC or the model gives no answer, the run does not fail. The filing or the answer is stored as failed, and the next run asks again. After a refusal by the SEC (status 403 or 429) the run goes to no further day. The next run goes on, at half speed for 24 hours.
+
+After a "failed check" or "broke off" the logs hold runs whose data is gone. The numbers file and the page are built from both, so the tests fail on that state, also on `main`, until a run by hand has passed. That is meant: such a state needs a person.
 
 ## The check for names (T11)
 
@@ -57,6 +61,7 @@ Measured after the merge, over seven days.
 ## What differs from the spec
 
 - **Where the key of the cloud session is entered.** The spec says: in a form that the Claude app shows. That form stores no key for Anthropic's hosts. The key is a variable named `MONEY_MAP_API_KEY` in the settings of the cloud environment, as in package 004.
+- **What a failed run keeps.** The spec says: only its logs. The run also keeps the note of each batch it read, a small file with the number of the batch and its filings. Without it the next run would send the same filings to the model and pay again.
 - **A run that breaks off.** The spec lets the schedule rest after a failed test or check program. The program does the same after an error it does not handle. Otherwise such a run would fetch the same filings and pay the model again twice a day.
 - **The Collector's check program** is not among the checks of a run. It asks the SEC for the daily index of every stored day, one request per day, and the number of days grows.
 - **The limit of 120 minutes** counts for all batches of a run together, not for each. So a run ends well before GitHub's limit of six hours.
@@ -69,5 +74,6 @@ Measured after the merge, over seven days.
 - **Whether GitHub switches the schedule off.** GitHub does that in a public repository after 60 days without activity. Each run commits at least a row of its log. Whether that counts as activity is not checked.
 - **What a filing costs that fails again and again.** A failed answer is asked for again by every run while its day is among the last seven: at most 14 times.
 - **Filings the SEC adds to a day later.** A day counts as complete once every filing of its index is fetched.
-- **A batch that waits longer than seven days.** Its note stays in `extraction/data/`, and its filings stay without an answer, until someone runs the answer program for that day by hand.
-- **Two pushes at the same time.** If someone merges into `main` while a run works, the push of the run is refused and the run fails. The next run does the work again.
+- **A day that falls out of the seven days unfinished.** That happens if a batch waits longer than seven days, or if the runs rest or the budget stops them for longer. The run does not come back to such a day. Its filings stay without an answer, or are never fetched, until someone runs the Collector and the answer program for that day by hand. While the note of a batch lies in `extraction/data/`, `extraction.check` lets the filings of its day go without an answer.
+- **A merge into `main` while a run works.** The commit of the run goes on top of the new `main`. The checks ran on the old one and do not run again. If both changed the same file, the push fails, and the next run does the work again, with the cost of the SEC's requests and, for batches already read, of the model.
+- **The budget after a failed check.** A batch that is read a second time is logged with its cost a second time. So the sum the budget is compared with can be higher than what was paid, never lower.
