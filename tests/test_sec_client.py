@@ -119,13 +119,10 @@ def test_request_logs_of_the_project_are_the_requests_file_of_each_package(tmp_p
         tmp_path / "collector" / "data" / "requests.csv",
         tmp_path / "extraction" / "data" / "requests.csv",
     ]
-    # In this repository: one request log per package that talks to the SEC
-    assert [path.parent.parent.name for path in request_logs()] == [
-        "collector",
-        "extraction",
-        "labelled_set",
-        "source_check",
-    ]
+    # In this repository: the request log of every package that talks to the
+    # SEC. A new package with a request log is found without a change here.
+    packages = {path.parent.parent.name for path in request_logs()}
+    assert {"collector", "extraction", "labelled_set", "source_check"} <= packages
 
 
 # Only the three SEC hosts

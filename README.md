@@ -24,13 +24,14 @@ Before the model labelled new filings, it was measured on a set of filings with 
 - [`docs/source-check.md`](docs/source-check.md): the first look at the source, and how much of a public list of large AI deals it reports
 - [`docs/labelled-set.md`](docs/labelled-set.md): the set of filings with reference labels
 - [`docs/extraction.md`](docs/extraction.md): the model against the reference, and what a month costs
+- [`docs/fresh-sample.md`](docs/fresh-sample.md): the model against a person, on a sample of the filings the page shows
 
-Each of the three has a section "Not measured". The most important limits:
+Each of the four has a section "Not measured". The most important limits:
 
-- The reference labels were not given by a person. Claude gave them, under the same rule, in the sessions that built this project. So the measurement says how well the smaller model follows Claude's reading of the rule. A sample labelled by a person is the next package.
+- The reference labels were not given by a person. Claude gave them, under the same rule, in the sessions that built this project. So the measurement says how well the smaller model follows Claude's reading of the rule. Afterwards a person labelled a sample of the filings of December without seeing the model's answers. The page shows that label next to the model's in each row.
 - The measurement covers one month of filings. Most of its "yes" are large deals that were in the news. It says little about small deals.
 
-[`docs/roadmap.md`](docs/roadmap.md) says where the project stands and what comes next.
+[`docs/roadmap.md`](docs/roadmap.md) says where the project stands and what comes next. [`docs/walkthrough.md`](docs/walkthrough.md) follows one filing from the SEC to the page, in seven short stops.
 
 ## How it is built
 

@@ -3,8 +3,9 @@
 Usage:
     python -m page.build
 
-Reads the filings in collector/data and the answers in extraction/data, and
-writes page/site/index.html. Writes the privacy notice of page/privacy.py into
+Reads the filings in collector/data, the answers in extraction/data and the
+labels of a person in fresh_sample/data (spec 007), and writes
+page/site/index.html. Writes the privacy notice of page/privacy.py into
 page/site/privacy.html. It sends no request and needs no key. The pages hold no
 time of writing, so building again without new data changes nothing
 (criterion 1).
@@ -31,8 +32,19 @@ from extraction.report import (
     read_measurement,
     thresholds,
 )
+from fresh_sample.files import LABELS_Q_PATH, ROW, SAMPLE_PATH
 from labelled_set.files import LABELS_CLAUDE_PATH, SET_PATH
-from page.frame import METHOD, NAME, NUMBERS, RULE, document, footer_part, link
+from page.frame import (
+    METHOD,
+    NAME,
+    NUMBERS,
+    PERSON_NUMBERS,
+    PERSON_RESULTS,
+    RULE,
+    document,
+    footer_part,
+    link,
+)
 from page.privacy import privacy_page
 from source_check.coverage import primary_document_address
 from source_check.crosscheck import index_page_address
@@ -49,6 +61,8 @@ ANSWER_COLUMNS = ("yes", "borderline", "no", "failed")
 REFERENCE_LABELS = ("yes", "borderline", "no")
 # A run of the answer program for one filing day, not for the measurement set
 FILING_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
+# What the column "Person" says for a row that no person labelled
+NOT_CHECKED = "not checked"
 
 
 # Reading the data
@@ -83,13 +97,71 @@ def read_answers(
 # What the page shows
 
 
-def table_rows(answers: list[dict], filings: dict[str, dict]) -> list[dict]:
+def person_check(
+    answers: list[dict],
+    sample_path: Path = SAMPLE_PATH,
+    labels_path: Path = LABELS_Q_PATH,
+) -> dict:
+    """What a person found who labelled a sample of the filings (spec 007).
+
+    Counted as in docs/fresh-sample-numbers.md. Each filing of the sample has
+    three labels: the model's answer, the person's first label, and the
+    person's label after the second look. Where the two agreed at once there
+    was no second look, and the first label stays. The page calls Q "a
+    person" and names nobody.
+    """
+    model = {answer["accession"]: answer["label"] for answer in answers}
+    labels = {row["accession"]: row for row in read_rows(labels_path)}
+    entries = []
+    for row in read_rows(sample_path):
+        label = labels[row["accession"]]
+        entries.append(
+            {
+                "accession": row["accession"],
+                "day": row["day"],
+                "is_row": row["group"] == ROW,
+                "model": model[row["accession"]],
+                "first": label["label"],
+                "final": label["second_look"] or label["label"],
+            }
+        )
+    rows = [entry for entry in entries if entry["is_row"]]
+    others = [entry for entry in entries if not entry["is_row"]]
+    differed = [entry for entry in entries if entry["first"] != entry["model"]]
+
+    def same(of: list[dict], key: str) -> int:
+        return sum(entry[key] == entry["model"] for entry in of)
+
+    days = sorted(entry["day"] for entry in entries)
+    return {
+        # The person's label after the second look, by accession number
+        "labels": {entry["accession"]: entry["final"] for entry in entries},
+        "first_day": days[0],
+        "last_day": days[-1],
+        "filings": len(entries),
+        "rows": len(rows),
+        "others": len(others),
+        "first_same": same(entries, "first"),
+        "first_same_rows": same(rows, "first"),
+        "differed": len(differed),
+        "changed_to_model": same(differed, "final"),
+        "final_same": same(entries, "final"),
+        "final_same_rows": same(rows, "final"),
+        "others_yes": sum(entry["final"] == "yes" for entry in others),
+    }
+
+
+def table_rows(
+    answers: list[dict], filings: dict[str, dict], person: dict[str, str] | None = None
+) -> list[dict]:
     """The answers "yes" and "borderline" whose quote was found word for word.
 
     Newest filing day first, within a day "yes" before "borderline", then by
     company. An answer whose quote was not found, names a person or was too
-    long is left out.
+    long is left out. "person" holds the labels a person gave, by accession
+    number. A row without one says "not checked".
     """
+    person = person or {}
     rows = []
     for answer in answers:
         if answer["status"] != "answered" or answer["label"] not in SHOWN_LABELS:
@@ -105,6 +177,7 @@ def table_rows(answers: list[dict], filings: dict[str, dict]) -> list[dict]:
                 "company": filing["company"],
                 "form": filing["form"],
                 "label": answer["label"],
+                "person": person.get(accession, NOT_CHECKED),
                 "quote": answer["quote"],
                 "quote_address": primary_document_address(
                     filing["cik"], accession, answer["document"]
@@ -182,7 +255,7 @@ def accuracy(measurement: dict, model: str) -> dict:
 # The HTML
 
 
-def intro_part(model_name: str) -> list[str]:
+def intro_part(model_name: str, check: dict) -> list[str]:
     return [
         (
             "<p>Every 8-K and 8-K/A that US companies filed with the SEC on the filing "
@@ -206,9 +279,12 @@ def intro_part(model_name: str) -> list[str]:
             "what the filings say. It does not judge the deals.</p>"
         ),
         (
-            "<p>Nobody checked these answers by hand. How often the model is right "
-            "was measured on other filings (see below). Nothing on this page is "
-            "investment advice.</p>"
+            f"<p>A person labelled the rows of {escape(check['first_day'])} to "
+            f"{escape(check['last_day'])} by hand. The column “Person” shows that "
+            "label, after a second look (see below). Where it says "
+            f"“{NOT_CHECKED}”, only the model read the filing. How often the model "
+            "is right was measured on other filings (see below). Nothing on this "
+            "page is investment advice.</p>"
         ),
     ]
 
@@ -231,8 +307,8 @@ def rows_part(rows: list[dict]) -> list[str]:
         '<div class="scroll">',
         '<table class="filings">',
         (
-            "<thead><tr><th>Filing day</th><th>Company</th><th>Answer</th>"
-            "<th>Quote</th><th>Filing</th></tr></thead>"
+            "<thead><tr><th>Filing day</th><th>Company</th><th>Model</th>"
+            "<th>Person</th><th>Quote</th><th>Filing</th></tr></thead>"
         ),
         "<tbody>",
     ]
@@ -242,7 +318,8 @@ def rows_part(rows: list[dict]) -> list[str]:
             "<tr>"
             f'<td class="day">{escape(row["day"])}</td>'
             f"<td>{escape(row['company'])}</td>"
-            f'<td class="label">{escape(row["label"])}</td>'
+            f'<td class="label model">{escape(row["label"])}</td>'
+            f'<td class="label person">{escape(row["person"])}</td>'
             f'<td class="quote">{link(row["quote_address"], quote)}</td>'
             f"<td>{link(row['filing_address'], row['form'])}</td>"
             "</tr>"
@@ -314,12 +391,47 @@ def accuracy_part(result: dict, model_name: str) -> list[str]:
         ),
         (
             "<p>Not measured: how well the model does on small deals, because most "
-            "deals of the measurement set were large ones that were in the news, and "
-            "how often it agrees with a person rather than with Claude. More in "
+            "deals of the measurement set were large ones that were in the news. "
+            "The reference is Claude's reading of the rule, not a person's. More in "
             f"{link(METHOD, 'the method')} and {link(NUMBERS, 'the numbers')}.</p>"
         ),
     ]
     return lines
+
+
+def person_part(check: dict) -> list[str]:
+    """What a person found, with the numbers of both readings side by side."""
+    span = f"{escape(check['first_day'])} to {escape(check['last_day'])}"
+    return [
+        "<h2>What a person found</h2>",
+        (
+            f"<p>A person labelled {check['filings']} filings of {span} under the "
+            "same rule, without seeing the model's answers: the "
+            f"{check['rows']} rows of the table above and {check['others']} filings "
+            "that the model answered “no”.</p>"
+        ),
+        (
+            "<p>On the first reading the person gave the model's label to "
+            f"{check['first_same_rows']} of the {check['rows']} rows, and to "
+            f"{check['first_same']} of all {check['filings']} filings. The person "
+            f"then looked again at the {check['differed']} filings where the two "
+            "differed, with the model's quote in front, and changed "
+            f"{check['changed_to_model']} labels to the model's. After this second "
+            f"look the two agree on {check['final_same_rows']} of the "
+            f"{check['rows']} rows, and on {check['final_same']} of all "
+            f"{check['filings']} filings.</p>"
+        ),
+        (
+            f"<p>Of the {check['others']} filings that the model answered “no”, "
+            f"the person labelled {check['others_yes'] or 'none'} as “yes”.</p>"
+        ),
+        (
+            "<p>Not measured: whether the second look found what the person had "
+            "overlooked or drew the person towards the model, and what a second "
+            f"person would find. More in {link(PERSON_RESULTS, 'the results of the check')} "
+            f"and {link(PERSON_NUMBERS, 'its numbers')}.</p>"
+        ),
+    ]
 
 
 def render(
@@ -328,6 +440,7 @@ def render(
     counts: list[dict],
     run_time: str,
     result: dict,
+    check: dict,
 ) -> str:
     body = [
         "<header>",
@@ -335,11 +448,12 @@ def render(
         "<p>AI deals in the filings of US companies, with the quote behind every row.</p>",
         "</header>",
         "<main>",
-        *intro_part(model_name),
+        *intro_part(model_name, check),
         *run_part(run_time, [count["day"] for count in counts]),
         *rows_part(rows),
         *counts_part(counts),
         *accuracy_part(result, model_name),
+        *person_part(check),
         "</main>",
         *footer_part(),
     ]
@@ -352,6 +466,8 @@ def build_page(
     set_path: Path = SET_PATH,
     labels_path: Path = LABELS_CLAUDE_PATH,
     instructions_path: Path = INSTRUCTIONS_PATH,
+    sample_path: Path = SAMPLE_PATH,
+    labels_q_path: Path = LABELS_Q_PATH,
 ) -> str:
     measurement = read_measurement(
         data_folder, set_path, labels_path, instructions_path
@@ -363,12 +479,14 @@ def build_page(
         )
     answers = read_answers(model, measurement["instructions"], data_folder)
     filings = read_filings(collector_folder)
+    check = person_check(answers, sample_path, labels_q_path)
     return render(
         MODELS[model][1],
-        table_rows(answers, filings),
+        table_rows(answers, filings, check["labels"]),
         counts_per_day(answers, filings),
         last_run(read_rows(Path(data_folder) / RUN_LOG_NAME)),
         accuracy(measurement, model),
+        check,
     )
 
 

@@ -1,6 +1,6 @@
 # 005 Page v0
 
-Status: done, criterion 12 and 13 not checked
+Status: done, criterion 13 not checked
 
 ## Goal
 

@@ -16,6 +16,9 @@ REPOSITORY = "https://github.com/qmalikGH/ai-money-wire"
 RULE = f"{REPOSITORY}/blob/main/docs/ai-deal-rule.md"
 METHOD = f"{REPOSITORY}/blob/main/docs/extraction.md"
 NUMBERS = f"{REPOSITORY}/blob/main/docs/extraction-numbers.md"
+# What a person found when labelling a sample of the filings (spec 007)
+PERSON_RESULTS = f"{REPOSITORY}/blob/main/docs/fresh-sample.md"
+PERSON_NUMBERS = f"{REPOSITORY}/blob/main/docs/fresh-sample-numbers.md"
 
 # The pages of the site. The workflow writes the page of the legal notice when
 # it publishes the site, because the legal notice is kept as a secret.
@@ -55,6 +58,9 @@ footer { border-top: 1px solid #d0d0d0; margin-top: 2rem; padding-top: 0.5rem; }
   table.filings tr { border-bottom: 1px solid #d0d0d0; padding: 0.5rem 0; }
   table.filings td { display: inline; border: 0; padding: 0 0.5rem 0 0; }
   table.filings td.quote { display: block; padding: 0.25rem 0; }
+  /* The header is hidden here, so each of the two labels says whose it is */
+  table.filings td.model::before { content: "model: "; font-weight: normal; }
+  table.filings td.person::before { content: "person: "; font-weight: normal; }
 }
 """
 
