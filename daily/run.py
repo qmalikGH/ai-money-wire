@@ -28,6 +28,9 @@ What a run does:
    stops after that day. A day that is complete costs no request and gets no
    row in a log.
 4. It adds its row to daily/data/runs.csv.
+   A run that found nothing new, while the newest filing day it knows is
+   more than five days old, ends as "no filing day" (spec 009). It shows as
+   failed on GitHub and rests no schedule.
 5. It rebuilds the numbers file and the page, then runs the tests and the
    check programs.
 6. If one of them fails, or if the program meets an error it does not
@@ -63,6 +66,7 @@ from daily.files import (
     BY_HAND,
     BY_SCHEDULE,
     FAILED_CHECK,
+    NO_FILING_DAY,
     NOTHING_NEW,
     PASSED,
     PUBLISHED,
@@ -110,6 +114,9 @@ MODEL = "haiku"
 # package 007 and stay as they are.
 FIRST_DAY = "2026-12-05"
 WINDOW_DAYS = 7
+# A run that finds nothing new fails when the newest filing day it knows is
+# older than this many days (spec 009, "Other decisions")
+MAX_DAYS_WITHOUT_FILING_DAY = 5
 
 # What a run checks after it has rebuilt the numbers file and the page.
 # collector.check is not among them: it asks the SEC for the daily index of
@@ -158,6 +165,33 @@ def window(today: date) -> list[str]:
     """The last seven days that are over, the oldest first, none before FIRST_DAY."""
     days = [today - timedelta(days=back) for back in range(WINDOW_DAYS, 0, -1)]
     return [day.isoformat() for day in days if day.isoformat() >= FIRST_DAY]
+
+
+def newest_filing_day(parts: Parts) -> date | None:
+    """The newest day of which the Collector stored a filing, or None."""
+    days = [
+        row["day"]
+        for path in parts.collector_data.glob("filings-*.csv")
+        for row in read_rows(path)
+    ]
+    return date.fromisoformat(max(days)) if days else None
+
+
+def no_filing_day_for_too_long(today: date, parts: Parts) -> str:
+    """Why the run counts as failed although nothing went wrong in it, or "".
+
+    Without a fault the newest filing day is at most four days old, over a
+    weekend with a holiday, and five when the index of a day comes late. A
+    longer gap means that the run no longer finds the SEC's daily index, as on
+    2026-12-07, when the SEC changed a file name (docs/schedule.md).
+    """
+    newest = newest_filing_day(parts)
+    if newest is None:
+        return ""
+    days = (today - newest).days
+    if days <= MAX_DAYS_WITHOUT_FILING_DAY:
+        return ""
+    return f"the newest filing day is {newest}, {days} days ago"
 
 
 def waiting_days(parts: Parts) -> list[str]:
@@ -422,6 +456,10 @@ def daily_run(started_by: str, now: datetime, parts: Parts) -> dict:
             row["outcome"] = PUBLISHED
         else:
             row["outcome"] = NOTHING_NEW
+            too_long = no_filing_day_for_too_long(now.date(), parts)
+            if too_long:
+                row["outcome"] = NO_FILING_DAY
+                row["note"] = ". ".join(part for part in (note, too_long) if part)
         # The page reads this log, so the row is written before the page is built
         append_row(row, parts.run_log, RUN_COLUMNS)
         parts.rebuild()
@@ -452,6 +490,11 @@ def tell_the_workflow() -> None:
     if output:
         with Path(output).open("a") as file:
             file.write("finished=yes\n")
+
+
+def exit_code(outcome: str) -> int:
+    """0 for a run that did its work, 1 for one that GitHub shows as failed."""
+    return 0 if outcome in (PUBLISHED, NOTHING_NEW, WAITING) else 1
 
 
 def summary(row: dict) -> str:
@@ -517,7 +560,7 @@ def main(argv: list[str] | None = None) -> int:
     row = daily_run(args[0], datetime.now(UTC), parts)
     print(summary(row))
     tell_the_workflow()
-    return 0 if row["outcome"] in (PUBLISHED, NOTHING_NEW, WAITING) else 1
+    return exit_code(row["outcome"])
 
 
 if __name__ == "__main__":

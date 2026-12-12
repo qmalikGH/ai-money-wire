@@ -151,6 +151,50 @@ def test_the_window_holds_no_day_before_the_fifth_of_december():
     assert run.window(date(2026, 12, 5)) == []
 
 
+# No filing day for too long (spec 009)
+
+
+def test_a_run_that_finds_nothing_new_passes_while_a_filing_day_is_recent(world):
+    world.run()
+    # Wednesday: Friday is the newest filing day, five days ago
+    row = world.run(now=datetime(2026, 12, 16, 7, 23, tzinfo=UTC))
+    assert row["outcome"] == "nothing new"
+
+
+def test_a_run_fails_when_the_newest_filing_day_is_more_than_five_days_old(world):
+    world.run()
+    data = world.data()
+    # Thursday: Friday is six days ago, and the SEC lists no newer day
+    row = world.run(now=datetime(2026, 12, 17, 7, 23, tzinfo=UTC))
+
+    assert row["outcome"] == "no filing day"
+    assert row["note"] == "the newest filing day is 2026-12-11, 6 days ago"
+    # Nothing is put back and nothing is lost
+    assert world.data() == data
+
+
+def test_no_filing_day_does_not_rest_the_schedule(world):
+    world.run()
+    world.run(started_by="schedule", now=datetime(2026, 12, 17, 7, 23, tzinfo=UTC))
+    row = world.run(
+        started_by="schedule", now=datetime(2026, 12, 17, 13, 23, tzinfo=UTC)
+    )
+    assert row["outcome"] == "no filing day"
+
+
+def test_a_world_without_a_stored_filing_does_not_fail_for_this(world):
+    world.sec = TableSec({collect.listing_address(THURSDAY): (200, listing())})
+    row = world.run()
+    assert row["outcome"] == "nothing new"
+
+
+def test_no_filing_day_shows_as_failed_on_github_and_keeps_its_files():
+    assert run.exit_code("no filing day") == 1
+    assert run.exit_code("nothing new") == 0
+    # Its files passed the checks, so the workflow commits its logs
+    assert run.NO_FILING_DAY in run.PASSED
+
+
 # A run that goes through
 
 
