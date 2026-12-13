@@ -860,7 +860,7 @@ accession,model,instructions,status,reason,label,quote,document,quote_check,toke
 0001193125-26-494639,haiku,3322049ecfccade7,answered,,no,,,,14126,18
 0001193125-26-494643,haiku,3322049ecfccade7,answered,,no,,,,7219,18
 0001193125-26-494647,haiku,3322049ecfccade7,answered,,no,,,,7146,18
-0001193805-26-001582,haiku,3322049ecfccade7,failed,error from the service: invalid_request_error,,,,,0,0
+0001193805-26-001582,haiku,3322049ecfccade7,answered,read in part,no,,,,768412,18
 0001193805-26-001583,haiku,3322049ecfccade7,answered,,no,,,,9266,18
 0001206774-26-000621,haiku,3322049ecfccade7,answered,,no,,,,7583,18
 0001206774-26-000630,haiku,3322049ecfccade7,answered,,no,,,,5280,18

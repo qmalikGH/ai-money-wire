@@ -58,7 +58,7 @@ footer { border-top: 1px solid #d0d0d0; margin-top: 2rem; padding-top: 0.5rem; }
 </ul>
 <p>The table lists every filing labelled "yes" or "borderline", with a quote that a program found word for word in the filing. The page shows what the filings say. It does not judge the deals.</p>
 <p>A person labelled the rows of 2026-12-01 to 2026-12-04 by hand. The column “Person” shows that label, after a second look (see below). Where it says “not checked”, only the model read the filing. How often the model is right was measured on other filings (see below). Nothing on this page is investment advice.</p>
-<p>Last run: 2026-12-12 21:32 UTC. Filing days read: 9, 2026-12-01 to 2026-12-11. For now each run is started by hand. A daily run is planned.</p>
+<p>Last run: 2026-12-13 11:06 UTC. Filing days read: 9, 2026-12-01 to 2026-12-11. For now each run is started by hand. A daily run is planned.</p>
 <h2>Filings labelled "yes" or "borderline"</h2>
 <div class="scroll">
 <table class="filings">
@@ -110,7 +110,7 @@ footer { border-top: 1px solid #d0d0d0; margin-top: 2rem; padding-top: 0.5rem; }
 <tr><td class="day">2026-12-11</td><td class="number">206</td><td class="number">1</td><td class="number">0</td><td class="number">205</td><td class="number">0</td></tr>
 <tr><td class="day">2026-12-10</td><td class="number">218</td><td class="number">0</td><td class="number">4</td><td class="number">214</td><td class="number">0</td></tr>
 <tr><td class="day">2026-12-09</td><td class="number">200</td><td class="number">1</td><td class="number">1</td><td class="number">198</td><td class="number">0</td></tr>
-<tr><td class="day">2026-12-08</td><td class="number">230</td><td class="number">1</td><td class="number">5</td><td class="number">223</td><td class="number">1</td></tr>
+<tr><td class="day">2026-12-08</td><td class="number">230</td><td class="number">1</td><td class="number">5</td><td class="number">224</td><td class="number">0</td></tr>
 <tr><td class="day">2026-12-07</td><td class="number">217</td><td class="number">1</td><td class="number">2</td><td class="number">214</td><td class="number">0</td></tr>
 <tr><td class="day">2026-12-04</td><td class="number">203</td><td class="number">0</td><td class="number">5</td><td class="number">198</td><td class="number">0</td></tr>
 <tr><td class="day">2026-12-03</td><td class="number">219</td><td class="number">1</td><td class="number">0</td><td class="number">218</td><td class="number">0</td></tr>
@@ -153,7 +153,7 @@ footer { border-top: 1px solid #d0d0d0; margin-top: 2rem; padding-top: 0.5rem; }
 </tbody>
 </table>
 </div>
-<p>A field is shown when the model gives the value of the reference for 57 or more of the 71 filings. Quotes of a field found word for word: 321 of 326 (98.5 %). No filing was too long for the model.</p>
+<p>A field is shown when the model gives the value of the reference for 57 or more of the 71 filings. Quotes of a field found word for word: 321 of 326 (98.5 %). Filings too long for the model, of which it read the first part: 1.</p>
 <p>Not measured: whether a person would record the same values as the reference. Claude wrote the reference, and both models are Claude models, so a mistake that all of them make stays hidden. More in <a href="https://github.com/qmalikGH/ai-money-wire/blob/main/docs/fields-and-quality.md">the results for the fields</a> and <a href="https://github.com/qmalikGH/ai-money-wire/blob/main/docs/fields-numbers.md">their numbers</a>.</p>
 <h2>Deals the model may have missed</h2>
 <p>A stronger model, Claude Sonnet 5.5, read a second time the 317 filings of 2026-12-01 to 2026-12-11 that the model answered “no” and whose text holds a word for AI. It answered “yes” for none of them.</p>
