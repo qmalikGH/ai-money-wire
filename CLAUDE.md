@@ -90,6 +90,7 @@ A folder appears with its first file.
 - `LICENSE` the MIT licence for everything of ours, decided in spec 006. The copies of the ledger in `source_check/data/` and `earlier/data/`, and of the tracker in `earlier/data/`, stay under CC BY 4.0
 - `specs/` one file per work package
 - `docs/` roadmap and results. The section "Where we stand" in `docs/roadmap.md` says where the project is. `docs/walkthrough.md` follows one filing from the SEC to the page, in seven stops. `docs/handover.md`, while it exists, holds the state of unfinished work for the next session
+- `docs/design/` the screenshots of the page and of the examples and variants of its design, and the brief of spec 015. A screenshot of another company's page is never committed
 - `source_check/` the programs of package 001, with their data files in `source_check/data/`
 - `source_check/cache` the fetched files. Git ignores it, and a new cloud session starts without it
 - `labelled_set/` the programs of package 002, with their data files in `labelled_set/data/`. Its cache `labelled_set/cache` is ignored by git, as every cache of a package is
