@@ -9,7 +9,8 @@ before spec 011 holds only 8-Ks, so the Collector lists it again and fetches
 its 6-Ks and 10-Qs. The 8-Ks of the day are answered already and are not
 asked again. The new filings are answered in one batch per day, and the
 fields of the new rows of the page are asked for, as in every daily run.
-The run's row in daily/data/runs.csv gives the cost of each form.
+The run's row in the table daily_runs gives the cost of each form. Like the
+daily run, it reads and writes the tables of the database (spec 014).
 
 Unlike a daily run, it does not rebuild the numbers file and the page and
 runs no check: the page of spec 011 is built after the back-fill, and Claude
@@ -21,6 +22,8 @@ from datetime import UTC, date, datetime, timedelta
 
 from collector.files import sec_client as collector_client
 from daily.run import MODEL, Parts, daily_run, summary
+from database.store import StoreError, open_store
+from deals.files import sec_client as deals_sec_client
 from extraction.files import sec_client as extraction_client
 from extraction.names import NameService
 from extraction.service import DAILY_WAIT_SECONDS, BatchService, KeyMissing, check_key
@@ -50,17 +53,24 @@ def main(argv: list[str]) -> int:
         print(problem, file=sys.stderr)
         return 2
 
-    parts = Parts(
-        collect_client=lambda: collector_client("collect", contact_string),
-        answer_client=lambda: extraction_client("answer", contact_string),
-        batches=BatchService(max_wait_seconds=DAILY_WAIT_SECONDS),
-        names=NameService(),
-        fields_client=lambda: fields_client("fields", contact_string),
-        single=SingleService(),
-        rebuild=lambda: None,
-        checks=list,
-    )
-    row = daily_run("hand", datetime.now(UTC), parts, days_until(argv[0]))
+    try:
+        store = open_store()
+        parts = Parts(
+            store=store,
+            collect_client=lambda: collector_client("collect", contact_string, store),
+            answer_client=lambda: extraction_client("answer", contact_string, store),
+            batches=BatchService(max_wait_seconds=DAILY_WAIT_SECONDS),
+            names=NameService(),
+            fields_client=lambda: fields_client("fields", contact_string, store),
+            single=SingleService(),
+            rebuild=lambda: None,
+            checks=list,
+            deals_client=lambda: deals_sec_client("daily", contact_string, store),
+        )
+        row = daily_run("hand", datetime.now(UTC), parts, days_until(argv[0]))
+    except StoreError as problem:
+        print(f"The database: {problem}. The run ended.", file=sys.stderr)
+        return 1
     print(summary(row))
     print(
         f"By form ({MODEL} labels and fields): 8-K {row['cost_8k']}, "

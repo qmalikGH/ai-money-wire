@@ -303,7 +303,7 @@ def main() -> int:
             ("7 no model, the requests, the cache, no secret", criterion_7()),
         ]
     except StoreError as problem:
-        print(problem, file=sys.stderr)
+        print(f"database: {problem} ... FAILED")
         return 1
     for name, (ok, detail) in results:
         print(f"{name}: {detail} ... {ending(ok)}")

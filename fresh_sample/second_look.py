@@ -18,6 +18,7 @@ changed: both stay in data/labels_q.csv.
 import sys
 from pathlib import Path
 
+from database.store import StoreError, open_store
 from fresh_sample.draw import december_answers, document_links
 from fresh_sample.files import (
     CUT_PATH,
@@ -31,9 +32,10 @@ from fresh_sample.label import read_block
 from source_check.coverage import primary_document_address
 
 
-def model_answers() -> dict[str, dict]:
-    """The answer of the chosen model for each filing of December."""
-    _, _, answers, _ = december_answers()
+def model_answers(store) -> dict[str, dict]:
+    """The answer of the chosen model for each filing of December, from the
+    table answers."""
+    _, _, answers, _ = december_answers(store)
     return {answer["accession"]: answer for answer in answers}
 
 
@@ -112,8 +114,13 @@ def main(argv: list[str] | None = None) -> int:
     if len(args) > 1:
         print('Usage: python -m fresh_sample.second_look ["3 no, 5 borderline"]')
         return 2
+    try:
+        answers = model_answers(open_store())
+    except StoreError as problem:
+        print(f"{problem}. Nothing was compared.", file=sys.stderr)
+        return 1
     sample = read_rows(SAMPLE_PATH)
-    found = differences(sample, read_rows(LABELS_Q_PATH), model_answers())
+    found = differences(sample, read_rows(LABELS_Q_PATH), answers)
     if not args:
         cut = {row["accession"]: row for row in read_rows(CUT_PATH)}
         print(listing(found, cut))

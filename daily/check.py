@@ -18,6 +18,7 @@ The criteria that are not here: 3, 5, 8, 9 and 13 are checked by the tests,
 
 import csv
 import io
+import subprocess
 import sys
 from datetime import date, datetime
 from itertools import pairwise
@@ -27,6 +28,7 @@ from collector.files import read_rows
 from daily.commit import may_be_committed
 from daily.run import FIRST_DAY, MODEL, WINDOW_DAYS
 from database.store import StoreError, open_store
+from database.tables import table
 from extraction import names_measure
 from extraction.check import ending, exit_code
 from extraction.files import DATA_FOLDER as EXTRACTION_DATA_FOLDER
@@ -54,10 +56,10 @@ FIXED_PARTS = (
 )
 SETS = f"extraction/data/{names_measure.SETS_NAME}"
 MEASUREMENT = f"extraction/data/{names_measure.RESULTS_NAME}"
-# The files of the filings and the answers until spec 014. Their history in
-# git says what a row was before
-FILINGS = "collector/data/filings-2026-12.csv"
-ANSWERS = "extraction/data/answers-2026-12.csv"
+# The files of the filings and the answers until spec 014, as the tables that
+# replaced them name them. Their history in git says what a row was before
+(FILINGS,) = table("filings").files
+(ANSWERS,) = table("answers").files
 # The programs whose requests stood in the request logs of the Collector and
 # of the answers, which this check read until spec 014
 LOGGED_PROGRAMS = ("collect", "check", "answer")
@@ -69,6 +71,17 @@ PACKAGE_START = "20261212"
 REHEARSAL_DAYS = [f"2026-12-{day:02}" for day in range(7, 12)]
 REHEARSAL_UNTIL = "20261212"
 NO_REPLY = "@users.noreply.github.com"
+# What a commit of the daily run could change while the data lay in the
+# folders of the packages, before spec 014 put them into the database. A
+# commit whose tree holds no copy of the tables is from that time
+FOLDERS_BEFORE_014 = (
+    "collector/data/",
+    "extraction/data/",
+    "fields/data/",
+    "deals/data/",
+    "daily/data/",
+)
+COPY_OF_THE_LOG = "data/daily_runs.csv"
 
 
 def csv_rows(text: str) -> list[list[str]]:
@@ -293,6 +306,17 @@ def numbers_are_the_report(store) -> tuple[bool, str]:
 # Criterion 10
 
 
+def holds(root: Path, commit: str, path: str) -> bool:
+    """True if the tree of the commit holds the file."""
+    found = subprocess.run(
+        ["git", "cat-file", "-e", f"{commit}:{path}"],
+        cwd=root,
+        capture_output=True,
+        check=False,
+    )
+    return found.returncode == 0
+
+
 def run_commits(root: Path) -> tuple[bool | None, str]:
     """A commit of the daily run changes only what it may, under a no-reply address."""
     if not history_is_here(root):
@@ -304,7 +328,14 @@ def run_commits(root: Path) -> tuple[bool | None, str]:
             continue
         count += 1
         changed = git(root, "show", "--name-only", "--format=", commit).split("\n")
-        other = [path for path in changed if path and not may_be_committed(path)]
+        before_014 = not holds(root, commit, COPY_OF_THE_LOG)
+        other = [
+            path
+            for path in changed
+            if path
+            and not may_be_committed(path)
+            and not (before_014 and path.startswith(FOLDERS_BEFORE_014))
+        ]
         if other:
             problems.append(f"{commit[:7]} changed {', '.join(other)}")
         if not (author.endswith(NO_REPLY) and committer.endswith(NO_REPLY)):
@@ -384,7 +415,7 @@ def main() -> int:
     try:
         results = checked(open_store())
     except StoreError as problem:
-        print(problem, file=sys.stderr)
+        print(f"database: {problem} ... FAILED")
         return 1
     for name, (ok, detail) in results:
         print(f"{name}: {detail} ... {ending(ok)}")

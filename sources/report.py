@@ -3,12 +3,13 @@
 Usage:
     python -m sources.report
 
-Writes the file from files in this repository: T18 (sources/data/t18.csv),
-the filings and answers of the back-fill (collector/data, extraction/data),
-the cost of each form in the rows of the back-fill in daily/data/runs.csv,
-the count of November 2026 (sources/data/november.csv), Claude's reading of
-the new rows (sources/data/reading-list.csv, sources/data/claude-labels.csv)
-and the requests to the SEC. It sends nothing. Safe to run twice.
+Writes the file from the tables of the database (spec 014) and files in
+this repository: T18 (sources/data/t18.csv), the filings and answers of the
+back-fill (the tables filings and answers), the cost of each form in the rows
+of the back-fill in the table daily_runs, the count of November 2026
+(sources/data/november.csv), Claude's reading of the new rows
+(sources/data/reading-list.csv, sources/data/claude-labels.csv) and the
+requests to the SEC. It sends nothing to the SEC. Safe to run twice.
 """
 
 import csv
@@ -17,12 +18,10 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from collector.files import DATA_FOLDER as COLLECTOR_DATA_FOLDER
 from collector.files import NOTHING_KEPT
-from daily.files import RUN_LOG_PATH as DAILY_RUN_LOG_PATH
 from daily.run import MODEL
+from database.store import StoreError, open_store
 from extraction.files import INSTRUCTIONS_PATH, answer_cost, checksum
-from fields.files import DATA_FOLDER as FIELDS_DATA_FOLDER
 from page.build import read_answers, read_filings
 from sources.files import (
     CLAUDE_LABELS_PATH,
@@ -223,7 +222,7 @@ def t19_part(
         "",
         (
             "The cost of each form in the back-fill, labels and fields together, "
-            "from the rows of the back-fill in `daily/data/runs.csv`, per filing "
+            "from the rows of the back-fill in the table `daily_runs`, per filing "
             "with an answer. Times the filings of the form in November 2026, the "
             "busiest month known, from the SEC's daily indexes "
             "(`sources/data/november.csv`). The checks for names are not split by "
@@ -408,25 +407,16 @@ def requests_part(requests: list[dict], runs: list[dict]) -> list[str]:
             f"T18 and the count of November: {len(requests)} requests, "
             f"status {', '.join(f'{s}: {n}' for s, n in sorted(statuses.items()))}, "
             "logged in `sources/data/requests.csv`. The back-fill: "
-            f"{backfill} requests, logged in `collector/data` and `extraction/data`. "
+            f"{backfill} requests, logged in the table `sec_requests`. "
             f"In all {len(requests) + backfill} of the 4,000 the spec allows."
         ),
         "",
     ]
 
 
-def field_rows() -> list[dict]:
-    """The answers of the second request, every month."""
-    return [
-        row
-        for path in sorted(FIELDS_DATA_FOLDER.glob("fields-*.csv"))
-        for row in read_csv(path)
-    ]
-
-
-def numbers_text() -> str:
-    all_filings = read_filings(COLLECTOR_DATA_FOLDER)
-    runs = backfill_runs(read_csv(DAILY_RUN_LOG_PATH))
+def numbers_text(store) -> str:
+    all_filings = read_filings(store)
+    runs = backfill_runs(store.rows("daily_runs"))
     last_day = max((row["last_day"] for row in runs), default=FIRST_DAY)
     filings = sorted(
         (f for f in all_filings.values() if FIRST_DAY <= f["day"] <= last_day),
@@ -434,16 +424,16 @@ def numbers_text() -> str:
     )
     answers = {
         row["accession"]: row
-        for row in read_answers(MODEL, checksum(INSTRUCTIONS_PATH.read_text()))
+        for row in read_answers(store, MODEL, checksum(INSTRUCTIONS_PATH.read_text()))
     }
     claude = {row["accession"]: row for row in read_csv(CLAUDE_LABELS_PATH)}
     lines = [
         "# The numbers of the 6-K and the 10-Q",
         "",
         (
-            "Written by `python -m sources.report` from files in this repository. "
-            "Do not edit it by hand. Spec: `specs/011-more-sources.md`. What the "
-            "numbers mean: `docs/sources.md`."
+            "Written by `python -m sources.report` from the tables of the database "
+            "and files in this repository. Do not edit it by hand. Spec: "
+            "`specs/011-more-sources.md`. What the numbers mean: `docs/sources.md`."
         ),
         "",
         *t18_part(read_csv(T18_PATH)),
@@ -453,7 +443,7 @@ def numbers_text() -> str:
         *long_6k_part(
             filings,
             list(answers.values()),
-            field_rows(),
+            store.rows("fields"),
             read_csv(NOVEMBER_PATH),
         ),
         *reading_part(read_csv(READING_PATH), claude),
@@ -463,7 +453,12 @@ def numbers_text() -> str:
 
 
 def main() -> int:
-    NUMBERS_PATH.write_text(numbers_text())
+    try:
+        text = numbers_text(open_store())
+    except StoreError as problem:
+        print(f"{problem}. Nothing was written.", file=sys.stderr)
+        return 1
+    NUMBERS_PATH.write_text(text)
     print(f"written: {NUMBERS_PATH}")
     return 0
 

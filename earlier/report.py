@@ -184,7 +184,7 @@ def merges_part(merges: list[dict], deals: list[dict]) -> list[str]:
     lines += [
         "",
         (
-            f"So `earlier/data/deals.csv` holds {len(deals)} deals: one row for "
+            f"So the table `earlier_deals` holds {len(deals)} deals: one row for "
             f"each deal announced before {PAGE_STARTS}, less {len(merges)} merges."
         ),
         "",

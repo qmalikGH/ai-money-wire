@@ -313,7 +313,7 @@ def main() -> int:
             ),
         ]
     except StoreError as problem:
-        print(problem, file=sys.stderr)
+        print(f"database: {problem} ... FAILED")
         return 1
     for name, (ok, detail) in results:
         print(f"{name}: {detail} ... {ending(ok)}")

@@ -3,7 +3,7 @@
 import csv
 import io
 
-from test_extraction import database
+from test_extraction import COPY, database
 from test_fields_report import TEST, answer_row, failed_row, reference_row
 from test_page_history import commit, git, new_repository
 
@@ -433,10 +433,14 @@ def test_a_package_above_its_budget_fails(tmp_path):
 # The stored files
 
 
-def test_no_line_of_the_check_fails_on_the_committed_files(capsys):
+def test_no_line_of_the_check_fails_on_the_committed_files(capsys, monkeypatch):
     """While the package is measured, a line may wait. None may fail for
     another reason than a number that is not there yet or the cache."""
+    # The check reads the database. Here it reads the copy of its tables
+    monkeypatch.setattr(check, "open_store", lambda: COPY)
     check.main()
-    failed = [line for line in capsys.readouterr().out.splitlines() if "FAILED" in line]
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) > 10
+    failed = [line for line in lines if "FAILED" in line]
     allowed = ("6 the numbers file", "14 the cache")
     assert [line for line in failed if not line.startswith(allowed)] == []

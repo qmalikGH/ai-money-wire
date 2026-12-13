@@ -16,6 +16,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from database.store import StoreError, open_store
 from extraction.files import MODELS
 from fresh_sample.files import (
     CUT_PATH,
@@ -368,22 +369,23 @@ def thresholds_part(entries: list[dict]) -> list[str]:
 
 
 def build_report(
+    answers: dict[str, dict],
     sample_path: Path = SAMPLE_PATH,
     labels_path: Path = LABELS_Q_PATH,
     draw_path: Path = DRAW_PATH,
     cut_path: Path = CUT_PATH,
-    answers: dict[str, dict] | None = None,
 ) -> str:
-    if answers is None:
-        answers = model_answers()
+    """The numbers file. "answers" are the model's answers by accession number,
+    as second_look.model_answers reads them from the table answers."""
     entries = compared(read_rows(sample_path), read_rows(labels_path), answers)
     lines = [
         "# The fresh sample: the numbers",
         "",
         (
             "Written by `python -m fresh_sample.report` from the files in "
-            "`fresh_sample/data/` and the answers in `extraction/data/`. Do not edit "
-            "this file by hand. What the numbers mean is in `docs/fresh-sample.md`."
+            "`fresh_sample/data/` and the answers in the table `answers`. Do not "
+            "edit this file by hand. What the numbers mean is in "
+            "`docs/fresh-sample.md`."
         ),
         "",
         *sample_part(entries, read_rows(draw_path)[0], read_rows(cut_path)),
@@ -398,7 +400,12 @@ def build_report(
 
 
 def main() -> int:
-    NUMBERS_PATH.write_text(build_report())
+    try:
+        answers = model_answers(open_store())
+    except StoreError as problem:
+        print(f"{problem}. Nothing was written.", file=sys.stderr)
+        return 1
+    NUMBERS_PATH.write_text(build_report(answers))
     print(f"written: {NUMBERS_PATH}")
     return 0
 

@@ -1,14 +1,9 @@
-"""Where the daily run keeps its log, and what a row of it holds (spec 008).
+"""What a row of the daily run's log holds, and how a run can end (spec 008).
 
-daily/data/runs.csv has one row per run of the chain, also for a run that
-failed or found nothing new.
+The table daily_runs (spec 014) has one row per run of the chain, also for a
+run that failed or found nothing new. Only a run that ended as "busy" has no
+row: it changed nothing.
 """
-
-from pathlib import Path
-
-FOLDER = Path(__file__).parent
-DATA_FOLDER = FOLDER / "data"
-RUN_LOG_PATH = DATA_FOLDER / "runs.csv"
 
 RUN_COLUMNS = [
     # The time the run started, for example "daily-20261214T072301Z"
@@ -65,6 +60,9 @@ BROKE_OFF = "broke off"
 # An earlier run failed a check or broke off, and the schedule started this
 # one. It did nothing. A run started by hand works again
 RESTING = "resting"
+# Another program held the lock of the database. The run changed nothing and
+# added no row to the log (spec 014, criterion 9)
+BUSY = "busy"
 
 # The outcomes of a run whose files passed the tests and the check programs
 PASSED = (PUBLISHED, NOTHING_NEW, NO_FILING_DAY, WAITING, STOPPED_BUDGET)

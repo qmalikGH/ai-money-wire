@@ -1,12 +1,13 @@
 """Tests for the daily run of package 008.
 
 None of them sends a request. A table answers in place of the SEC, stand-ins
-answer in place of the model, and a fake clock lets no test wait.
+answer in place of the model, a folder of tables stands in for the database,
+and a fake clock lets no test wait.
 """
 
 import json
 import subprocess
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 
 import pytest
 from conftest import CONTACT_STRING, FakeClock
@@ -28,21 +29,14 @@ from test_fields_answer import fields as fields_answer
 from test_names import FakeNames
 
 from collector import collect
-from collector.files import RUN_LOG_NAME as COLLECTOR_RUN_LOG_NAME
 from daily import check, commit, run
 from daily.files import RUN_COLUMNS
+from database.store import FolderStore, StoreError
+from database.tables import TABLES, table, text_row
 from deals.files import SEC_LIST_ADDRESS
-from extraction.files import (
-    NAME_CHECK_LOG_NAME,
-    RUN_LOG_NAME,
-    append_row,
-    read_rows,
-)
-from extraction.files import (
-    RUN_COLUMNS as ANSWER_RUN_COLUMNS,
-)
+from extraction.files import RUN_COLUMNS as ANSWER_RUN_COLUMNS
 from extraction.service import BatchService, Reply, ServiceFailed
-from fields.files import PAGE_RUN, fields_path
+from fields.files import PAGE_RUN
 from source_check.filings import submission_address
 from source_check.sec_client import PROJECT_FOLDER, SecClient
 
@@ -50,7 +44,6 @@ from source_check.sec_client import PROJECT_FOLDER, SecClient
 NOW = datetime(2026, 12, 12, 7, 23, tzinfo=UTC)
 THURSDAY = "2026-12-10"
 FRIDAY = "2026-12-11"
-REQUEST_LOG_NAME = "requests-2026-12.csv"
 
 
 def sec_table():
@@ -104,10 +97,12 @@ class FakeFields:
 
 
 class World:
-    """The folders of a run in a temporary folder, with stand-ins for every service."""
+    """A folder of tables for the database, the files of a run in a temporary
+    folder, and stand-ins for every service."""
 
     def __init__(self, folder):
         self.folder = folder
+        self.store = FolderStore(folder / "database")
         self.clock = FakeClock()
         self.sec = TableSec(sec_table())
         self.batches = FakeService({A: YES_A})
@@ -116,10 +111,12 @@ class World:
         # What the stand-in for the tests and the check programs reports as failed
         self.failed_checks = []
         self.rebuilds = 0
+        self.started = 0
         (folder / "instructions.md").write_text(INSTRUCTIONS)
         (folder / "fields.md").write_text("Record the fields.")
         (folder / "party.md").write_text("Is this the name of a person?")
         self.parts = run.Parts(
+            store=self.store,
             collect_client=lambda: self.client("collect", "collector"),
             answer_client=lambda: self.client("answer", "extraction"),
             batches=self.batches,
@@ -129,17 +126,12 @@ class World:
             rebuild=self.rebuild,
             checks=lambda: list(self.failed_checks),
             deals_client=lambda: self.client("deals", "deals"),
-            collector_data=folder / "collector",
             collector_cache=folder / "collector-cache",
-            extraction_data=folder / "extraction",
             instructions=folder / "instructions.md",
-            fields_data=folder / "fields",
             fields_instructions=folder / "fields.md",
             party_check=folder / "party.md",
-            run_log=folder / "daily" / "runs.csv",
-            deals_data=folder / "deals",
-            earlier_deals=folder / "earlier-deals.csv",
             built=(folder / "page.txt",),
+            copy_folder=folder / "copy",
             pause=self.clock.sleep,
         )
 
@@ -147,11 +139,11 @@ class World:
         return SecClient(
             program,
             CONTACT_STRING,
-            log_path=self.folder / package / REQUEST_LOG_NAME,
             cache_folder=self.folder / f"{package}-cache",
             send=self.sec,
             clock=self.clock,
             project_folder=self.folder,
+            store=self.store,
         )
 
     def rebuild(self):
@@ -161,29 +153,51 @@ class World:
         labels = sorted(f"{row['accession']} {row['label']}" for row in answers)
         (self.folder / "page.txt").write_text("\n".join(labels))
 
-    def run(self, started_by="hand", now=NOW):
-        # Each run an hour after the one before
+    def run(self, started_by="hand", now=None):
+        # Each run an hour after the one before, so each has a name of its own
         self.clock.seconds += 3600
+        self.started += 1
+        now = now or NOW + timedelta(hours=self.started - 1)
         return run.daily_run(started_by, now, self.parts)
 
     def answers(self):
-        return read_rows(self.folder / "extraction" / "answers-2026-12.csv")
+        return self.store.rows("answers")
 
     def fields(self):
-        return read_rows(fields_path("2026-12", self.folder / "fields"))
+        return self.store.rows("fields")
 
     def filings(self):
-        return read_rows(self.folder / "collector" / "filings-2026-12.csv")
+        return self.store.rows("filings")
+
+    def runs(self):
+        """The log of the daily run."""
+        return self.store.rows("daily_runs")
 
     def data(self):
-        """Every file that is not a log and not in a cache, with its content."""
-        return {
-            path: path.read_bytes()
+        """Every table that is not a log, and every file outside the tables, the
+        copy and the caches, with its content."""
+        # The run logs have a key, the run, and are logs all the same
+        tables = {
+            spec.name: self.store.rows(spec.name)
+            for spec in TABLES
+            if not spec.is_log and not spec.name.endswith("_runs")
+        }
+        outside = ("database", "copy")
+        files = {
+            path.relative_to(self.folder).as_posix(): path.read_bytes()
             for path in sorted(self.folder.rglob("*"))
             if path.is_file()
+            and path.relative_to(self.folder).parts[0] not in outside
             and not any(part.endswith("-cache") for part in path.parts)
-            and path.name not in ("runs.csv", REQUEST_LOG_NAME, NAME_CHECK_LOG_NAME)
         }
+        return tables | files
+
+    def copy_matches(self):
+        """True if the copy holds every table as the database does."""
+        copy = FolderStore(self.folder / "copy")
+        return all(
+            copy.rows(spec.name) == self.store.rows(spec.name) for spec in TABLES
+        )
 
 
 @pytest.fixture
@@ -261,10 +275,10 @@ def test_a_run_collects_and_answers_every_day_and_logs_one_row(world):
     assert (row["fetched"], row["answered"], row["new_rows"]) == (3, 3, 1)
     assert (row["failed"], row["sec_requests"]) == (0, 6)
     assert row["cost"] > 0
-    assert read_rows(world.parts.run_log) == [
-        {column: str(value) for column, value in row.items()}
-    ]
+    assert world.runs() == [text_row(table("daily_runs"), row)]
     assert list(row) == RUN_COLUMNS
+    # The copy holds every table as the database does after the run
+    assert world.copy_matches()
 
 
 def test_no_filing_is_requested_twice_and_the_listing_once(world):
@@ -272,15 +286,15 @@ def test_no_filing_is_requested_twice_and_the_listing_once(world):
 
     assert sorted(world.sec.requests) == sorted(sec_table())
     # The answer program read every cut from the Collector's cache
-    answer_runs = read_rows(world.folder / "extraction" / RUN_LOG_NAME)
+    answer_runs = world.store.rows("answer_runs")
     assert [r["sec_requests"] for r in answer_runs] == ["0", "0"]
 
 
 def test_every_run_of_the_collector_and_the_answer_program_has_its_own_name(world):
     world.run()
 
-    collected = read_rows(world.folder / "collector" / COLLECTOR_RUN_LOG_NAME)
-    answered = read_rows(world.folder / "extraction" / RUN_LOG_NAME)
+    collected = world.store.rows("collector_runs")
+    answered = world.store.rows("answer_runs")
     # Five days without an index, two with one. Only those two have filings to answer
     assert len({r["run"] for r in collected}) == len(collected) == 7
     assert [r["filings"] for r in answered] == [THURSDAY, FRIDAY]
@@ -334,10 +348,10 @@ def test_a_run_asks_for_the_fields_of_each_new_row_in_the_same_run(world):
     assert [(f["accession"], f["state"]) for f in world.fields()] == [(A, "answered")]
     assert world.fields()[0]["other_party"] == "a leading AI laboratory"
     assert (row["sec_requests"], row["failed"]) == (6, 0)
-    fields_runs = read_rows(world.folder / "fields" / RUN_LOG_NAME)
+    fields_runs = world.store.rows("field_runs")
     assert [r["filings"] for r in fields_runs] == [PAGE_RUN]
     # Each quote of a field and the name of the other party were checked
-    checked = read_rows(world.folder / "fields" / NAME_CHECK_LOG_NAME)
+    checked = world.store.rows("field_name_checks")
     assert len(checked) == 5
     assert "Name: a leading AI laboratory" in world.names.asked[-1]
     paid = float(fields_runs[0]["cost"]) + sum(float(c["cost"]) for c in checked)
@@ -350,7 +364,7 @@ def test_a_second_run_asks_for_no_fields(world):
     world.run("schedule")
 
     assert len(world.single.asked) == 1
-    assert len(read_rows(world.folder / "fields" / RUN_LOG_NAME)) == 1
+    assert len(world.store.rows("field_runs")) == 1
 
 
 def test_a_row_whose_fields_got_no_answer_is_asked_again_by_the_next_run(world):
@@ -385,13 +399,12 @@ def test_a_field_whose_quote_names_a_person_is_not_stored(world):
 def test_the_fields_count_in_the_budget_and_the_measurement_does_not(world):
     measured = dict.fromkeys(ANSWER_RUN_COLUMNS, 0)
     measured.update(run="fields.answer-20261213T101500Z", filings="sets-test", cost=15)
-    log = world.folder / "fields" / RUN_LOG_NAME
-    append_row(measured, log, ANSWER_RUN_COLUMNS)
+    world.store.add("field_runs", [measured])
 
     assert world.run()["outcome"] == "published"
 
     for_rows = measured | {"run": "fields-20261213T111500Z", "filings": PAGE_RUN}
-    append_row(for_rows, log, ANSWER_RUN_COLUMNS)
+    world.store.add("field_runs", [for_rows])
     row = world.run("schedule")
 
     assert row["outcome"] == "stopped: budget"
@@ -413,11 +426,8 @@ def test_a_batch_that_has_not_ended_is_noted_and_read_by_the_next_run(world):
     row = world.run()
 
     assert row["outcome"] == "waiting"
-    notes = sorted(p.name for p in run.pending_notes(world.parts))
-    assert notes == [
-        f"pending-haiku-{THURSDAY}.json",
-        f"pending-haiku-{FRIDAY}.json",
-    ]
+    notes = [(r["model"], r["filings"]) for r in world.store.rows("pending_batches")]
+    assert notes == [("haiku", THURSDAY), ("haiku", FRIDAY)]
     assert world.answers() == []
 
     world.batches.fail_results = ""
@@ -427,7 +437,7 @@ def test_a_batch_that_has_not_ended_is_noted_and_read_by_the_next_run(world):
     assert (row["fetched"], row["answered"]) == (0, 3)
     # Two batches in all, one per day: none was sent a second time
     assert len(world.batches.sent) == 2
-    assert run.pending_notes(world.parts) == []
+    assert world.store.rows("pending_batches") == []
 
 
 def test_the_wait_limit_counts_for_all_batches_of_a_run_together():
@@ -462,7 +472,7 @@ def spend_the_budget(world):
     """Adds a run of the answer program that cost the whole budget of December."""
     spent = dict.fromkeys(ANSWER_RUN_COLUMNS, 0)
     spent.update(run="answer-20261203T101500Z", filings="2026-12-02", cost=15)
-    append_row(spent, world.folder / "extraction" / RUN_LOG_NAME, ANSWER_RUN_COLUMNS)
+    world.store.add("answer_runs", [spent])
 
 
 def test_at_the_budget_nothing_is_sent_to_the_model_or_to_the_sec(world):
@@ -488,7 +498,7 @@ def test_at_the_budget_a_batch_that_waits_is_still_read(world):
     # The two batches are paid for, so their answers are read
     assert (row["outcome"], row["answered"]) == ("stopped: budget", 3)
     assert [a["label"] for a in world.answers()] == ["yes", "no", "no"]
-    assert run.pending_notes(world.parts) == []
+    assert world.store.rows("pending_batches") == []
     # Nothing new: no batch, and no request to the SEC
     assert len(world.batches.sent) == 2
     assert world.sec.requests == []
@@ -497,7 +507,7 @@ def test_at_the_budget_a_batch_that_waits_is_still_read(world):
 def test_money_spent_in_another_month_does_not_count(world):
     spent = dict.fromkeys(ANSWER_RUN_COLUMNS, 0)
     spent.update(run="answer-20261130T101500Z", filings="2026-11-30", cost=15)
-    append_row(spent, world.folder / "extraction" / RUN_LOG_NAME, ANSWER_RUN_COLUMNS)
+    world.store.add("answer_runs", [spent])
 
     assert world.run()["outcome"] == "published"
 
@@ -513,17 +523,21 @@ def test_after_a_failed_check_only_the_logs_of_the_run_are_kept(world):
     assert row["note"] == "failed: page.check"
     # What the run did is in its row, and nothing of it is in the data
     assert (row["fetched"], row["answered"]) == (3, 3)
-    # The notes of the two batches stay: they are paid for, and the next run reads them
-    assert sorted(path.name for path in world.data()) == [
+    data = world.data()
+    assert all(data[name] == [] for name in run.DATA_TABLES)
+    assert sorted(name for name in data if "." in name) == [
         "fields.md",
         "instructions.md",
         "party.md",
-        f"pending-haiku-{THURSDAY}.json",
-        f"pending-haiku-{FRIDAY}.json",
     ]
-    assert len(read_rows(world.folder / "collector" / COLLECTOR_RUN_LOG_NAME)) == 7
-    assert len(read_rows(world.folder / "extraction" / RUN_LOG_NAME)) == 2
-    assert [r["outcome"] for r in read_rows(world.parts.run_log)] == ["failed check"]
+    # The notes of the two batches stay: they are paid for, and the next run reads them
+    notes = [(r["model"], r["filings"]) for r in data["pending_batches"]]
+    assert notes == [("haiku", THURSDAY), ("haiku", FRIDAY)]
+    assert len(world.store.rows("collector_runs")) == 7
+    assert len(world.store.rows("answer_runs")) == 2
+    assert [r["outcome"] for r in world.runs()] == ["failed check"]
+    # The copy holds the tables as they were put back
+    assert world.copy_matches()
 
 
 def test_a_failed_check_puts_the_data_back_as_it_was_before_the_run(world):
@@ -543,8 +557,10 @@ def test_a_failed_check_puts_the_data_back_as_it_was_before_the_run(world):
 
     assert (row["outcome"], row["fetched"]) == ("failed check", 1)
     # Only the note of Friday's batch is new: it is paid for, and the next run reads it
-    note = run.pending_path(world.parts.extraction_data, "haiku", FRIDAY)
-    assert world.data() == before | {note: note.read_bytes()}
+    after = world.data()
+    assert [r["filings"] for r in after.pop("pending_batches")] == [FRIDAY]
+    assert before.pop("pending_batches") == []
+    assert after == before
 
 
 def test_after_a_failed_run_the_schedule_rests_until_a_run_by_hand(world):
@@ -569,7 +585,7 @@ def test_after_a_failed_run_the_schedule_rests_until_a_run_by_hand(world):
     assert again["outcome"] == "nothing new"
     # The run by hand read the two batches of the failed run. It sent none again
     assert len(world.batches.sent) == 2
-    outcomes = [r["outcome"] for r in read_rows(world.parts.run_log)]
+    outcomes = [r["outcome"] for r in world.runs()]
     assert outcomes == [
         "failed check",
         "resting",
@@ -589,20 +605,21 @@ def test_a_run_that_breaks_off_keeps_only_its_logs_and_the_kind_of_error(world):
     assert (row["outcome"], row["note"]) == ("broke off", "error: RuntimeError")
     assert row["fetched"] == 3
     assert world.filings() == []
-    assert [r["outcome"] for r in read_rows(world.parts.run_log)] == ["broke off"]
+    assert [r["outcome"] for r in world.runs()] == ["broke off"]
     assert world.run("schedule")["outcome"] == "resting"
 
 
 def test_a_note_of_a_batch_comes_back_when_the_run_that_read_it_fails(world):
     world.batches.fail_results = "not ended after 120 minutes of waiting"
     world.run()
-    notes = run.remember(run.pending_notes(world.parts))
+    notes = world.store.rows("pending_batches")
+    assert len(notes) == 2
 
     world.batches.fail_results = ""
     world.failed_checks = ["the tests"]
     assert world.run()["outcome"] == "failed check"
 
-    assert run.remember(run.pending_notes(world.parts)) == notes
+    assert world.store.rows("pending_batches") == notes
     assert world.answers() == []
 
     world.failed_checks = []
@@ -629,7 +646,7 @@ def test_a_filing_fetched_after_its_days_batch_was_sent_is_asked_for_too(world):
     assert [set(requests) for requests in world.batches.sent] == [{A}, {C}, {B}]
     assert (row["outcome"], row["fetched"], row["answered"]) == ("published", 1, 3)
     assert sorted(a["accession"] for a in world.answers()) == sorted([A, B, C])
-    assert run.pending_notes(world.parts) == []
+    assert world.store.rows("pending_batches") == []
 
 
 def test_a_batch_is_read_also_when_its_day_has_left_the_seven_days(world):
@@ -643,18 +660,17 @@ def test_a_batch_is_read_also_when_its_day_has_left_the_seven_days(world):
     row = world.run(now=later)
 
     assert (row["outcome"], row["answered"]) == ("published", 3)
-    assert run.pending_notes(world.parts) == []
+    assert world.store.rows("pending_batches") == []
     assert len(world.batches.sent) == 2
 
 
 def test_only_a_note_of_a_filing_day_makes_a_run_wait(world):
     # A session may have sent a batch for the trial. The daily run leaves it alone
-    trial = run.pending_path(world.parts.extraction_data, "haiku", "trial")
-    trial.parent.mkdir(parents=True)
-    trial.write_text("{}")
+    trial = {"model": "haiku", "filings": "trial", "note": {}}
+    world.store.replace({"pending_batches": [trial]})
 
     assert world.run()["outcome"] == "published"
-    assert trial.exists()
+    assert [r["filings"] for r in world.store.rows("pending_batches")] == ["trial"]
 
 
 # Failed answers
@@ -712,7 +728,7 @@ def test_when_the_service_takes_no_batch_the_run_goes_to_no_further_day(world):
 
 
 def deals_of(world):
-    return read_rows(world.folder / "deals" / "deals.csv")
+    return world.store.rows("deals")
 
 
 def omega_fields():
@@ -728,11 +744,11 @@ def test_a_run_puts_each_new_row_into_a_deal_and_logs_how_many(world):
     assert [(d["deal"], d["companies"], d["filings"]) for d in deals_of(world)] == [
         (A, "Alpha and a leading AI laboratory", "1")
     ]
-    filings = read_rows(world.folder / "deals" / "deal-filings.csv")
+    filings = world.store.rows("deal_filings")
     assert [(f["deal"], f["accession"]) for f in filings] == [(A, A)]
     # The filer has its number from the daily index. The other party is not
     # named, so it has no key, and the SEC's list is not needed
-    companies = read_rows(world.folder / "deals" / "companies.csv")
+    companies = world.store.rows("companies")
     assert [(c["name"], c["key"]) for c in companies] == [("Alpha", "cik-1")]
     assert SEC_LIST_ADDRESS not in world.sec.requests
     assert (row["new_deals"], row["joined_deals"]) == (1, 0)
@@ -749,7 +765,7 @@ def test_a_new_name_costs_one_request_for_the_secs_list_and_the_next_run_none(wo
     assert world.sec.requests.count(SEC_LIST_ADDRESS) == 1
     # The six requests of the run, and the list
     assert row["sec_requests"] == 7
-    companies = read_rows(world.folder / "deals" / "companies.csv")
+    companies = world.store.rows("companies")
     assert ("Omega Cloud Inc.", "cik-77", "SEC list") in [
         (c["name"], c["key"], c["by"]) for c in companies
     ]
@@ -770,7 +786,7 @@ def test_when_the_sec_refuses_its_list_the_rows_wait_for_the_next_run(world):
     assert "new rows wait for their deals" in row["note"]
     assert row["outcome"] == "published"
     assert deals_of(world) == []
-    assert not (world.folder / "deals" / "companies.csv").exists()
+    assert world.store.rows("companies") == []
 
     titles = {"0": {"cik_str": 77, "ticker": "OMG", "title": "OMEGA CLOUD INC"}}
     world.sec.answers[SEC_LIST_ADDRESS] = (200, json.dumps(titles).encode())
@@ -823,6 +839,82 @@ def test_a_refusal_of_an_earlier_run_does_not_stop_the_next_run(world):
     assert row["note"] == ""
     assert (row["outcome"], row["fetched"]) == ("published", 2)
     assert [f["status"] for f in world.filings()] == ["fetched"] * 3
+
+
+# The lock and the database (spec 014, criteria 9 and 10)
+
+
+def test_a_run_that_finds_another_one_writing_changes_nothing_and_ends_as_busy(world):
+    world.run()
+    before, runs = world.data(), world.runs()
+    world.sec.requests.clear()
+    # Another program writes, for example the fields of a measurement
+    assert world.store.take_lock("fields.answer-20261212T100000Z")
+
+    row = world.run()
+
+    assert row["outcome"] == "busy"
+    assert "another program was writing" in row["note"]
+    assert world.sec.requests == [] and len(world.batches.sent) == 2
+    assert (world.data(), world.runs()) == (before, runs)
+    # The other program's lock stays, and GitHub shows the run as failed
+    assert world.store.rows("writer")[0]["holder"] == "fields.answer-20261212T100000Z"
+    assert run.exit_code("busy") == 1
+
+
+def test_a_lock_older_than_six_hours_is_left_over_and_taken(world):
+    seven_hours_ago = datetime.now(UTC) - timedelta(hours=7)
+    assert world.store.take_lock("daily-left-over", seven_hours_ago)
+
+    assert world.run()["outcome"] == "published"
+    # The run freed the lock at its end
+    assert world.store.rows("writer") == []
+
+
+def test_a_run_frees_the_lock_also_after_a_failed_check_or_an_error(world):
+    world.failed_checks = ["page.check"]
+    assert world.run()["outcome"] == "failed check"
+    assert world.store.rows("writer") == []
+
+    def broken():
+        raise RuntimeError("cannot build")
+
+    world.parts.rebuild = broken
+    assert world.run()["outcome"] == "broke off"
+    assert world.store.rows("writer") == []
+
+
+class Unreachable:
+    """A database that answers no request."""
+
+    def __getattr__(self, name):
+        def refuse(*args, **kwargs):
+            raise StoreError("the database answered 503")
+
+        return refuse
+
+
+def test_a_run_that_cannot_reach_the_database_sends_nothing(world):
+    world.parts.store = Unreachable()
+
+    with pytest.raises(StoreError):
+        world.run()
+
+    assert world.sec.requests == []
+    assert (world.batches.sent, world.names.asked, world.single.asked) == ([], [], [])
+
+
+def test_without_the_address_of_the_database_the_program_ends_as_failed(
+    monkeypatch, capsys
+):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "a-key")
+    monkeypatch.setenv("SEC_USER_AGENT", CONTACT_STRING)
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("GITHUB_OUTPUT", raising=False)
+
+    assert run.main(["hand"]) == 1
+    error = capsys.readouterr().err
+    assert "SUPABASE_URL" in error and CONTACT_STRING not in error
 
 
 # The words of the command
@@ -885,11 +977,12 @@ def git(folder, *words):
 
 @pytest.fixture
 def repository(tmp_path):
-    """A small repository with one commit: a program, a data file and the run log."""
+    """A small repository with one commit: a program, and the copy of two tables,
+    the filings and the log of the daily run."""
     files = {
         "daily/run.py": "print('code')\n",
-        "collector/data/filings-2026-12.csv": "day\n",
-        "daily/data/runs.csv": ",".join(RUN_COLUMNS) + "\n",
+        "data/filings.csv": "day\n",
+        "data/daily_runs.csv": ",".join(RUN_COLUMNS) + "\n",
     }
     for path, text in files.items():
         (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
@@ -905,15 +998,16 @@ def commits(folder):
     return git(folder, "log", "--format=%s").splitlines()
 
 
-def test_the_run_commits_data_logs_the_numbers_file_and_the_page(repository):
+def test_the_run_commits_the_copy_of_the_tables_the_numbers_file_and_the_page(
+    repository,
+):
     row = dict.fromkeys(RUN_COLUMNS, 0)
     row.update(run="daily-20261214T072301Z", outcome="published", fetched=212)
-    append_row(row, repository / "daily/data/runs.csv", RUN_COLUMNS)
+    FolderStore(repository / "data").add("daily_runs", [row])
     written = [
-        "collector/data/filings-2026-12.csv",
-        "extraction/data/answers-2026-12.csv",
-        "extraction/data/pending-haiku-2026-12-11.json",
-        "deals/data/deals.csv",
+        "data/filings.csv",
+        "data/answers.csv",
+        "data/pending_batches.csv",
         "docs/extraction-numbers.md",
         "page/site/index.html",
     ]
@@ -921,14 +1015,14 @@ def test_the_run_commits_data_logs_the_numbers_file_and_the_page(repository):
         (repository / path).parent.mkdir(parents=True, exist_ok=True)
         (repository / path).write_text("new\n")
 
-    assert commit.commit(repository, repository / "daily/data/runs.csv") == 0
+    assert commit.commit(repository, repository / "data") == 0
 
     assert commits(repository)[0] == (
         "run: published. 212 filings fetched, 0 answered, 0 new rows on the page "
         "(daily-20261214T072301Z)"
     )
     in_commit = git(repository, "show", "--name-only", "--format=").split()
-    assert in_commit == sorted([*written, "daily/data/runs.csv"])
+    assert in_commit == sorted([*written, "data/daily_runs.csv"])
     assert git(repository, "status", "--porcelain") == ""
     # Author and committer are GitHub's account for workflows
     people = git(repository, "log", "-1", "--format=%an %ae %cn %ce").split()
@@ -946,21 +1040,25 @@ def test_the_run_commits_data_logs_the_numbers_file_and_the_page(repository):
         "docs/roadmap.md",
         ".github/workflows/daily.yml",
         "collector/data.py",
+        "data.py",
+        # Since spec 014 the data lie in the database and its copy, not here
+        "collector/data/filings-2026-12.csv",
+        "daily/data/runs.csv",
     ],
 )
 def test_the_commit_is_refused_if_any_other_file_changed(repository, path, capsys):
-    (repository / "collector/data/filings-2026-12.csv").write_text("day\nnew\n")
+    (repository / "data/filings.csv").write_text("day\nnew\n")
     (repository / path).parent.mkdir(parents=True, exist_ok=True)
     (repository / path).write_text("changed\n")
 
-    assert commit.commit(repository, repository / "daily/data/runs.csv") == 1
+    assert commit.commit(repository, repository / "data") == 1
 
     assert commits(repository) == ["008: start"]
     assert path in capsys.readouterr().out
 
 
 def test_without_a_change_there_is_no_commit(repository):
-    assert commit.commit(repository, repository / "daily/data/runs.csv") == 0
+    assert commit.commit(repository, repository / "data") == 0
     assert commits(repository) == ["008: start"]
 
 
@@ -994,10 +1092,14 @@ def test_the_workflow_starts_twice_a_day_and_by_hand_and_never_otherwise():
 
 def test_only_the_step_that_runs_the_chain_gets_the_secrets():
     code, steps = workflow_steps()
-    assert code.count("secrets.") == 2
+    assert code.count("secrets.") == 4
     chain = steps["Run the chain"]
     assert "secrets.ANTHROPIC_API_KEY" in chain
     assert "secrets.SEC_USER_AGENT" in chain
+    # The database (spec 014). The legal notice is not among them
+    assert "secrets.SUPABASE_URL" in chain
+    assert "secrets.SUPABASE_SECRET_KEY" in chain
+    assert "LEGAL_NOTICE" not in code
     assert "python -m daily.run" in chain
 
 
@@ -1079,12 +1181,13 @@ def test_a_stored_quote_without_a_passed_check_is_found():
 
 
 def test_a_quote_in_the_log_of_the_check_is_found():
-    header = ",".join(check.LOG_COLUMNS)
-    row = f"answer-1,{A},haiku,abc,no person,400,30,0.0001"
-    assert check.log_holds_no_quote("", [QUOTE_A])[0]
-    assert check.log_holds_no_quote(f"{header}\n{row}\n", [QUOTE_A])[0]
-    assert not check.log_holds_no_quote(f"{header}\n{row},{QUOTE_A}\n", [QUOTE_A])[0]
-    assert not check.log_holds_no_quote(f"{header},quote\n{row}\n", [QUOTE_A])[0]
+    row = {"run": "answer-1", "accession": A, "model": "haiku", "verdict": "no person"}
+    assert check.log_holds_no_quote([], [QUOTE_A])[0]
+    assert check.log_holds_no_quote([row], [QUOTE_A])[0]
+    assert not check.log_holds_no_quote([row | {"verdict": QUOTE_A}], [QUOTE_A])[0]
+    # Also inside a longer value
+    inside = row | {"instructions": f"see: {QUOTE_A}."}
+    assert not check.log_holds_no_quote([inside], [QUOTE_A])[0]
 
 
 def test_the_rehearsal_is_complete_only_with_every_filing_fetched_and_answered():
@@ -1128,8 +1231,8 @@ def test_two_requests_of_different_runs_less_than_a_second_apart_are_found():
 
 
 def test_a_commit_of_the_run_that_changed_code_is_found(repository):
-    (repository / "collector/data/filings-2026-12.csv").write_text("day\nnew\n")
-    commit.commit(repository, repository / "daily/data/runs.csv")
+    (repository / "data/filings.csv").write_text("day\nnew\n")
+    commit.commit(repository, repository / "data")
     ok, detail = check.run_commits(repository)
     assert ok and detail == "1 commits of the daily run"
 
@@ -1155,3 +1258,30 @@ def test_the_runs_of_the_backfill_of_spec_011_may_look_back():
     assert ok and "1 runs of the back-fill" in detail
     rows[0]["started_by"] = "schedule"
     assert not check.windows_as_decided(rows)[0]
+
+
+def test_a_commit_of_the_run_from_before_spec_014_may_change_the_old_folders(
+    tmp_path,
+):
+    """Before spec 014 the run committed the files in the folders of the packages."""
+    bot = ["-c", f"user.name={commit.BOT}", "-c", f"user.email={commit.BOT_ADDRESS}"]
+    old_data = tmp_path / "collector/data/filings-2026-12.csv"
+    old_data.parent.mkdir(parents=True)
+    old_data.write_text("day\n")
+    git(tmp_path, "init", "-q", "-b", "main")
+    git(tmp_path, "add", "-A")
+    git(tmp_path, *bot, "commit", "-q", "-m", "008: start")
+    old_data.write_text("day\nnew\n")
+    git(tmp_path, *bot, "commit", "-q", "-am", "run: published, before the copy")
+    assert check.run_commits(tmp_path) == (True, "1 commits of the daily run")
+
+    # Once the copy is there, the old folders are no longer the run's
+    copy = tmp_path / "data/daily_runs.csv"
+    copy.parent.mkdir()
+    copy.write_text("run\n")
+    git(tmp_path, "add", "-A")
+    git(tmp_path, *bot, "commit", "-q", "-m", "014: the copy")
+    old_data.write_text("day\nnewer\n")
+    git(tmp_path, *bot, "commit", "-q", "-am", "run: published, after the copy")
+    ok, detail = check.run_commits(tmp_path)
+    assert not ok and "changed collector/data/filings-2026-12.csv" in detail

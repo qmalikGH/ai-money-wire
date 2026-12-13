@@ -37,6 +37,7 @@ from collector.check import seconds_within_runs
 from collector.files import read_rows
 from daily.check import answers_as_before, as_before, csv_rows, log_holds_no_quote
 from database.store import StoreError, open_store
+from database.tables import table
 from extraction.answer import READ_IN_PART
 from extraction.check import ending, exit_code
 from extraction.files import checksum
@@ -96,8 +97,8 @@ PARTY_RESULTS = f"fields/data/{party_measure.RESULTS_NAME}"
 LABELS = f"fields/data/{second_reading.LABELS_NAME}"
 # The files of the filings and the answers until spec 014. Their history in
 # git says what a row was before
-FILINGS = "collector/data/filings-2026-12.csv"
-ANSWERS = "extraction/data/answers-2026-12.csv"
+(FILINGS,) = table("filings").files
+(ANSWERS,) = table("answers").files
 # The programs whose requests stood in this package's request log until spec 014
 LOGGED_PROGRAMS = ("fields", "fields-fetch", "fields.answer", "fields.second_reading")
 # The name the lines give the fields of the rows of the page
@@ -534,7 +535,7 @@ def main() -> int:
     try:
         results = checked(open_store())
     except StoreError as problem:
-        print(problem, file=sys.stderr)
+        print(f"database: {problem} ... FAILED")
         return 1
     for name, (ok, detail) in results:
         print(f"{name}: {detail} ... {ending(ok)}")

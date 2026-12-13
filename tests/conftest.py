@@ -1,6 +1,8 @@
 """Stand-ins for the clock and the network, shared by the tests.
 
 With them, the tests of the request rules send nothing to the SEC and never wait.
+No test reaches the database (spec 014): the tests run with neither its address
+nor its key, and read a folder of tables or the copy in data/ instead.
 """
 
 from datetime import UTC, datetime, timedelta
@@ -10,6 +12,13 @@ import pytest
 from source_check.sec_client import SecClient
 
 CONTACT_STRING = "Test Project test@example.com"
+
+
+@pytest.fixture(autouse=True)
+def no_database(monkeypatch):
+    """Every test runs as GitHub's checks do: without the database's address and key."""
+    monkeypatch.delenv("SUPABASE_URL", raising=False)
+    monkeypatch.delenv("SUPABASE_SECRET_KEY", raising=False)
 
 
 class FakeClock:

@@ -1322,7 +1322,7 @@ def main() -> int:
     try:
         results = checked(open_store())
     except StoreError as problem:
-        print(f"the tables of the database can be read: {problem} ... FAILED")
+        print(f"database: {problem} ... FAILED")
         return 1
     for name, (ok, detail) in results:
         print(f"{name}: {detail} ... {'ok' if ok else 'FAILED'}")

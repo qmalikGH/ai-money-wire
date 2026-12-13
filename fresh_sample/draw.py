@@ -36,6 +36,7 @@ import random
 import sys
 from pathlib import Path
 
+from database.store import StoreError, open_store
 from extraction.answer import cut_of
 from extraction.files import MODELS, read_prices
 from extraction.report import (
@@ -86,17 +87,18 @@ class DrawStopped(Exception):
 SAMPLE_FORMS = ("8-K", "8-K/A")
 
 
-def december_answers() -> tuple[str, str, list[dict], dict[str, dict]]:
+def december_answers(store) -> tuple[str, str, list[dict], dict[str, dict]]:
     """The chosen model, the checksum of its instructions, its answers for the
-    four days of December, and the filings of the Collector."""
+    four days of December, and the filings of the Collector, from the tables
+    answers and filings."""
     measurement = read_measurement()
     model = chosen_model(model_results(measurement, read_prices()))
     if model is None:
         raise DrawStopped("No model is chosen (spec 004), so there are no answers.")
-    filings = read_filings()
+    filings = read_filings(store)
     answers = [
         answer
-        for answer in read_answers(model, measurement["instructions"])
+        for answer in read_answers(store, model, measurement["instructions"])
         if filings[answer["accession"]]["day"] in SAMPLE_DAYS
         # Spec 007 drew from the 8-Ks. The 6-Ks and 10-Qs of these days came
         # with spec 011, after the draw.
@@ -280,10 +282,10 @@ def main() -> int:
         return sec_client("draw", read_contact_string())
 
     try:
-        model, instructions, answers, filings = december_answers()
+        model, instructions, answers, filings = december_answers(open_store())
         looker = Looker(filings, CUT_PATH, make_client)
         sample = draw(answers, filings, looker.look_at)
-    except (DrawStopped, ContactStringMissing, RunEnded) as problem:
+    except (DrawStopped, ContactStringMissing, RunEnded, StoreError) as problem:
         print(f"{problem} Nothing was drawn.", file=sys.stderr)
         return 1
 
