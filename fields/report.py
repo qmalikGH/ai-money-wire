@@ -187,6 +187,22 @@ def chosen_model(reference: list[dict], measured: dict[str, dict]) -> str:
     return max(models, key=lambda m: len(fields_passed(reference, measured[m])))
 
 
+def next_to_measure(reference: list[dict], measured: dict[str, dict]) -> str:
+    """The model the rule of T13 waits for, or "" once it can decide.
+
+    It can decide when a model passes everything and every cheaper model is
+    measured, or when every model is measured. Claude Opus 5.5 may be
+    measured before Claude Sonnet 5.5: its answers are the cross-check too.
+    """
+    for model in ORDER:
+        if model not in measured:
+            return model
+        passed = fields_passed(reference, measured[model])
+        if passes_t14(measured[model]) and len(passed) == len(FIELDS):
+            return ""
+    return ""
+
+
 # The parts of the file
 
 
@@ -323,14 +339,29 @@ def choice_part(reference: list[dict], measured: dict[str, dict]) -> list[str]:
         passed = fields_passed(reference, measured[model])
         t14 = "passes" if passes_t14(measured[model]) else "fails"
         lines.append(f"| {MODELS[model][1]} | {len(passed)} of {len(FIELDS)} | {t14} |")
+    rule = (
+        "The rule of T13: the cheapest model that passes T14 and passes T13 "
+        "with all five fields answers the fields. If none does, the one with "
+        "the most fields that pass."
+    )
+    waiting = next_to_measure(reference, measured)
+    if waiting:
+        return [
+            *lines,
+            "",
+            (
+                f"{rule} It cannot decide yet: {MODELS[waiting][1]} is not "
+                f"measured. Until then the programs ask {MODELS[MODEL][1]} "
+                "(`fields/files.py`)."
+            ),
+            "",
+        ]
     chosen = chosen_model(reference, measured)
     lines += [
         "",
         (
-            "The rule of T13: the cheapest model that passes T14 and passes T13 "
-            "with all five fields answers the fields. If none does, the one with "
-            f"the most fields that pass. That is {MODELS[chosen][1]}. The programs "
-            f"ask {MODELS[MODEL][1]} (`fields/files.py`)."
+            f"{rule} That is {MODELS[chosen][1]}. The programs ask "
+            f"{MODELS[MODEL][1]} (`fields/files.py`)."
         ),
         "",
     ]

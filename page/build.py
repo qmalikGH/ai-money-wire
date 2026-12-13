@@ -626,8 +626,9 @@ def fields_part(numbers: dict, in_part: int) -> list[str]:
             "stored yet.</p>"
         ),
         (
-            f"<p>Before that, the model recorded the fields of {rows} other filings. "
-            "Claude had recorded them by hand before: that is the reference. "
+            f"<p>To measure them, the model recorded the fields of {rows} filings "
+            "whose fields Claude had recorded by hand before: that is the "
+            "reference. Some of them are rows of this page. "
             "No person checked the reference."
             + (
                 f" In a person's place a second model, {escape(second_name)}, "

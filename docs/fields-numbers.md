@@ -13,13 +13,76 @@ The reference holds the fields of 85 filings, recorded by Claude from their text
 
 The answers counted here were given with the instructions of the checksum `29597850a376f96c` (`fields/instructions.md`). A field agrees when the model's value is the reference's value (T13): for the other party after lower case, without punctuation and without words such as "Inc." and "Corp.", one of the spellings the reference lists; for the amount the same kind, number and unit.
 
-## The test set
+## Claude Haiku 5.5 on the test set
 
-Not measured yet.
+71 of 71 filings answered, 0 failed, 0 not asked. A failed answer agrees with nothing. A value whose quote was not found is not stored and agrees with nothing either.
+
+| Field | Rows that agree | Share | 95 % interval | Band of T13 | What follows |
+|---|---|---|---|---|---|
+| The other party | 63 of 71 | 88.7 % | 79.3 % to 94.2 % | 57 or more | The field is shown on the page |
+| Who pays | 63 of 71 | 88.7 % | 79.3 % to 94.2 % | 57 or more | The field is shown on the page |
+| The kind of deal | 66 of 71 | 93.0 % | 84.6 % to 97.0 % | 57 or more | The field is shown on the page |
+| The amount | 64 of 71 | 90.1 % | 81.0 % to 95.1 % | 57 or more | The field is shown on the page |
+| The status | 55 of 71 | 77.5 % | 66.5 % to 85.6 % | 56 or fewer | The field is not shown. Q decides |
+
+T14: the model gave 329 quotes for fields of the test set. 327 stand word for word in the document they name (99.4 %, 95 % interval 97.8 % to 99.8 %). Band: 95 % or more: the model can be chosen. The others: 2 not found, 0 too long, 0 names a person. A quote of more than 30 words counts as not found.
+
+### Where Claude Haiku 5.5 and the reference differ
+
+| Filing | Field | The reference | The model |
+|---|---|---|---|
+| [0000002488-26-000121](https://www.sec.gov/Archives/edgar/data/2488/000000248826000121/0000002488-26-000121-index.htm) | The status | unclear | definitive |
+| [0000783325-26-000117](https://www.sec.gov/Archives/edgar/data/783325/000078332526000117/0000783325-26-000117-index.htm) | The other party | Microsoft or Microsoft Corp | Oracle |
+| [0000783325-26-000117](https://www.sec.gov/Archives/edgar/data/783325/000078332526000117/0000783325-26-000117-index.htm) | The amount | exact 3200 MW | exact 1300 MW |
+| [0000783325-26-000117](https://www.sec.gov/Archives/edgar/data/783325/000078332526000117/0000783325-26-000117-index.htm) | The status | unclear | definitive |
+| [0001104659-26-093406](https://www.sec.gov/Archives/edgar/data/1167419/000110465926093406/0001104659-26-093406-index.htm) | The other party | a leading frontier AI lab or frontier AI lab | one of the world's leading frontier AI labs |
+| [0001104659-26-105718](https://www.sec.gov/Archives/edgar/data/804328/000110465926105718/0001104659-26-105718-index.htm) | Who pays | the other party | the filer |
+| [0001104659-26-133615](https://www.sec.gov/Archives/edgar/data/1824502/000110465926133615/0001104659-26-133615-index.htm) | The status | change to an earlier agreement | definitive |
+| [0001140361-26-028871](https://www.sec.gov/Archives/edgar/data/1878848/000114036126028871/0001140361-26-028871-index.htm) | The status | unclear | definitive |
+| [0001185185-26-005917](https://www.sec.gov/Archives/edgar/data/2109869/000118518526005917/0001185185-26-005917-index.htm) | The status | unclear | definitive |
+| [0001193125-26-387905](https://www.sec.gov/Archives/edgar/data/1341439/000119312526387905/0001193125-26-387905-index.htm) | The kind of deal | capacity | equity |
+| [0001193125-26-387905](https://www.sec.gov/Archives/edgar/data/1341439/000119312526387905/0001193125-26-387905-index.htm) | The amount | exact 30000000000 USD | exact 20000000000 USD |
+| [0001193125-26-387905](https://www.sec.gov/Archives/edgar/data/1341439/000119312526387905/0001193125-26-387905-index.htm) | The status | unclear | definitive |
+| [0001193125-26-485185](https://www.sec.gov/Archives/edgar/data/1851003/000119312526485185/0001193125-26-485185-index.htm) | The amount | up to 725000000 USD | exact 525000000 USD |
+| [0001193125-26-487364](https://www.sec.gov/Archives/edgar/data/1665300/000119312526487364/0001193125-26-487364-index.htm) | Who pays | the other party | not stated |
+| [0001193125-26-493171](https://www.sec.gov/Archives/edgar/data/1836833/000119312526493171/0001193125-26-493171-index.htm) | The kind of deal | other | capacity |
+| [0001193125-26-493171](https://www.sec.gov/Archives/edgar/data/1836833/000119312526493171/0001193125-26-493171-index.htm) | The status | change to an earlier agreement | definitive |
+| [0001213900-26-116431](https://www.sec.gov/Archives/edgar/data/1558569/000121390026116431/0001213900-26-116431-index.htm) | The status | change to an earlier agreement | definitive |
+| [0001213900-26-123699](https://www.sec.gov/Archives/edgar/data/1427570/000121390026123699/0001213900-26-123699-index.htm) | The other party | Sociometric Solutions, Inc. or Humanyze or Sociometric Solutions | Remus Capital Series B II, L.P. |
+| [0001213900-26-123699](https://www.sec.gov/Archives/edgar/data/1427570/000121390026123699/0001213900-26-123699-index.htm) | The kind of deal | purchase | debt |
+| [0001213900-26-125205](https://www.sec.gov/Archives/edgar/data/1879403/000121390026125205/0001213900-26-125205-index.htm) | The other party | not stated | Ocean Power Technologies, Inc. |
+| [0001213900-26-125205](https://www.sec.gov/Archives/edgar/data/1879403/000121390026125205/0001213900-26-125205-index.htm) | Who pays | the other party | not stated |
+| [0001213900-26-125205](https://www.sec.gov/Archives/edgar/data/1879403/000121390026125205/0001213900-26-125205-index.htm) | The kind of deal | hardware | other |
+| [0001467623-26-000058](https://www.sec.gov/Archives/edgar/data/1467623/000146762326000058/0001467623-26-000058-index.htm) | The status | unclear | definitive |
+| [0001493152-26-035925](https://www.sec.gov/Archives/edgar/data/2068385/000149315226035925/0001493152-26-035925-index.htm) | The other party | a global artificial intelligence (“AI”) platform or a global artificial intelligence platform or a global AI platform | not stored, quote: not found |
+| [0001493152-26-035925](https://www.sec.gov/Archives/edgar/data/2068385/000149315226035925/0001493152-26-035925-index.htm) | Who pays | the other party | not stored, quote: not found |
+| [0001493152-26-055152](https://www.sec.gov/Archives/edgar/data/64463/000149315226055152/0001493152-26-055152-index.htm) | The status | change to an earlier agreement | definitive |
+| [0001493152-26-055548](https://www.sec.gov/Archives/edgar/data/1144879/000149315226055548/0001493152-26-055548-index.htm) | The status | not binding | unclear |
+| [0001493152-26-055870](https://www.sec.gov/Archives/edgar/data/1144879/000149315226055870/0001493152-26-055870-index.htm) | The status | unclear | definitive |
+| [0001493152-26-056297](https://www.sec.gov/Archives/edgar/data/64463/000149315226056297/0001493152-26-056297-index.htm) | The other party | Applied Digital Corporation or Applied | ChronoScale Holdings Corporation |
+| [0001493152-26-056297](https://www.sec.gov/Archives/edgar/data/64463/000149315226056297/0001493152-26-056297-index.htm) | Who pays | not stated | the other party |
+| [0001493152-26-056297](https://www.sec.gov/Archives/edgar/data/64463/000149315226056297/0001493152-26-056297-index.htm) | The kind of deal | equity | capacity |
+| [0001493152-26-056297](https://www.sec.gov/Archives/edgar/data/64463/000149315226056297/0001493152-26-056297-index.htm) | The amount | exact 52 MW | exact 1053000000 USD |
+| [0001571996-26-000050](https://www.sec.gov/Archives/edgar/data/1571996/000157199626000050/0001571996-26-000050-index.htm) | The amount | exact 132300000000 USD | exact 60200000000 USD |
+| [0001581760-26-000200](https://www.sec.gov/Archives/edgar/data/1581760/000158176026000200/0001581760-26-000200-index.htm) | The status | change to an earlier agreement | definitive |
+| [0001628280-26-069810](https://www.sec.gov/Archives/edgar/data/1083301/000162828026069810/0001628280-26-069810-index.htm) | The status | change to an earlier agreement | definitive |
+| [0001628280-26-077444](https://www.sec.gov/Archives/edgar/data/1181412/000162828026077444/0001628280-26-077444-index.htm) | Who pays | the filer | the other party |
+| [0001628280-26-077832](https://www.sec.gov/Archives/edgar/data/107140/000162828026077832/0001628280-26-077832-index.htm) | The other party | not stated | Periodic Labs |
+| [0001628280-26-077832](https://www.sec.gov/Archives/edgar/data/107140/000162828026077832/0001628280-26-077832-index.htm) | Who pays | the other party | not stated |
+| [0001628280-26-077832](https://www.sec.gov/Archives/edgar/data/107140/000162828026077832/0001628280-26-077832-index.htm) | The amount | exact 26000000 USD | none |
+| [0001628280-26-077832](https://www.sec.gov/Archives/edgar/data/107140/000162828026077832/0001628280-26-077832-index.htm) | The status | unclear | definitive |
+| [0001731122-26-001470](https://www.sec.gov/Archives/edgar/data/2038439/000173112226001470/0001731122-26-001470-index.htm) | The other party | SofTech Resources Limited or SofTech | Litial Ltd |
+| [0001731122-26-001470](https://www.sec.gov/Archives/edgar/data/2038439/000173112226001470/0001731122-26-001470-index.htm) | The amount | exact 4000000 USD | exact 11000000 USD |
+| [0001769628-25-000050](https://www.sec.gov/Archives/edgar/data/1769628/000176962825000050/0001769628-25-000050-index.htm) | The status | change to an earlier agreement | definitive |
+| [0001902733-26-000126](https://www.sec.gov/Archives/edgar/data/1902733/000190273326000126/0001902733-26-000126-index.htm) | Who pays | the other party | not stated |
 
 ## The model for the fields
 
-Not measured yet.
+| Model | Fields that pass T13 | T14 |
+|---|---|---|
+| Claude Haiku 5.5 | 4 of 5 | passes |
+
+The rule of T13: the cheapest model that passes T14 and passes T13 with all five fields answers the fields. If none does, the one with the most fields that pass. It cannot decide yet: Claude Sonnet 5.5 is not measured. Until then the programs ask Claude Haiku 5.5 (`fields/files.py`).
 
 ## The cross-check of the reference
 
@@ -59,6 +122,7 @@ Before the name of the other party is stored, a program asks Claude Haiku 5.5 wh
 |---|---|---|---|---|---|---|
 | sets-instructions | Claude Haiku 5.5 | 14 | 0 | 248080 | 21806 | 0.0179 |
 | second-reading | Claude Sonnet 5.5 | 317 | 0 | 6490157 | 5892 | 6.5196 |
+| sets-test | Claude Haiku 5.5 | 71 | 0 | 1466670 | 109819 | 0.1254 |
 | the sets of T16 | Claude Haiku 5.5 | 105 | 0 | 92198 | 1504 | 0.0100 |
 
-In all 6.55 dollars, within the 13 dollars of this package. Counting tokens for the estimate of T15 cost nothing. The fields of the rows of the page are counted in the budget of the daily run.
+In all 6.67 dollars, within the 13 dollars of this package. Counting tokens for the estimate of T15 cost nothing. The fields of the rows of the page are counted in the budget of the daily run.

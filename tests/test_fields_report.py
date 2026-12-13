@@ -149,11 +149,17 @@ def test_the_cheapest_model_that_passes_everything_is_chosen(world):
     haiku = [answer_row(a, "haiku") for a in TEST]
     haiku[0] = answer_row(TEST[0], "haiku", kind="debt")
     haiku[1] = answer_row(TEST[1], "haiku", kind="debt")
-    store_answers(world, haiku + [answer_row(a, "opus") for a in TEST])
+    opus = [answer_row(a, "opus") for a in TEST]
+    store_answers(world, haiku + opus)
     text = built(world)
     assert "| Claude Haiku 5.5 | 4 of 5 | passes |" in text
     assert "| Claude Opus 5.5 | 5 of 5 | passes |" in text
-    assert "That is Claude Opus 5.5." in text
+    # Sonnet is cheaper than Opus and not measured: the rule waits for it
+    assert "It cannot decide yet: Claude Sonnet 5.5 is not measured" in text
+
+    sonnet = [answer_row(a, "sonnet", kind="debt") for a in TEST]
+    store_answers(world, haiku + sonnet + opus)
+    assert "That is Claude Opus 5.5." in built(world)
 
     store_answers(
         world,
@@ -321,3 +327,19 @@ def test_the_comparison_for_the_instructions_shows_each_version(world):
 
 def test_the_committed_numbers_file_is_what_the_program_writes():
     assert report.NUMBERS_PATH.read_text() == report.build_report()
+
+
+def test_the_rule_of_t13_waits_for_the_next_model_while_a_field_fails():
+    reference = [reference_row(a) for a in TEST]
+    right = {a: answer_row(a, "haiku") for a in TEST}
+    status_wrong = {a: answer_row(a, "haiku", status="unclear") for a in TEST}
+    assert report.next_to_measure(reference, {"haiku": right}) == ""
+    assert report.next_to_measure(reference, {"haiku": status_wrong}) == "sonnet"
+    # Opus measured first, for the cross-check: the rule still waits for Sonnet
+    both = {"haiku": status_wrong, "opus": right}
+    assert report.next_to_measure(reference, both) == "sonnet"
+    every = {**both, "sonnet": status_wrong}
+    assert report.next_to_measure(reference, every) == ""
+    assert report.chosen_model(reference, every) == "opus"
+    lines = "\n".join(report.choice_part(reference, both))
+    assert "It cannot decide yet: Claude Sonnet 5.5 is not measured" in lines
