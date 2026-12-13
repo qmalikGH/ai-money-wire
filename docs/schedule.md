@@ -144,7 +144,7 @@ Measured over the seven days after the merge, 2026-12-13 to 12-19. The result is
 ## Not measured
 
 - **When the SEC puts the daily index online.** The spec assumes about 03:00 UTC. The log of the Collector will show at which of the two starts a day was first found.
-- **A weekday without a daily index.** The Collector logs such a day as "no filing day, or not out yet", and a run that finds only such days ends as "nothing new". That is right for a holiday and wrong when the SEC changes a file name, as it did on 2026-12-07. Nothing warns: only the log of the Collector and the last day on the page show it.
+- **A weekday without a daily index.** The Collector logs such a day as "no filing day, or not out yet", and a run that finds only such days ends as "nothing new". That is right for a holiday and wrong when the SEC changes a file name, as it did on 2026-12-07. Since package 009 a run that finds nothing new while the newest filing day it knows is more than five days old ends as "no filing day" and shows as failed on GitHub. A gap of a day or two still warns no one: only the log of the Collector and the last day on the page show it.
 - **Whether GitHub starts the runs.** That is T12. Until it is measured, the two start times are a plan.
 - **Whether the logs of a failed run reach `main`.** The workflow commits after a failed run only if the run wrote that it reached its end. GitHub's runner reads that line also after a step that failed. The first failed run on GitHub shows it.
 - **Whether the start of "Page" works.** GitHub's documentation says that a workflow may start another one through `workflow_dispatch` with its own token. The first run on GitHub that changes the page shows it. The first run on GitHub did not change the page.
