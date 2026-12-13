@@ -5,38 +5,168 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Privacy notice · AI Money Wire</title>
 <style>
-body {
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
-  color: #1b1b1b;
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 1rem;
+:root {
+  --page: #F4F5F7;
+  --ink: #14171F;
+  --muted: #5B6270;
+  --line: #D5D9E0;
+  --link: #1D4ED8;
+  --link-hover: #1E3A8A;
+  --blue: #1D4ED8;
+  --orange: #B4480E;
+  --slate: #475569;
+  --grey: #9AA1AD;
 }
-h1 { margin-bottom: 0.25rem; }
+* { box-sizing: border-box; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--page);
+  margin: 0;
+}
+a { color: var(--link); }
+a:hover { color: var(--link-hover); }
+.top, main, footer { max-width: 1360px; margin: 0 auto; padding: 0 32px; }
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  padding-top: 20px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.brand { font-weight: 700; font-size: 18px; color: var(--ink); text-decoration: none; }
+.top nav { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.top nav a { color: var(--muted); text-decoration: none; font-weight: 600; }
+.top nav a:hover { color: var(--ink); }
+.pill {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  background: #E9EBEF;
+  color: #333843;
+  white-space: nowrap;
+}
+.top .pill { margin-left: auto; }
+.pill.final { background: #E7F1EA; color: #14532D; }
+.pill.open { background: #FBEEDD; color: #7A3A06; }
+main { display: flex; flex-direction: column; gap: 24px; padding-top: 32px; padding-bottom: 32px; }
+.hero h1 { font-size: 46px; line-height: 1.1; margin: 0 0 12px; letter-spacing: -0.02em; }
+.hero p { font-size: 18px; color: var(--muted); margin: 0; max-width: 48rem; }
+/* A page of text only, such as the privacy notice: one card */
+main.text {
+  display: block;
+  max-width: 860px;
+  margin: 32px auto;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 24px 32px;
+}
+main.text h2 { margin-top: 24px; }
+h1 { font-size: 34px; line-height: 1.15; margin: 0; }
+h2 { font-size: 20px; margin: 0 0 12px; }
+.card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 24px;
+  min-width: 0;
+}
+.card > :last-child { margin-bottom: 0; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 24px; }
+.tile .number { font-size: 38px; font-weight: 700; line-height: 1.1; margin: 0 0 6px; }
+.tile .what { font-weight: 600; margin: 0 0 4px; }
+.tile .source { font-size: 13px; color: var(--muted); margin: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.map { flex: 999 1 620px; }
+.newest { flex: 1 1 360px; }
+.picture { overflow-x: auto; }
+.picture svg { display: block; width: 100%; min-width: 640px; height: auto; }
+.narrow { display: none; }
+svg .company { fill: #fff; stroke: var(--ink); stroke-width: 1.2; }
+svg .name { font-size: 13px; font-weight: 600; text-anchor: middle; fill: var(--ink); }
+svg .amount {
+  font-size: 12.5px;
+  font-weight: 700;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+svg a:hover line, svg a:hover polygon { opacity: 0.75; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; list-style: none; padding: 0; margin: 12px 0; font-size: 13px; color: var(--muted); }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.swatch { display: inline-block; width: 22px; height: 0; border-top: 3px solid; }
+.swatch.dashed { border-top-style: dashed; border-color: var(--ink); }
+.swatch.solid { border-color: var(--ink); }
+.swatch.lighter { border-color: var(--ink); opacity: 0.7; }
+.note { font-size: 14px; color: var(--muted); }
+.newest ol { list-style: none; margin: 0; padding: 0; }
+.newest li { border-top: 1px solid var(--line); padding: 10px 0; }
+.newest li:first-child { border-top: 0; padding-top: 0; }
+.newest .day { font-size: 13px; color: var(--muted); }
+.newest .what { display: block; font-weight: 600; }
+.newest .facts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; font-size: 14px; }
+.bars { display: flex; flex-direction: column; gap: 10px; }
+.bar-row { display: grid; grid-template-columns: 300px 1fr; gap: 6px 16px; align-items: center; }
+.bar-track { display: flex; align-items: center; gap: 10px; }
+.bar-space { flex: 1 1 auto; min-width: 0; }
+.bar { display: block; height: 18px; border-radius: 4px; border: 2px solid var(--grey); }
+.bar.money { border-color: var(--blue); }
+.bar.capacity { border-color: var(--orange); }
+.bar.hardware { border-color: var(--slate); }
+.bar.final { background: var(--grey); }
+.bar.final.money { background: var(--blue); }
+.bar.final.capacity { background: var(--orange); }
+.bar.final.hardware { background: var(--slate); }
+.bar-amount { font-size: 14px; font-weight: 600; white-space: nowrap; }
+.steps { list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; padding: 0; margin: 0 0 16px; }
+.steps li { counter-increment: step; border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.steps li::before { content: counter(step); display: inline-block; font-weight: 700; color: var(--blue); margin-bottom: 4px; }
+.steps strong { display: block; }
+.callout { background: #EEF2FB; border-radius: 12px; padding: 12px 16px; }
 .scroll { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; margin: 0.5rem 0 1.5rem; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0 16px; font-size: 15px; }
 th, td {
-  border-bottom: 1px solid #d0d0d0;
-  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  padding: 6px 10px;
   text-align: left;
   vertical-align: top;
 }
-th { background: #f2f2f2; }
+th { background: var(--page); }
 td.number, th.number { text-align: right; }
 .label { font-weight: bold; white-space: nowrap; }
 .day { white-space: nowrap; }
 td.fields ul { margin: 0; padding-left: 1.1rem; }
 td.fields { min-width: 16rem; }
-tr.deal th { background: #e4eaf3; font-weight: bold; }
-footer { border-top: 1px solid #d0d0d0; margin-top: 2rem; padding-top: 0.5rem; }
-/* On a phone, each filing becomes a block, with the quote on a line of its own */
+tr.deal th { background: #EEF2FB; font-weight: bold; }
+:target > th, :target > td { background: #FBEEDD; }
+footer { border-top: 1px solid var(--line); padding-top: 16px; padding-bottom: 32px; color: var(--muted); font-size: 14px; }
+/* On a phone, the cards fill the width and each filing becomes a block, with
+   the quote on a line of its own */
 @media (max-width: 40rem) {
-  body { padding: 0.75rem; }
-  th, td { padding: 0.3rem 0.4rem; }
+  .top, main, footer { padding-left: 14px; padding-right: 14px; }
+  .top .pill { margin-left: 0; }
+  main { gap: 16px; padding-top: 20px; }
+  .card, main.text { padding: 16px; }
+  main.text { margin: 16px 14px; }
+  .hero h1 { font-size: 32px; }
+  .hero p { font-size: 16px; }
+  .tiles { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .tile .number { font-size: 26px; }
+  .row, .map, .newest { flex-basis: 100%; }
+  .bar-row { grid-template-columns: 1fr; }
+  .narrow { display: block; }
+  th, td { padding: 4px 6px; }
   table.filings, table.filings tbody, table.filings tr { display: block; }
   table.filings thead { display: none; }
-  table.filings tr { border-bottom: 1px solid #d0d0d0; padding: 0.5rem 0; }
+  table.filings tr { border-bottom: 1px solid var(--line); padding: 0.5rem 0; }
   table.filings td { display: inline; border: 0; padding: 0 0.5rem 0 0; }
   table.filings td.quote { display: block; padding: 0.25rem 0; }
   table.filings td.fields { display: block; padding: 0.25rem 0; }
@@ -48,10 +178,11 @@ footer { border-top: 1px solid #d0d0d0; margin-top: 2rem; padding-top: 0.5rem; }
 </style>
 </head>
 <body>
-<header>
-<p><a href="index.html">AI Money Wire</a></p>
+<header class="top">
+<a class="brand" href="index.html">AI Money Wire</a>
+<nav aria-label="Sections"><a href="index.html#map">Map</a><a href="index.html#deals">Deals</a><a href="index.html#largest">Largest</a><a href="index.html#method">Method</a></nav>
 </header>
-<main>
+<main class="text">
 <h1>Privacy notice</h1>
 <p>As of 2026-12-06.</p>
 <h2>Who is responsible</h2>

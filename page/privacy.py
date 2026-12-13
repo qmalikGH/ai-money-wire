@@ -17,7 +17,7 @@ GITHUB_PRIVACY_STATEMENT = (
 def privacy_page() -> str:
     body = [
         *back_part(),
-        "<main>",
+        '<main class="text">',
         "<h1>Privacy notice</h1>",
         "<p>As of 2026-12-06.</p>",
         "<h2>Who is responsible</h2>",
