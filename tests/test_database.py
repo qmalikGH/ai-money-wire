@@ -1,0 +1,512 @@
+"""Tests of package 014: the tables and the store (spec 014).
+
+No test reaches Supabase: the REST interface is a stand-in that records each
+request and answers from rows the test gives it.
+"""
+
+import json
+import re
+import subprocess
+import urllib.error
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+from pathlib import Path
+from urllib.parse import parse_qsl, urlsplit
+
+import pytest
+
+from collector.files import write_rows
+from database.store import (
+    STAND_IN_KEY,
+    FolderStore,
+    StoreError,
+    SupabaseStore,
+    _quoted,
+    plan,
+)
+from database.tables import TABLES, TYPES, table, text_of
+
+REPOSITORY = Path(__file__).parent.parent
+MIGRATIONS = REPOSITORY / "database" / "migrations"
+URL = "https://example.supabase.co"
+KEY = "test-key-not-a-real-one"
+
+
+# The tables against the migrations
+
+
+def migrated_tables() -> dict[str, dict]:
+    """Each table of the migrations: its columns with their types, and its keys."""
+    found = {}
+    sql = "\n".join(path.read_text() for path in sorted(MIGRATIONS.glob("*.sql")))
+    for name, body in re.findall(r"create table (\w+) \((.*?)\n\);", sql, re.DOTALL):
+        columns, primary = {}, ()
+        for line in body.strip().splitlines():
+            line = line.strip().rstrip(",")
+            composite = re.fullmatch(r"primary key \((.*)\)", line)
+            if composite:
+                primary = tuple(c.strip() for c in composite.group(1).split(","))
+                continue
+            column, kind = line.split()[:2]
+            column = column.strip('"')
+            columns[column] = kind
+            if "primary key" in line:
+                primary = (column,)
+        found[name] = {"columns": columns, "primary": primary}
+    found["rls"] = set(re.findall(r"alter table (\w+) enable row level security;", sql))
+    return found
+
+
+def test_tables_are_those_of_the_migrations():
+    migrated = migrated_tables()
+    rls = migrated.pop("rls")
+    assert set(migrated) == {spec.name for spec in TABLES}
+    assert rls == set(migrated)
+    for spec in TABLES:
+        columns = migrated[spec.name]["columns"]
+        own = [column for column in columns if column != "id"]
+        assert tuple(own) == spec.columns, spec.name
+        for column in spec.columns:
+            assert columns[column] in TYPES[spec.type_of(column)], (spec.name, column)
+        # The column "id" keeps the order of tables in writing order
+        assert ("id" in columns) == spec.in_writing_order, spec.name
+        primary = migrated[spec.name]["primary"]
+        assert primary == (spec.key or ("id",)), spec.name
+
+
+def test_tables_are_in_the_order_of_their_foreign_keys():
+    sql = (MIGRATIONS / "001_tables.sql").read_text()
+    position = {spec.name: number for number, spec in enumerate(TABLES)}
+    for name, body in re.findall(r"create table (\w+) \((.*?)\n\);", sql, re.DOTALL):
+        for named in re.findall(r"references (\w+)", body):
+            assert position[named] < position[name], (name, named)
+
+
+# Values as text
+
+
+def test_text_of_keeps_the_text_of_the_files():
+    assert text_of("int", "3054") == "3054"
+    assert text_of("int", 3054) == "3054"
+    assert text_of("decimal", "8.6e-05") == "8.6e-05"
+    assert text_of("decimal", Decimal("0.000086")) == "8.6e-05"
+    assert text_of("decimal", "1.0135") == "1.0135"
+    assert text_of("decimal", "2500000000") == "2500000000"
+    assert text_of("date", "2026-12-05") == "2026-12-05"
+    assert (
+        text_of("time", "2026-12-06T16:18:52.35+00:00")
+        == "2026-12-06T16:18:52.350+00:00"
+    )
+    assert (
+        text_of("time", "2026-12-06T16:18:52+00:00") == "2026-12-06T16:18:52.000+00:00"
+    )
+    assert text_of("text", "a, b") == "a, b"
+    assert text_of("int", "") == ""
+    assert text_of("decimal", None) == ""
+
+
+def test_a_whole_decimal_loses_its_point_but_not_its_value():
+    assert text_of("decimal", "0.0") == "0"
+    assert text_of("decimal", 0.0) == "0"
+    assert float(text_of("decimal", "0.0")) == 0.0
+
+
+def test_a_note_is_json_with_sorted_keys():
+    assert text_of("json", {"b": 1, "a": [1, 2]}) == '{"a": [1, 2], "b": 1}'
+    assert text_of("json", '{"b": 1, "a": 2}') == '{"a": 2, "b": 1}'
+
+
+def test_a_number_that_is_not_one_is_refused():
+    with pytest.raises(ValueError):
+        text_of("int", "12.5")
+
+
+# The plan of a replace
+
+
+def test_plan_deletes_what_is_gone_and_writes_what_changed():
+    spec = table("filings")
+    a = filing("a", "2026-12-01")
+    b = filing("b", "2026-12-01")
+    c = filing("c", "2026-12-02")
+    changed_b = dict(b, status="failed")
+    deleted, written, anew = plan(spec, [a, b], [changed_b, c])
+    assert deleted == [("a",)]
+    assert written == [changed_b, c]
+    assert not anew
+
+
+def test_plan_keeps_the_writing_order_or_writes_anew():
+    spec = table("companies")
+    one, two, three = (company(name) for name in ("One", "Two", "Three"))
+    # A new row at the end, a changed one in its place: no rewrite
+    changed_one = dict(one, shown="One Inc.")
+    deleted, written, anew = plan(spec, [one, two], [changed_one, two, three])
+    assert (deleted, written, anew) == ([], [changed_one, three], False)
+    # A new row before an old one: the table is written anew
+    deleted, written, anew = plan(spec, [one, two], [three, one, two])
+    assert anew
+    assert deleted == [("One",), ("Two",)]
+    assert written == [three, one, two]
+
+
+def test_plan_refuses_two_rows_with_one_key():
+    spec = table("filings")
+    with pytest.raises(StoreError):
+        plan(spec, [], [filing("a", "2026-12-01"), filing("a", "2026-12-02")])
+
+
+# A folder of CSV files
+
+
+def test_folder_store_gives_rows_in_the_order_of_the_files(tmp_path):
+    store = FolderStore(tmp_path)
+    store.replace(
+        {
+            "filings": [filing("b", "2026-12-02"), filing("a", "2026-12-02")],
+            "companies": [company("Zeta"), company("Alpha")],
+        }
+    )
+    assert [row["accession"] for row in store.rows("filings")] == ["a", "b"]
+    # Companies keep the order in which they were written
+    assert [row["name"] for row in store.rows("companies")] == ["Zeta", "Alpha"]
+
+
+def test_folder_store_writes_the_files_as_the_programs_did(tmp_path):
+    rows = [
+        {"name": 'A "quoted", name', "key": "cik-1", "shown": "A", "by": "index"},
+        {"name": "B", "key": "name-b", "shown": "B", "by": "name"},
+    ]
+    store = FolderStore(tmp_path / "store")
+    store.replace({"companies": rows})
+    write_rows(rows, tmp_path / "file.csv", ["name", "key", "shown", "by"])
+    assert store.path("companies").read_bytes() == (tmp_path / "file.csv").read_bytes()
+
+
+def test_folder_store_adds_to_a_log_and_refuses_to_replace_it(tmp_path):
+    store = FolderStore(tmp_path)
+    store.add("sec_requests", [request_row("run-1"), request_row("run-2")])
+    store.add("sec_requests", [request_row("run-3")])
+    assert [row["run"] for row in store.rows("sec_requests")] == [
+        "run-1",
+        "run-2",
+        "run-3",
+    ]
+    with pytest.raises(StoreError):
+        store.replace({"sec_requests": []})
+
+
+def test_folder_store_lock(tmp_path):
+    store = FolderStore(tmp_path)
+    now = datetime(2026, 12, 13, 12, tzinfo=UTC)
+    assert store.take_lock("first", now)
+    assert not store.take_lock("second", now + timedelta(hours=5))
+    # A lock older than six hours is left over and taken
+    assert store.take_lock("second", now + timedelta(hours=7))
+    store.release_lock("first")
+    assert store.rows("writer")[0]["holder"] == "second"
+    store.release_lock("second")
+    assert store.rows("writer") == []
+
+
+# The REST interface, with a stand-in
+
+
+class FakeRest:
+    """Answers like Supabase's REST interface, from rows a test gives it."""
+
+    def __init__(self, tables: dict[str, list[dict]] | None = None, page_rows=1000):
+        self.tables = tables or {}
+        self.page_rows = page_rows
+        self.requests = []
+        # Answers a test sets for one method and table: (status, body)
+        self.answers: dict[tuple[str, str], list[tuple[int, object]]] = {}
+
+    def __call__(self, method, address, headers, data):
+        parts = urlsplit(address)
+        name = parts.path.rsplit("/", 1)[-1]
+        query = dict(parse_qsl(parts.query))
+        body = json.loads(data) if data else None
+        self.requests.append((method, name, query, body, headers))
+        waiting = self.answers.get((method, name))
+        if waiting:
+            status, answer = waiting.pop(0)
+            return status, {}, json.dumps(answer).encode()
+        if method == "GET":
+            rows = self.tables.get(name, [])
+            start = int(query.get("offset", 0))
+            page = rows[start : start + min(int(query["limit"]), self.page_rows)]
+            end = f"{start}-{start + len(page) - 1}" if page else "*"
+            return (
+                200,
+                {"content-range": f"{end}/{len(rows)}"},
+                json.dumps(page).encode(),
+            )
+        return 201, {}, b""
+
+    def sent(self, method):
+        return [
+            (name, query, body)
+            for m, name, query, body, _ in self.requests
+            if m == method
+        ]
+
+
+def test_rows_are_read_page_by_page():
+    rows = [filing(f"{number:05}", "2026-12-01") for number in range(2500)]
+    rest = FakeRest({"filings": rows})
+    store = SupabaseStore(URL, KEY, send=rest)
+    assert store.rows("filings") == rows
+    offsets = [query["offset"] for _, query, _ in rest.sent("GET")]
+    assert offsets == ["0", "1000", "2000"]
+    _, query, _ = rest.sent("GET")[0]
+    assert query["select"] == ",".join(table("filings").columns)
+    assert query["order"] == "accession"
+
+
+def test_rows_continue_when_the_database_gives_smaller_pages():
+    rows = [filing(f"{number:05}", "2026-12-01") for number in range(25)]
+    rest = FakeRest({"filings": rows}, page_rows=10)
+    assert len(SupabaseStore(URL, KEY, send=rest).rows("filings")) == 25
+
+
+def test_a_table_in_writing_order_is_read_by_its_id():
+    rest = FakeRest({"companies": [company("Zeta"), company("Alpha")]})
+    names = [
+        row["name"] for row in SupabaseStore(URL, KEY, send=rest).rows("companies")
+    ]
+    assert names == ["Zeta", "Alpha"]
+    assert rest.sent("GET")[0][1]["order"] == "id"
+
+
+def test_fewer_rows_than_counted_stop_the_program():
+    rest = FakeRest()
+    rest.answers[("GET", "filings")] = [(200, [filing("a", "2026-12-01")]), (200, [])]
+
+    def send(method, address, headers, data):
+        status, _, body = rest(method, address, headers, data)
+        return status, {"content-range": "0-0/2"}, body
+
+    with pytest.raises(StoreError, match="read 1 of 2"):
+        SupabaseStore(URL, KEY, send=send).rows("filings")
+
+
+def test_replace_sends_only_what_changed():
+    a, b = filing("a", "2026-12-01"), filing("b", "2026-12-01")
+    rest = FakeRest({"filings": [a, b]})
+    c = filing("c", "2026-12-02")
+    SupabaseStore(URL, KEY, send=rest).replace({"filings": [b, c]})
+    assert rest.sent("DELETE") == [("filings", {"accession": 'in.("a")'}, None)]
+    [(_, query, body)] = rest.sent("POST")
+    assert query == {"on_conflict": "accession"}
+    assert body == [sent(c)]
+    headers = rest.requests[-1][4]
+    assert headers["Prefer"] == "resolution=merge-duplicates,return=minimal"
+
+
+def test_replace_deletes_children_first_and_writes_parents_first():
+    rest = FakeRest(
+        {
+            "filings": [filing("a", "2026-12-01")],
+            "answers": [answer("a")],
+        }
+    )
+    store = SupabaseStore(URL, KEY, send=rest)
+    store.replace({"answers": [answer("b")], "filings": [filing("b", "2026-12-02")]})
+    order = [(method, name) for method, name, *_ in rest.requests if method != "GET"]
+    assert order == [
+        ("DELETE", "answers"),
+        ("DELETE", "filings"),
+        ("POST", "filings"),
+        ("POST", "answers"),
+    ]
+    _, query, _ = rest.sent("DELETE")[0]
+    assert query == {
+        "or": '(and(accession.eq."a",model.eq."haiku",instructions.eq."v1"))'
+    }
+
+
+def test_replace_writes_a_table_anew_when_its_order_changes():
+    rest = FakeRest({"companies": [company("One"), company("Two")]})
+    SupabaseStore(URL, KEY, send=rest).replace(
+        {"companies": [company("Three"), company("One"), company("Two")]}
+    )
+    assert rest.sent("DELETE") == [("companies", {"name": "not.is.null"}, None)]
+    [(_, query, body)] = rest.sent("POST")
+    assert query == {}
+    assert [row["name"] for row in body] == ["Three", "One", "Two"]
+
+
+def test_an_empty_value_is_sent_as_null():
+    rest = FakeRest()
+    SupabaseStore(URL, KEY, send=rest).add("sec_requests", [request_row("r", bytes="")])
+    [(_, _, body)] = rest.sent("POST")
+    assert body[0]["bytes"] is None
+    assert body[0]["run"] == "r"
+
+
+def test_a_note_is_sent_as_json():
+    rest = FakeRest()
+    note = {"batch": "msgbatch_1", "accessions": ["a"]}
+    store = SupabaseStore(URL, KEY, send=rest)
+    store.replace(
+        {"pending_batches": [{"model": "haiku", "filings": "2026-12", "note": note}]}
+    )
+    [(_, _, body)] = rest.sent("POST")
+    assert body[0]["note"] == note
+
+
+def test_values_in_a_filter_are_quoted():
+    assert _quoted('Acme, "Inc." (US)') == '"Acme, \\"Inc.\\" (US)"'
+    assert _quoted("back\\slash") == '"back\\\\slash"'
+
+
+# The lock, through the REST interface
+
+
+def test_the_lock_is_taken_when_free():
+    rest = FakeRest()
+    assert SupabaseStore(URL, KEY, send=rest).take_lock("daily-1")
+    [(name, _, body)] = rest.sent("POST")
+    assert name == "writer"
+    assert body[0]["holder"] == "daily-1"
+
+
+def test_a_lock_held_by_another_run_is_not_taken():
+    now = datetime(2026, 12, 13, 12, tzinfo=UTC)
+    rest = FakeRest()
+    rest.answers[("POST", "writer")] = [(409, {"code": "23505"})]
+    rest.answers[("GET", "writer")] = [
+        (200, [{"holder": "other", "since": "2026-12-13T08:00:00+00:00"}])
+    ]
+    assert not SupabaseStore(URL, KEY, send=rest).take_lock("daily-1", now)
+    assert rest.sent("PATCH") == []
+
+
+def test_a_lock_older_than_six_hours_is_taken_unless_another_run_was_faster():
+    now = datetime(2026, 12, 13, 12, tzinfo=UTC)
+    for patched, taken in (([{"holder": "daily-1"}], True), ([], False)):
+        rest = FakeRest()
+        rest.answers[("POST", "writer")] = [(409, {"code": "23505"})]
+        rest.answers[("GET", "writer")] = [
+            (200, [{"holder": "other", "since": "2026-12-13T05:00:00+00:00"}])
+        ]
+        rest.answers[("PATCH", "writer")] = [(200, patched)]
+        assert SupabaseStore(URL, KEY, send=rest).take_lock("daily-1", now) is taken
+        [(_, query, body)] = rest.sent("PATCH")
+        assert query == {"since": "eq.2026-12-13T05:00:00+00:00"}
+        assert body["holder"] == "daily-1"
+
+
+def test_the_lock_is_released_only_by_its_holder():
+    rest = FakeRest()
+    SupabaseStore(URL, KEY, send=rest).release_lock("daily-1")
+    assert rest.sent("DELETE") == [("writer", {"holder": "eq.daily-1"}, None)]
+
+
+# Errors and keys
+
+
+def test_a_database_that_cannot_be_reached_stops_the_program():
+    def send(method, address, headers, data):
+        raise urllib.error.URLError("no connection")
+
+    with pytest.raises(StoreError, match="cannot be reached"):
+        SupabaseStore(URL, KEY, send=send).rows("filings")
+
+
+def test_a_refusal_stops_the_program_without_showing_the_key():
+    def send(method, address, headers, data):
+        return 401, {}, b'{"message":"Invalid API key"}'
+
+    with pytest.raises(StoreError) as error:
+        SupabaseStore(URL, KEY, send=send).rows("filings")
+    assert "401" in str(error.value)
+    assert KEY not in str(error.value)
+
+
+def test_the_key_goes_in_the_header_apikey_only():
+    rest = FakeRest()
+    SupabaseStore(URL, KEY, send=rest).rows("filings")
+    headers = rest.requests[0][4]
+    assert headers["apikey"] == KEY
+    assert "Authorization" not in headers
+
+
+def test_without_a_key_the_stand_in_is_sent():
+    rest = FakeRest()
+    SupabaseStore(URL, "", send=rest).rows("filings")
+    assert rest.requests[0][4]["apikey"] == STAND_IN_KEY
+
+
+def test_an_address_that_is_not_https_is_refused():
+    for url in ("", "http://example.supabase.co"):
+        with pytest.raises(StoreError):
+            SupabaseStore(url, KEY)
+
+
+def test_no_key_stands_in_the_repository():
+    # Supabase's secret keys start like this; the text is split so that this
+    # file does not match itself
+    pattern = re.compile("sb_" + r"secret_[A-Za-z0-9_\-]{10,}")
+    files = subprocess.run(
+        ["git", "ls-files"], cwd=REPOSITORY, capture_output=True, text=True, check=True
+    ).stdout.split("\n")
+    found = []
+    for name in filter(None, files):
+        path = REPOSITORY / name
+        if path.is_file() and pattern.search(path.read_text(errors="ignore")):
+            found.append(name)
+    assert found == []
+
+
+# Rows for the tests
+
+
+def filing(accession, day, status="fetched"):
+    row = dict.fromkeys(table("filings").columns, "")
+    row.update(
+        day=day,
+        accession=accession,
+        form="8-K",
+        cik="1",
+        company="Acme",
+        status=status,
+        documents="8-K",
+        characters="100",
+    )
+    return row
+
+
+def company(name):
+    return {"name": name, "key": f"name-{name.lower()}", "shown": name, "by": "name"}
+
+
+def answer(accession):
+    row = dict.fromkeys(table("answers").columns, "")
+    row.update(
+        accession=accession,
+        model="haiku",
+        instructions="v1",
+        status="answered",
+        label="no",
+        tokens_in="10",
+        tokens_out="2",
+    )
+    return row
+
+
+def request_row(run, bytes="100"):
+    return {
+        "run": run,
+        "sent_at": "2026-12-13T10:00:00.000+00:00",
+        "host": "www.sec.gov",
+        "address": "https://www.sec.gov/x",
+        "status": "200",
+        "bytes": bytes,
+        "sha256": "abc",
+    }
+
+
+def sent(row):
+    return {column: (value if value != "" else None) for column, value in row.items()}
