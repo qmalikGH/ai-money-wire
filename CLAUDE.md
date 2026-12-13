@@ -77,7 +77,7 @@ Filings are public, but they contain names of people, and some contain contact d
 - Python for collecting, extracting and measuring
 - Checks and the daily run: GitHub Actions. The workflow `.github/workflows/daily.yml` starts the chain at 07:23 and 13:23 UTC (spec 008, results in `docs/schedule.md`). If GitHub's own schedule fails T12, a timer outside GitHub starts it
 - Storage: files in this repository, decided in package 003. The Collector writes one file of filings per month
-- Language model: Claude Haiku 5.5 through Anthropic's Batch API, decided in `specs/004-extraction.md` and chosen by the measurement of package 004 (`docs/extraction.md`)
+- Language model: Claude Haiku 5.5 through Anthropic's Batch API for the label, decided in `specs/004-extraction.md` and chosen by the measurement of package 004 (`docs/extraction.md`). Claude Sonnet 5.5 for the fields of a row, one request per filing, chosen by the measurement of package 009 (`docs/fields-and-quality.md`)
 - The page: a static site in `page/site/`, written with Python's standard library and committed. GitHub Pages publishes it at `https://qmalikgh.github.io/ai-money-wire/` through `.github/workflows/page.yml`, decided in spec 005
 
 ## Layout
@@ -95,6 +95,7 @@ A folder appears with its first file.
 - `extraction/` the extraction of package 004: the instructions to the model, the programs, and in `extraction/data/` the answers, the run log and the request logs. Since package 008 also the check for names in quotes, with its instructions, its test sets and its log. Its cache `extraction/cache` is ignored by git
 - `fresh_sample/` the fresh sample of package 007: the programs that draw it, store Q's labels and count them, and in `fresh_sample/data/` the sample, Q's labels and the request log. Its cache `fresh_sample/cache` is ignored by git
 - `page/` the page of package 005: the programs that build and check it, and in `page/site/` the site as it is published. `page/site/legal.html`, the legal notice, is written when the page is published, and git ignores it
+- `fields/` the fields of package 009: the instructions for the fields and for the check of the other party's name, the programs, the check of the package, and in `fields/data/` the reference, the test sets, the answers, the fields of the rows of the page and the logs. Its cache `fields/cache` is ignored by git
 - `daily/` the daily run of package 008: the program that runs the chain, the program that commits for the workflow, the check of the package, and in `daily/data/` the log of the runs
 - `tests/`
 - `.github/workflows/` the checks on every push, the publishing of the page, and the daily run
