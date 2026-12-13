@@ -34,8 +34,8 @@ What Claude found while writing this spec:
 
 1. **The fields**, written down in `docs/fields.md` before any model is asked: what each field means, which values it can have, and how unclear cases are read. The list is under "Decisions needed".
 2. **The second request.** For each filing labelled "yes" or "borderline", a program asks the model for the fields, with instructions of its own, `fields/instructions.md`. Each field comes with its own quote and the document the quote is from. A program checks each quote word for word, as today.
-3. **No person in a field.** The check for names reads each quote of a field and the name of the other party before they are stored. A private person is stored as "an individual". Threshold T16 below.
-4. **The reference.** Claude records the fields of 86 filings by hand, without seeing an answer of the model: the 35 rows of 2026-12-01 to 12-11, and the 51 filings of November that the model labelled "yes" or "borderline". 15 of the 51, drawn by a seed, are for writing the instructions. The other 71 are the test set.
+3. **No person in a field.** The check for names reads each quote of a field and the name of the other party before they are stored for a row of the page. A private person is stored as "an individual". Threshold T16 below. The answers of the measurement are not shown on the page: Claude reads each of their quotes and names before they are committed, as in package 004.
+4. **The reference.** Claude records the fields of 85 filings by hand, without seeing an answer of the model: the 35 rows of 2026-12-01 to 12-11, and the 50 other filings of the measurement set of package 004 that the model labelled "yes" or "borderline", most of them filed in November. The measurement set has 51 such filings, and one of them is also a row of December, so it counts once. 14 of the 50, drawn by a seed, are for writing the instructions. The other 71 are the test set.
 5. **The accuracy of each field** on the test set, thresholds T13 and T14 below. The model for the fields is chosen by them.
 6. **The cross-check of the reference.** A second Claude model, Claude Opus 5.5, records the fields of the 71 filings of the test set without seeing the reference. The numbers file and the page say how often the two agree. No person checks the reference.
 7. **The missed deals.** A stronger model reads a second time every filing of 2026-12-01 to 12-11 that got the answer "no" and holds an AI word. Q gives the final label to each filing where it says "yes". Threshold T15 below.
@@ -69,8 +69,8 @@ Q's part, about 15 minutes in all:
 1. The parts "T13" to "T16" of this spec have not changed since the commit that set the status to approved. `docs/fields.md`, the reference and the test sets of T16 were committed before the first request of their measurement. The instructions for the fields did not change after the first request on the test set.
 2. `docs/fields.md` defines the five fields and their values. Every stored field holds one of these values.
 3. Every stored value other than "not stated", "none" and "unclear" has a quote that stands word for word in the document it names. A value whose quote was not found is not stored.
-4. No stored field and no stored quote holds the name of a person. Every quote of a field and every name of another party has a row in the log of the check for names. The log holds no quote.
-5. The reference holds the fields of the 86 filings, and a column says for each whether it is for writing the instructions or for the test. The numbers of T13 count only the 71 of the test set.
+4. No stored field and no stored quote holds the name of a person. Every quote of a field and every name of another party of a row of the page has a row in the log of the check for names. The log holds no quote. The quotes and names of the measurement were read by Claude before their commit.
+5. The reference holds the fields of the 85 filings, and a column says for each whether it is for writing the instructions or for the test. The numbers of T13 count only the 71 of the test set.
 6. `docs/fields-numbers.md` holds, for every measured model and every field: how many of the 71 rows agree with the reference, the threshold and its band, and each row that differs with both values. It holds the cross-check of the reference: for every field, in how many of the 71 rows Claude Opus 5.5 gives the reference's value, each row that differs with both values, and the number of T13 of the chosen model counted once more on the rows where the two agree. It holds the numbers of T14, T15 and T16, and the cost. A program writes it from files in the repository.
 7. The second reading has an answer for every filing of 2026-12-01 to 12-11 that the first request answered "no" and whose text holds an AI word. Q's labels of the filings it calls "yes" are stored as he gave them.
 8. The page shows, for each row, the fields that passed their threshold, each with its quote, and "not stated" where the filing says nothing. It shows the accuracy of each field, the cross-check of the reference and the result of T15, each with a link to the numbers file. It says that no person checked the reference. A test fails while the committed page differs from what the build writes.
@@ -126,7 +126,7 @@ The rule names three facts: the other party, the amount, the status. These field
 
 ### The reference, and its cross-check
 
-Claude records the fields of the 86 filings from their text, under `docs/fields.md`, before a model is asked. For the name of the other party the reference may list more than one spelling.
+Claude records the fields of the 85 filings from their text, under `docs/fields.md`, before a model is asked. For the name of the other party the reference may list more than one spelling.
 
 The draft recommended that Q checks 10 rows of the reference himself. Decided by Q on 2026-12-12: he has no time for that, and a second Claude model checks the reference in his place.
 
@@ -207,6 +207,13 @@ The quotes of the fields go through the check as it was measured under T11.
 ## Open questions
 
 None.
+
+## Changes after the approval
+
+Decided by Q on 2026-12-13, after the reference was recorded. The parts "T13" to "T16" did not change.
+
+- The count of the reference: 85 filings, not 86, and 14 for writing the instructions, not 15. One filing of the measurement set is also a row of December and counts once. The test set stays at 71.
+- The check for names reads the quotes and names of the rows of the page. Those of the measurement are not shown on the page, and Claude read them before their commit, as in package 004 (In scope 3, criterion 4).
 
 ## New concepts
 
