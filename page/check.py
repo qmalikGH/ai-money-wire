@@ -65,9 +65,19 @@ LICENCE = ("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/")
 TEXT_PARTS = [
     "AI Money Wire",
     (
-        "Every 8-K and 8-K/A that US companies filed with the SEC on the filing "
-        "days below was read by a language model"
+        "Every 8-K, 6-K and 10-Q that companies filed with the SEC on the filing "
+        "days below, each with its amendments, was read by a language model"
     ),
+    (
+        "These are the current reports of US companies (8-K) and of foreign "
+        "companies (6-K), and the quarterly reports (10-Q)."
+    ),
+    (
+        "Of a 10-Q it read only the paragraphs that name an agreement and an "
+        "amount or an AI word"
+    ),
+    "All filings of the measurement set are 8-Ks.",
+    "On 6-Ks and 10-Qs the model was not measured.",
     (
         "yes: the filing states an agreement with a specific other party, money "
         "or capacity under it, and AI as its stated purpose."
@@ -88,6 +98,8 @@ TEXT_PARTS = [
 # The text of each link and the address it leads to
 LINK_PARTS = [
     ("written rule", FILE_IN_REPOSITORY + "docs/ai-deal-rule.md"),
+    ("filter", FILE_IN_REPOSITORY + "sources/filter.py"),
+    ("what the 6-K and the 10-Q added", FILE_IN_REPOSITORY + "docs/sources.md"),
     ("the method", FILE_IN_REPOSITORY + "docs/extraction.md"),
     ("the numbers", FILE_IN_REPOSITORY + "docs/extraction-numbers.md"),
     ("the results of the check", FILE_IN_REPOSITORY + "docs/fresh-sample.md"),
@@ -559,6 +571,32 @@ def nothing_fetched(page: Page) -> tuple[bool, str]:
 
 
 # Criterion 8
+
+
+# Spec 011: the count of the filings read, per form. Counted here on its own,
+# not with the code of the build
+FORM_OF = {
+    "8-K": "8-K",
+    "8-K/A": "8-K",
+    "6-K": "6-K",
+    "6-K/A": "6-K",
+    "10-Q": "10-Q",
+    "10-Q/A": "10-Q",
+}
+
+
+def forms_line_matches(
+    page: Page, answers: list[dict], filings: dict[str, dict]
+) -> tuple[bool, str]:
+    """Criterion 8 of spec 011: the line with the count per form fits the data."""
+    forms = Counter(FORM_OF[filings[a["accession"]]["form"]] for a in answers)
+    total = sum(forms.values())
+    sentence = (
+        f"Of the {total:,} filings read, {forms['8-K']:,} are 8-Ks, "
+        f"{forms['6-K']:,} 6-Ks and {forms['10-Q']:,} 10-Qs, each with its amendments."
+    )
+    found = sentence in page.text
+    return result([] if found else [f"the page lacks {sentence!r}"], sentence)
 
 
 def text_parts(page: Page, model_name: str) -> tuple[bool, str]:
@@ -1075,6 +1113,7 @@ def main() -> int:
         ),
         *fields_results(page, page_rows, expected, answers, filings),
         *earlier_results(page),
+        ("011-8 the count per form", forms_line_matches(page, answers, filings)),
         ("9 no e-mail address or telephone number", no_contact_details(paths)),
         ("9 no key for the API", no_api_keys(paths)),
     ]

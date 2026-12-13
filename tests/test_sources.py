@@ -109,3 +109,43 @@ def test_the_daily_run_splits_the_cost_of_new_answers_by_form(tmp_path):
     assert cost["cost_10q"] == round(
         answer_cost("haiku", 2000, 20, True) + answer_cost("sonnet", 500, 50, False), 4
     )
+
+
+# The list Claude reads, and the numbers file (spec 011)
+
+
+def test_the_reading_list_holds_every_shown_row_and_twenty_drawn_no():
+    from sources.reading import GROUP_NO, GROUP_SHOWN, reading_list
+
+    answers = [{"accession": f"n{i:02d}", "label": "no"} for i in range(30)]
+    answers += [
+        {"accession": "y1", "label": "yes"},
+        {"accession": "b1", "label": "borderline"},
+    ]
+    filings = {
+        a["accession"]: {"form": "6-K", "day": "2026-12-01", "company": "Co"}
+        for a in answers
+    }
+    rows = reading_list(answers, filings, lambda accession: accession < "n25")
+    shown = [r["accession"] for r in rows if r["group"] == GROUP_SHOWN]
+    drawn = [r["accession"] for r in rows if r["group"] == GROUP_NO]
+    assert shown == ["b1", "y1"]
+    assert len(drawn) == 20 and all(a < "n25" for a in drawn)
+    # The same seed gives the same draw
+    again = reading_list(answers, filings, lambda accession: accession < "n25")
+    assert rows == again
+
+
+def test_t19_multiplies_the_cost_per_filing_by_the_count_of_november():
+    from sources.report import t19_part
+
+    filings = [{"accession": f"s{i}", "form": "6-K"} for i in range(4)]
+    filings += [{"accession": "q1", "form": "10-Q/A"}]
+    answers = {f["accession"]: {} for f in filings}
+    runs = [{"cost_8k": "", "cost_6k": "0.4", "cost_10q": "0.002"}]
+    november = [{"8-K": "300", "6-K": "100", "10-Q": "1000"}]
+    text = "\n".join(t19_part(filings, answers, runs, november))
+    # 0.10 dollars per 6-K times 100, 0.002 per 10-Q times 1,000
+    assert "| 6-K | 4 | 0.40 | 0.10000 | 100 | 10.00 |" in text
+    assert "| 10-Q | 1 | 0.00 | 0.00200 | 1,000 | 2.00 |" in text
+    assert "about 12.00 dollars" in text
