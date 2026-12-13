@@ -107,7 +107,7 @@ What package 009 found (details in `docs/fields-and-quality.md`):
 
 Next steps:
 
-1. Q reviews package 011 in its pull request, which he asked for on 2026-12-13, and merges it. The accuracy on the new forms is checked at the end, after some weeks of running ("Accuracy after some weeks" in Phase 5). Claude plans the spec of the next package.
+1. Q reviews package 011 in its pull request, which he asked for on 2026-12-13, and merges it. The accuracy on the new forms is checked at the end, after some weeks of running ("Accuracy after some weeks" in Phase 5). Claude drafted the spec of the next package, "Deals and company names" (`specs/012-deals-and-company-names.md`), for Q's "yes".
 2. On 2026-12-15, the first run that finds a new filing day uses the key for the model on GitHub and starts the workflow "Page" for the first time. Claude reads its row in `daily/data/runs.csv` and compares the page on the web with the committed file. Until then the secret `ANTHROPIC_API_KEY` is not tested: a run with a key that is not valid does not fail on GitHub, only its row shows it.
 3. After 2026-12-19, Claude reads the log of the daily run and writes T12 into `docs/schedule.md`: on how many of the seven days from 2026-12-13 to 12-19 a run started by the schedule before 17:00 UTC. With 7 of 7, GitHub's schedule stays. With fewer, a small package builds the timer outside GitHub. Then the spec of package 008 is set to "done".
 4. Q revokes the key of package 004 in Anthropic's console, if not done yet. The credit of the account needs watching: the daily run fails at the model without it.
@@ -193,7 +193,7 @@ The order follows the numbers from package 001 and from the comparison with the 
 
 | Package | Result |
 |---|---|
-| Deals and company names | Filings that report the same deal are merged into one deal. The deal lists all its filings. For that, one name per company across all filings: the SEC's company number is the key where one exists. Until 2026-12-12 two packages, "Deals" and "Company names" |
+| Deals and company names | Filings that report the same deal are merged into one deal. The deal lists all its filings. For that, one name per company across all filings: the SEC's company number is the key where one exists. Until 2026-12-12 two packages, "Deals" and "Company names". Spec drafted on 2026-12-13 as package 012: `specs/012-deals-and-company-names.md`, waiting for Q |
 | Map and design | The map of money flows and the look of the page, both from Q's mock-up. Until then the page is plain, as Q decided in spec 005. Until 2026-12-12 two packages, "Map" and "Design" |
 
 ### Phase 5: Finish
