@@ -1,6 +1,6 @@
 # 011 More sources
 
-Status: draft
+Status: approved by Q on 2026-12-13
 
 ## Goal
 
