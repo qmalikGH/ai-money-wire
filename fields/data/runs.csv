@@ -1,2 +1,3 @@
 run,filings,model,listed,answered,failed,sec_requests,tokens_in,tokens_out,cost,note
 fields.answer-20261213T100047Z,sets-instructions,haiku,14,14,0,14,248080,21806,0.017855,
+fields.second_reading-20261213T104504Z,second-reading,sonnet,317,317,0,0,6490157,5892,6.519617,
