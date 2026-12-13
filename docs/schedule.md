@@ -2,7 +2,7 @@
 
 What package 008 built, and what it measured. Spec: `specs/008-schedule.md`.
 
-State on 2026-12-12: the programs, the workflow and the tests are built, the check for names is measured (T11), and the rehearsal has run. Still open, because they come after the merge: the first run on GitHub, and the measurement of GitHub's schedule over seven days (T12).
+State on 2026-12-12: the package is on `main` (pull request 5, merged at 22:21 UTC). The check for names is measured (T11), the rehearsal has run, and the first run on GitHub ended without a failure (criterion 15). Still open: the measurement of GitHub's schedule over the seven days from 2026-12-13 to 12-19 (T12).
 
 ## What runs when
 
@@ -13,8 +13,9 @@ A run does this:
 1. It reads the answers of each batch that an earlier run sent, also when its day is older than seven days, and also when the month has cost its budget: the batch is paid for. A batch that has not ended stays noted, and the next run reads it.
 2. It takes the last seven days that are over, the oldest first, and none before 2026-12-05. For each day it runs the Collector, if a filing of the day is not stored as fetched. Then it runs the answer program, if a fetched filing has no answer, or one that failed for a reason that can go away by itself (see "How a run can end"). The answer program reads the filings the Collector fetched, so each filing is requested from the SEC once. A filing that was fetched after its day's batch was sent goes into a batch of its own.
 3. Before a quote is stored, the model is asked whether it names a person. A quote that does, or for which no clear answer came, is not stored.
-4. It writes one row into `daily/data/runs.csv`: when it started, who started it, which days, how many filings and answers were new, what it cost, how it ended.
-5. It rebuilds the numbers file and the page. Then it runs the tests and three check programs: `extraction.check`, `page.check` and `fresh_sample.check`.
+4. It asks for the fields of every row of the page that has none: one request per filing, answered at once. Each quote of a field and the name of the other party are checked for the name of a person, as in step 3. Not if the run stopped early, or if the month has cost its budget. A row whose fields failed is shown without fields, and the next run asks again. Added by package 009, see `docs/fields-and-quality.md`.
+5. It writes one row into `daily/data/runs.csv`: when it started, who started it, which days, how many filings and answers were new, what it cost, how it ended.
+6. It rebuilds the numbers file and the page. Then it runs the tests and three check programs: `extraction.check`, `page.check` and `fresh_sample.check`. One of the tests runs `fields.check` on the stored fields.
 
 A day that is complete costs no request. A run that finds nothing new sends one request to the SEC, for the list of the daily index files, and changes nothing but the logs.
 
@@ -24,7 +25,7 @@ If `main` moved while the run worked, the push is refused. The workflow then put
 
 ## What a run may commit
 
-The program `python -m daily.commit` makes the commit. It allows changes in `collector/data/`, `extraction/data/`, `daily/data/` and `page/site/`, and in the file `docs/extraction-numbers.md`. If any other file changed, it commits nothing and the run fails. The commit carries the name of GitHub's account for workflows, and its message starts with "run:".
+The program `python -m daily.commit` makes the commit. It allows changes in `collector/data/`, `extraction/data/`, `fields/data/`, `daily/data/` and `page/site/`, and in the file `docs/extraction-numbers.md`. If any other file changed, it commits nothing and the run fails. The commit carries the name of GitHub's account for workflows, and its message starts with "run:".
 
 This is the one place where something reaches `main` without a pull request.
 
@@ -34,8 +35,9 @@ The column `outcome` of `daily/data/runs.csv` holds one of these.
 
 | Outcome | What happened | What follows |
 |---|---|---|
-| published | New filings or answers were stored, and every check passed | The page is published |
+| published | New filings, answers or fields were stored, and every check passed | The page is published |
 | nothing new | Nothing to fetch and nothing to ask | Only the logs grow |
+| no filing day | Nothing new, and the newest filing day the run knows is more than five days before the day of the run (package 009) | The run on GitHub shows as failed, so that a person looks. The schedule does not rest: the next run works as usual. Without a fault the gap is at most four days, over a weekend with a holiday, and five when the index of a day comes late |
 | waiting | A batch had not ended after 120 minutes | Its note is committed. The next run reads its answers and sends no second batch |
 | stopped: budget | The month has cost 15 dollars or more | No day is collected and no batch is sent until the next month. A batch that an earlier run sent is still read. The run on GitHub shows as failed |
 | failed check | The tests or a check program failed on what the run wrote | The filings, the answers, the numbers file and the page are put back as they were. The logs are kept, and the note of every batch the run read. So the next run reads those answers again and pays nothing for them |
@@ -103,16 +105,36 @@ A third run, at 21:32 UTC on the final code, had nothing to do. It sent one requ
 
 After the rehearsal, `python -m daily.check`, `extraction.check`, `page.check`, `fresh_sample.check` and `collector.check` ended no line in "FAILED". `collector.check` read the daily index of all nine stored days again: 1,873 filings stored, the same 1,873 in the index.
 
+## The first run on GitHub
+
+Criterion 15 asks for a run on GitHub, started by hand after the merge. Q clicked "Run workflow" on 2026-12-12 at 22:23 UTC. The cloud session could not start it: GitHub answered its request with 403, "Resource not accessible by integration". The session's access to GitHub reads runs and starts none.
+
+| What criterion 15 asks | What happened |
+|---|---|
+| The run ends without a failure | Run 49034039702 of "Daily run" ended as "success" after 42 seconds. Every step passed. Its log says "the tests: ok", "extraction.check: ok", "page.check: ok", "fresh_sample.check: ok" |
+| Its commit carries a no-reply address | Commit `dbaedb5` on `main`: author and committer are GitHub's account for workflows, both with a no-reply address |
+| It changes only the files of criterion 10 | Three files, four lines added, all logs: one row in `daily/data/runs.csv`, two in `collector/data/runs.csv`, one in `collector/data/requests-2026-12.csv` |
+| After it, the page on the web is the committed file | `cmp` of the page on the web and `page/site/index.html` on `main` printed nothing, before the run and after it |
+
+The run found nothing new, as the rehearsal had stored every day up to 2026-12-11: outcome "nothing new", 0 filings fetched, 0 answered, 1 request to the SEC, 0 dollars. The SEC answered that request with 200, so the secret `SEC_USER_AGENT` is in place.
+
+The public log of the run holds no e-mail address and no key. Where a secret stands, GitHub printed "***": for `ANTHROPIC_API_KEY`, for `SEC_USER_AGENT` and for the token of the workflow. So a secret is stored under each of the two names.
+
+What this run did not show:
+
+- **Whether the key for the model on GitHub works.** The run asked the model nothing, so the secret `ANTHROPIC_API_KEY` was not used. The first run that finds a new filing day uses it. That is the run of 2026-12-15, for the filings of Monday 2026-12-14. With a key that is not valid, the batch is not sent: each filing of the day is stored as failed with that reason, the run goes to no further day, and the next run asks again. Such a run does not fail on GitHub. Its row in `daily/data/runs.csv` shows it, in the column `failed` and in the note.
+- **Whether the start of "Page" works.** The page did not change, so the run did not start "Page". The same run of 2026-12-15 shows it.
+
 ## GitHub's schedule (T12)
 
-Measured after the merge, over seven days.
+Measured over the seven days after the merge, 2026-12-13 to 12-19. The result is written here after 2026-12-19.
 
 ## What differs from the spec
 
 - **Where the key of the cloud session is entered.** The spec says: in a form that the Claude app shows. That form stores no key for Anthropic's hosts. The key is a variable named `MONEY_MAP_API_KEY` in the settings of the cloud environment, as in package 004.
 - **The source of a day's list.** Spec 003 names the daily index sorted by form. The Collector now reads the one sorted by company name, see "The SEC changed its daily index". Step 1 of the test instructions of spec 003 works with `company.<day>.idx` in place of `form.<day>.idx`.
 - **Criterion 14 asks for an answer to every filing of the rehearsal.** 1,070 of 1,071 have one. The one that is too long for the model is stored as failed with its reason, and `python -m daily.check` counts such a filing and says how many there are (decided by Q on 2026-12-12).
-- **A run with nothing new changes more than the logs.** Criterion 3 says it changes nothing but the logs. The numbers file and the page are built from the logs too, so one line changes in each: the count of runs, and the time of the last run. The filings and the answers stay as they are. And the criterion says such a run sends nothing to the model. That holds only while no answer is stored as failed for a reason that can go away by itself: such an answer is asked for again. An answer that failed for good, like the one of the filing that is too long for the model, is not (decided by Q on 2026-12-12).
+- **A run with nothing new can change more than the logs.** Criterion 3 says it changes nothing but the logs, and sends nothing to the model. That holds while no answer is stored as failed for a reason that can go away by itself: the first run on GitHub changed three log files and nothing else. An answer that failed for such a reason is asked for again. Then the answer program writes a row into its run log, and the numbers file and the page, which are built from that log, change one line each: the count of runs, and the time of the last run. The third run of the rehearsal did that. An answer that failed for good, like the one of the filing that is too long for the model, is not asked for again (decided by Q on 2026-12-12).
 - **At the budget a batch is still read.** Criterion 8 says that at 15 dollars the run sends nothing to the model. A batch that an earlier run sent is read all the same, and the check for names is asked for each of its quotes, a fraction of a cent. The batch is paid for, and without the check no quote of it can be stored (decided by Q on 2026-12-12). No new batch is sent.
 - **What a failed run keeps.** The spec says: only its logs. The run also keeps the note of each batch it read, a small file with the number of the batch and its filings. Without it the next run would send the same filings to the model and pay again.
 - **A run that breaks off.** The spec lets the schedule rest after a failed test or check program. The program does the same after an error it does not handle. Otherwise such a run would fetch the same filings and pay the model again twice a day.
@@ -122,10 +144,11 @@ Measured after the merge, over seven days.
 ## Not measured
 
 - **When the SEC puts the daily index online.** The spec assumes about 03:00 UTC. The log of the Collector will show at which of the two starts a day was first found.
-- **A weekday without a daily index.** The Collector logs such a day as "no filing day, or not out yet", and a run that finds only such days ends as "nothing new". That is right for a holiday and wrong when the SEC changes a file name, as it did on 2026-12-07. Nothing warns: only the log of the Collector and the last day on the page show it.
+- **A weekday without a daily index.** The Collector logs such a day as "no filing day, or not out yet", and a run that finds only such days ends as "nothing new". That is right for a holiday and wrong when the SEC changes a file name, as it did on 2026-12-07. Since package 009 a run that finds nothing new while the newest filing day it knows is more than five days old ends as "no filing day" and shows as failed on GitHub. A gap of a day or two still warns no one: only the log of the Collector and the last day on the page show it.
 - **Whether GitHub starts the runs.** That is T12. Until it is measured, the two start times are a plan.
 - **Whether the logs of a failed run reach `main`.** The workflow commits after a failed run only if the run wrote that it reached its end. GitHub's runner reads that line also after a step that failed. The first failed run on GitHub shows it.
-- **Whether the start of "Page" works.** GitHub's documentation says that a workflow may start another one through `workflow_dispatch` with its own token. The first run on GitHub that changes the page shows it.
+- **Whether the start of "Page" works.** GitHub's documentation says that a workflow may start another one through `workflow_dispatch` with its own token. The first run on GitHub that changes the page shows it. The first run on GitHub did not change the page.
+- **Whether the key for the model on GitHub works.** See "The first run on GitHub".
 - **Whether GitHub switches the schedule off.** GitHub does that in a public repository after 60 days without activity. Each run commits at least a row of its log. Whether that counts as activity is not checked.
 - **Whether the list of reasons that are asked again is complete.** It holds the reasons the code knows. If the service fails in a new way that goes away by itself, its filings stay failed until someone adds the reason to `ASKED_AGAIN`. `python -m daily.check` counts the failed answers.
 - **Filings the SEC adds to a day later.** A day counts as complete once every filing of its index is fetched.

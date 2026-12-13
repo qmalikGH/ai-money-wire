@@ -11,6 +11,7 @@ labelled_set/cache
 collector/cache
 extraction/cache
 fresh_sample/cache
+fields/cache
 
 # Python environment and tool caches
 .venv/

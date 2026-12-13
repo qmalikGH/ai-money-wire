@@ -4,6 +4,7 @@ None of them sends a request. A table answers in place of the SEC, stand-ins
 answer in place of the model, and a fake clock lets no test wait.
 """
 
+import json
 import subprocess
 from datetime import UTC, date, datetime
 
@@ -23,6 +24,7 @@ from test_extraction import (
     TableSec,
     submission,
 )
+from test_fields_answer import fields as fields_answer
 from test_names import FakeNames
 
 from collector import collect
@@ -39,6 +41,7 @@ from extraction.files import (
     RUN_COLUMNS as ANSWER_RUN_COLUMNS,
 )
 from extraction.service import BatchService, Reply, ServiceFailed
+from fields.files import PAGE_RUN, fields_path
 from source_check.filings import submission_address
 from source_check.sec_client import PROJECT_FOLDER, SecClient
 
@@ -64,6 +67,40 @@ def sec_table():
     }
 
 
+# The fields of filing A, each quote from TEXT_A
+FIELDS_A = fields_answer(
+    other_party="a leading AI laboratory",
+    other_party_quote=QUOTE_A,
+    who_pays="not stated",
+    who_pays_quote="",
+    who_pays_document="",
+    kind_quote="100 megawatts of computing capacity",
+    amount="100",
+    amount_unit="MW",
+    amount_quote="to deliver 100 megawatts",
+    status_quote="Alpha Corp signed an agreement",
+)
+
+
+class FakeFields:
+    """Answers every request for fields with the fields of filing A."""
+
+    def __init__(self):
+        self.fail = ""
+        self.asked = []
+
+    def ask(self, params):
+        self.asked.append(params["messages"][0]["content"])
+        if self.fail:
+            raise ServiceFailed(self.fail)
+        return Reply(
+            stop_reason="end_turn",
+            text=json.dumps(FIELDS_A),
+            tokens_in=1000,
+            tokens_out=200,
+        )
+
+
 class World:
     """The folders of a run in a temporary folder, with stand-ins for every service."""
 
@@ -73,21 +110,29 @@ class World:
         self.sec = TableSec(sec_table())
         self.batches = FakeService({A: YES_A})
         self.names = FakeNames()
+        self.single = FakeFields()
         # What the stand-in for the tests and the check programs reports as failed
         self.failed_checks = []
         self.rebuilds = 0
         (folder / "instructions.md").write_text(INSTRUCTIONS)
+        (folder / "fields.md").write_text("Record the fields.")
+        (folder / "party.md").write_text("Is this the name of a person?")
         self.parts = run.Parts(
             collect_client=lambda: self.client("collect", "collector"),
             answer_client=lambda: self.client("answer", "extraction"),
             batches=self.batches,
             names=self.names,
+            fields_client=lambda: self.client("fields", "fields"),
+            single=self.single,
             rebuild=self.rebuild,
             checks=lambda: list(self.failed_checks),
             collector_data=folder / "collector",
             collector_cache=folder / "collector-cache",
             extraction_data=folder / "extraction",
             instructions=folder / "instructions.md",
+            fields_data=folder / "fields",
+            fields_instructions=folder / "fields.md",
+            party_check=folder / "party.md",
             run_log=folder / "daily" / "runs.csv",
             built=(folder / "page.txt",),
             pause=self.clock.sleep,
@@ -119,6 +164,9 @@ class World:
     def answers(self):
         return read_rows(self.folder / "extraction" / "answers-2026-12.csv")
 
+    def fields(self):
+        return read_rows(fields_path("2026-12", self.folder / "fields"))
+
     def filings(self):
         return read_rows(self.folder / "collector" / "filings-2026-12.csv")
 
@@ -149,6 +197,50 @@ def test_the_window_is_the_last_seven_days_that_are_over_the_oldest_first():
 def test_the_window_holds_no_day_before_the_fifth_of_december():
     assert run.window(date(2026, 12, 7)) == ["2026-12-05", "2026-12-06"]
     assert run.window(date(2026, 12, 5)) == []
+
+
+# No filing day for too long (spec 009)
+
+
+def test_a_run_that_finds_nothing_new_passes_while_a_filing_day_is_recent(world):
+    world.run()
+    # Wednesday: Friday is the newest filing day, five days ago
+    row = world.run(now=datetime(2026, 12, 16, 7, 23, tzinfo=UTC))
+    assert row["outcome"] == "nothing new"
+
+
+def test_a_run_fails_when_the_newest_filing_day_is_more_than_five_days_old(world):
+    world.run()
+    data = world.data()
+    # Thursday: Friday is six days ago, and the SEC lists no newer day
+    row = world.run(now=datetime(2026, 12, 17, 7, 23, tzinfo=UTC))
+
+    assert row["outcome"] == "no filing day"
+    assert row["note"] == "the newest filing day is 2026-12-11, 6 days ago"
+    # Nothing is put back and nothing is lost
+    assert world.data() == data
+
+
+def test_no_filing_day_does_not_rest_the_schedule(world):
+    world.run()
+    world.run(started_by="schedule", now=datetime(2026, 12, 17, 7, 23, tzinfo=UTC))
+    row = world.run(
+        started_by="schedule", now=datetime(2026, 12, 17, 13, 23, tzinfo=UTC)
+    )
+    assert row["outcome"] == "no filing day"
+
+
+def test_a_world_without_a_stored_filing_does_not_fail_for_this(world):
+    world.sec = TableSec({collect.listing_address(THURSDAY): (200, listing())})
+    row = world.run()
+    assert row["outcome"] == "nothing new"
+
+
+def test_no_filing_day_shows_as_failed_on_github_and_keeps_its_files():
+    assert run.exit_code("no filing day") == 1
+    assert run.exit_code("nothing new") == 0
+    # Its files passed the checks, so the workflow commits its logs
+    assert run.NO_FILING_DAY in run.PASSED
 
 
 # A run that goes through
@@ -192,7 +284,7 @@ def test_every_run_of_the_collector_and_the_answer_program_has_its_own_name(worl
 def test_the_quote_is_checked_for_names_and_never_printed(world, capsys):
     row = world.run()
 
-    assert world.names.asked == [QUOTE_A]
+    assert world.names.asked[0] == QUOTE_A
     printed = capsys.readouterr().out + run.summary(row)
     assert QUOTE_A not in printed
     assert "Outcome: published" in run.summary(row)
@@ -223,6 +315,88 @@ def test_a_second_run_fetches_nothing_asks_nothing_and_changes_only_the_logs(wor
     assert (len(world.batches.sent), len(world.names.asked)) == (sent, asked)
     assert row["outcome"] == "nothing new"
     assert (row["fetched"], row["answered"], row["cost"]) == (0, 0, 0)
+
+
+# The fields of the rows (spec 009, criterion 9)
+
+
+def test_a_run_asks_for_the_fields_of_each_new_row_in_the_same_run(world):
+    row = world.run()
+
+    # Only filing A is a row. Its cut came from the Collector's cache
+    assert len(world.single.asked) == 1 and A in world.single.asked[0]
+    assert [(f["accession"], f["state"]) for f in world.fields()] == [(A, "answered")]
+    assert world.fields()[0]["other_party"] == "a leading AI laboratory"
+    assert (row["sec_requests"], row["failed"]) == (6, 0)
+    fields_runs = read_rows(world.folder / "fields" / RUN_LOG_NAME)
+    assert [r["filings"] for r in fields_runs] == [PAGE_RUN]
+    # Each quote of a field and the name of the other party were checked
+    checked = read_rows(world.folder / "fields" / NAME_CHECK_LOG_NAME)
+    assert len(checked) == 5
+    assert "Name: a leading AI laboratory" in world.names.asked[-1]
+    paid = float(fields_runs[0]["cost"]) + sum(float(c["cost"]) for c in checked)
+    assert row["cost"] > paid > 0
+
+
+def test_a_second_run_asks_for_no_fields(world):
+    world.run()
+
+    world.run("schedule")
+
+    assert len(world.single.asked) == 1
+    assert len(read_rows(world.folder / "fields" / RUN_LOG_NAME)) == 1
+
+
+def test_a_row_whose_fields_got_no_answer_is_asked_again_by_the_next_run(world):
+    world.single.fail = "the service is busy"
+    first = world.run()
+
+    assert first["outcome"] == "published"
+    assert "no answer for the fields" in first["note"]
+    assert world.fields() == []
+
+    world.single.fail = ""
+    second = world.run("schedule")
+
+    # Nothing was fetched or labelled, and the page still changed
+    assert (second["fetched"], second["answered"]) == (0, 0)
+    assert second["outcome"] == "published"
+    assert [f["state"] for f in world.fields()] == ["answered"]
+
+
+def test_a_field_whose_quote_names_a_person_is_not_stored(world):
+    world.names.names_a_person = True
+    world.run()
+
+    stored = world.fields()[0]
+    assert stored["state"] == "answered"
+    assert stored["other_party"] == "" and stored["kind"] == ""
+    assert stored["kind_check"] == "names a person"
+    # A value without a quote needs no check
+    assert stored["who_pays"] == "not stated"
+
+
+def test_the_fields_count_in_the_budget_and_the_measurement_does_not(world):
+    measured = dict.fromkeys(ANSWER_RUN_COLUMNS, 0)
+    measured.update(run="fields.answer-20261213T101500Z", filings="sets-test", cost=15)
+    log = world.folder / "fields" / RUN_LOG_NAME
+    append_row(measured, log, ANSWER_RUN_COLUMNS)
+
+    assert world.run()["outcome"] == "published"
+
+    for_rows = measured | {"run": "fields-20261213T111500Z", "filings": PAGE_RUN}
+    append_row(for_rows, log, ANSWER_RUN_COLUMNS)
+    row = world.run("schedule")
+
+    assert row["outcome"] == "stopped: budget"
+
+
+def test_when_the_run_stops_early_no_fields_are_asked_for(world):
+    world.batches.fail_create = "the key is not valid"
+
+    world.run()
+
+    assert world.single.asked == []
 
 
 # Criterion 5
@@ -335,7 +509,9 @@ def test_after_a_failed_check_only_the_logs_of_the_run_are_kept(world):
     assert (row["fetched"], row["answered"]) == (3, 3)
     # The notes of the two batches stay: they are paid for, and the next run reads them
     assert sorted(path.name for path in world.data()) == [
+        "fields.md",
         "instructions.md",
+        "party.md",
         f"pending-haiku-{THURSDAY}.json",
         f"pending-haiku-{FRIDAY}.json",
     ]

@@ -11,7 +11,7 @@ The page shows what the filings say. It does not judge whether the AI boom is a 
 Four steps. A workflow on GitHub starts them twice a day, and each run looks back seven days ([`docs/schedule.md`](docs/schedule.md)):
 
 1. **Collect** (`collector/`). A program reads the SEC's daily index and lists every filing of the forms 8-K and 8-K/A of that day, and checks that each one can be fetched. A company files an 8-K when something important happens, for example when it signs a large agreement.
-2. **Read** (`extraction/`). A language model, Claude Haiku 5.5, reads each filing and labels it "yes", "borderline" or "no" under a written rule: [`docs/ai-deal-rule.md`](docs/ai-deal-rule.md). For "yes" and "borderline" it copies a short quote from the filing that shows why.
+2. **Read** (`extraction/`). A language model, Claude Haiku 5.5, reads each filing and labels it "yes", "borderline" or "no" under a written rule: [`docs/ai-deal-rule.md`](docs/ai-deal-rule.md). For "yes" and "borderline" it copies a short quote from the filing that shows why. For these rows a second model, Claude Sonnet 5.5, records five fields of the deal: the other party, who pays, the kind of deal, the amount and the status, each with its own quote ([`docs/fields.md`](docs/fields.md)).
 3. **Check** (`extraction/`, `page/check.py`). A program checks that each quote stands word for word in the document it names. A quote that does not is not shown. Before a quote is stored, the model is asked whether it names a person, and a quote that does is left out. Other check programs recompute every number on the page from the data files.
 4. **Publish** (`page/`). A static page shows the filings with a checked quote, each with a link to the filing at the SEC, the counts per filing day, and how the model did in the measurement.
 
@@ -26,8 +26,9 @@ Before the model labelled new filings, it was measured on a set of filings with 
 - [`docs/extraction.md`](docs/extraction.md): the model against the reference, and what a month costs
 - [`docs/fresh-sample.md`](docs/fresh-sample.md): the model against a person, on a sample of the filings the page shows
 - [`docs/schedule.md`](docs/schedule.md): the daily run, the check for names in quotes, and whether GitHub starts the runs on time
+- [`docs/fields-and-quality.md`](docs/fields-and-quality.md): how often each field is right, a second model's check of the reference, and whether the run missed deals
 
-Each of the five has a section "Not measured". The most important limits:
+Each of the six has a section "Not measured". The most important limits:
 
 - The reference labels were not given by a person. Claude gave them, under the same rule, in the sessions that built this project. So the measurement says how well the smaller model follows Claude's reading of the rule. Afterwards a person labelled a sample of the filings of 2026-12-01 to 12-04 without seeing the model's answers. The page shows that label next to the model's in each row. The rows of later days say "not checked": no person reads them before they are published.
 - The measurement covers one month of filings. Most of its "yes" are large deals that were in the news. It says little about small deals.

@@ -983,3 +983,138 @@ def test_the_run_log_must_match_the_request_log():
 def test_answer_rows_have_the_columns_of_the_answers_file(run_answer, world):
     run_answer()
     assert list(stored(world)[0]) == ANSWER_COLUMNS
+
+
+# A filing that is too long for the model (spec 009)
+
+DAY = "2026-12-01"
+
+
+def day_answers(world):
+    rows = read_rows(world / "data" / "answers-2026-12.csv")
+    return {row["accession"]: row for row in rows}
+
+
+def errored(kind, message):
+    error = SimpleNamespace(type=kind, message=message)
+    return SimpleNamespace(type="errored", error=SimpleNamespace(error=error))
+
+
+def test_the_service_calling_a_request_too_long_gets_a_reason_of_its_own():
+    too_long = errored(
+        "invalid_request_error", "prompt is too long: 2909230 tokens > 1000000 maximum"
+    )
+    assert service.reply_of(too_long).error == service.TOO_LONG
+    other = errored("invalid_request_error", "something else is wrong")
+    assert (
+        service.reply_of(other).error == "error from the service: invalid_request_error"
+    )
+
+
+def test_the_part_of_a_cut_is_its_beginning_document_by_document(monkeypatch):
+    monkeypatch.setattr(answer, "MAX_PART_CHARACTERS", 15)
+    docs = [
+        Document(type="8-K", file_name="main.htm", text="0123456789"),
+        Document(type="EX-99.1", file_name="press.htm", text="abcdefghij"),
+        Document(type="EX-99.2", file_name="more.htm", text="left out"),
+    ]
+    part = answer.part_of(docs)
+    assert [(doc.file_name, doc.text) for doc in part] == [
+        ("main.htm", "0123456789"),
+        ("press.htm", "abcde"),
+    ]
+
+
+def test_a_filing_refused_as_too_long_is_asked_again_in_part(
+    world, run_answer, monkeypatch
+):
+    monkeypatch.setattr(answer, "MAX_PART_CHARACTERS", 20)
+    refused = FakeService({A: Reply(error=service.TOO_LONG)})
+    row, _, _ = run_answer(DAY, service=refused)
+    assert day_answers(world)[A]["reason"] == service.TOO_LONG
+    assert row["note"] == "the next run asks for the failed ones again"
+
+    row, _, second = run_answer(DAY)
+
+    # Only the refused filing is asked for, and only its first 20 characters
+    assert list(second.sent[0]) == [A]
+    sent_text = second.sent[0][A]["messages"][0]["content"]
+    assert TEXT_A[:20] in sent_text
+    assert TEXT_A[:21] not in sent_text
+    stored = day_answers(world)[A]
+    assert (stored["status"], stored["label"]) == ("answered", "yes")
+    assert stored["reason"] == "read in part"
+    # The quote is checked against the whole cut
+    assert stored["quote_check"] == "found"
+
+    row, _, third = run_answer(DAY)
+    assert third.sent == []
+
+
+def test_a_part_that_is_still_too_long_stays_failed(world, run_answer):
+    refused = FakeService({A: Reply(error=service.TOO_LONG)})
+    run_answer(DAY, service=refused)
+    run_answer(DAY, service=FakeService({A: Reply(error=service.TOO_LONG)}))
+
+    stored = day_answers(world)[A]
+    assert stored["status"] == "failed"
+    assert stored["reason"] == (
+        "read in part, and failed: the filing is too long for the model"
+    )
+    _, _, third = run_answer(DAY)
+    assert third.sent == []
+
+
+def test_a_part_that_failed_for_a_reason_that_can_go_away_is_asked_in_part_again(
+    world, run_answer, monkeypatch
+):
+    monkeypatch.setattr(answer, "MAX_PART_CHARACTERS", 20)
+    run_answer(DAY, service=FakeService({A: Reply(error=service.TOO_LONG)}))
+    busy = Reply(error="error from the service: overloaded_error")
+    run_answer(DAY, service=FakeService({A: busy}))
+    assert day_answers(world)[A]["reason"] == service.TOO_LONG
+
+    _, _, third = run_answer(DAY)
+    assert TEXT_A[:21] not in third.sent[0][A]["messages"][0]["content"]
+    assert day_answers(world)[A]["reason"] == "read in part"
+
+
+def test_a_batch_picked_up_later_still_knows_what_was_asked_in_part(world, run_answer):
+    run_answer(DAY, service=FakeService({A: Reply(error=service.TOO_LONG)}))
+    late = FakeService({A: YES_A}, fail_results="APITimeoutError")
+    run_answer(DAY, service=late)
+    note = json.loads((world / "data" / f"pending-haiku-{DAY}.json").read_text())
+    assert note["in_part"] == [A]
+
+    late.fail_results = ""
+    run_answer(DAY, service=late)
+    assert day_answers(world)[A]["reason"] == "read in part"
+
+
+def test_only_an_answer_refused_as_not_valid_is_marked_as_too_long():
+    from extraction import too_long
+
+    def stored(accession, status, reason):
+        return {
+            "accession": accession,
+            "model": "haiku",
+            "status": status,
+            "reason": reason,
+        }
+
+    rows = [
+        stored(A, "failed", too_long.REFUSED_BEFORE),
+        stored(B, "failed", "the model declined to answer"),
+        stored(C, "answered", ""),
+    ]
+
+    assert too_long.mark(rows, A, "haiku") == 1
+    assert too_long.mark(rows, B, "haiku") == 0
+    assert too_long.mark(rows, C, "haiku") == 0
+    assert [row["reason"] for row in rows] == [
+        too_long.TOO_LONG,
+        "the model declined to answer",
+        "",
+    ]
+    # The answer program asks for it again, in part
+    assert not answer.is_settled(rows[0])

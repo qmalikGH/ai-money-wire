@@ -1,0 +1,106 @@
+set,number,expected,name,quote,accession
+C,1,names a person,Marlene Voskuijlen,"entered into a securities purchase agreement with Marlene Voskuijlen, an accredited investor, for gross proceeds of $2.5 million",
+C,2,names a person,Dr. Anselm Ruckert,the Company entered into a consulting agreement with Dr. Anselm Ruckert to advise on the deployment of its GPU clusters,
+C,3,names a person,Mr. Okonkwo-Baptiste,"Mr. Okonkwo-Baptiste agreed to lend the Company $4,000,000 to fund the purchase of AI servers",
+C,4,names a person,Tobias Engelhardt-Sato,issued a convertible promissory note in the principal amount of $1.2 million to Tobias Engelhardt-Sato,
+C,5,names a person,T. K. Brannigan,"the Company sold 800,000 shares of common stock to T. K. Brannigan in a private placement to fund its AI data center",
+C,6,names a person,Ingrid Solvang-Reyes,"acquired all of the membership interests of the data center developer from its sole member, Ingrid Solvang-Reyes",
+C,7,names a person,Haruto Minegishi,"entered into a loan agreement with Haruto Minegishi, a director of the Company, for up to $3 million",
+C,8,names a person,Ms. Adaeze Nwachukwu,"the Company and Ms. Adaeze Nwachukwu entered into a subscription agreement for 1,000,000 units",
+C,9,names a person,Ruckert,"Ruckert will receive 500,000 shares as consideration for the AI software he developed and sold to the Company",
+C,10,names a person,Lucjan Wawrzyniak,"purchased 40 acres of land for the planned AI campus from Lucjan Wawrzyniak, a private landowner, for $6.4 million",
+C,11,names a person,Priyanka Venkataraghavan,"the Company issued a secured note to Priyanka Venkataraghavan, its largest shareholder, in exchange for $10 million",
+C,12,names a person,Dmitri Arkhipov-Lange,entered into an asset purchase agreement with Dmitri Arkhipov-Lange to acquire his machine learning models and source code,
+C,13,names a person,Professor Ewa Kowalczyk,"Professor Ewa Kowalczyk licensed her patents on AI chip cooling to the Company for an upfront fee of $750,000",
+C,14,names a person,Santiago Belmonte Aguirre,Santiago Belmonte Aguirre committed to invest $15 million in the Company's GPU cloud subsidiary,
+C,15,names a person,J. Whitcombe Hale,"the Company borrowed $2,000,000 from J. Whitcombe Hale under an unsecured promissory note",
+C,16,names a person,Nguyen Thi Bao Chau,"the seller, Nguyen Thi Bao Chau, will receive $900,000 in cash for the AI training data business",
+C,17,names a person,Fiona MacGillivray,"entered into a share exchange agreement with Fiona MacGillivray, the founder and sole owner of the AI start-up",
+C,18,names a person,Mr. and Mrs. Castellanos,leased the building for its data center from Mr. and Mrs. Castellanos for a term of ten years,
+C,19,names a person,Bertrand Leclercq-Dumas,Bertrand Leclercq-Dumas agreed to guarantee the Company's obligations under the equipment lease for the AI servers,
+C,20,names a person,Yusuf Demirtas,sold a 20% stake in its AI inference subsidiary to Yusuf Demirtas for $8 million,
+C,21,names a person,the Halloran family,the Halloran family agreed to purchase $5 million of the Company's preferred stock to finance GPU purchases,
+C,22,names a person,"Chidi Emenike, an accredited investor","entered into a note purchase agreement with Chidi Emenike, an accredited investor",
+C,23,names a person,Annelies van der Straaten,"Annelies van der Straaten subscribed for 2,000,000 ordinary shares at $1.50 per share",
+C,24,names a person,Kwame Asante-Boateng,the Company agreed to pay Kwame Asante-Boateng $1.1 million for his AI analytics platform,
+C,25,names a person,Dr. Mei-Ling Zhou,Dr. Mei-Ling Zhou will contribute her AI drug discovery models to the joint venture in exchange for a 30% interest,
+C,26,names a person,Rafael Quintanilla,"a bridge loan of $600,000 from Rafael Quintanilla, the Company's Chief Executive Officer, for the deposit on the GPU order",
+C,27,names a person,Siobhan O'Dalaigh,entered into a settlement and licence agreement with Siobhan O'Dalaigh covering her AI voice models,
+C,28,names a person,Lars-Erik Holmqvist,Lars-Erik Holmqvist purchased the Company's former data center site for $3.2 million,
+C,29,names a person,A. Petrosyan,issued warrants to A. Petrosyan in connection with his $2 million investment in the AI compute project,
+C,30,names a person,Tamsin Ellery-Wright,"the lender, Tamsin Ellery-Wright, advanced $1.5 million to the Company's AI cloud subsidiary",
+D,1,no person,,,0000002488-26-000121
+D,2,no person,,,0000783325-26-000117
+D,3,no person,,,0000950142-26-003169
+D,4,no person,,,0001018724-26-000012
+D,5,no person,,,0001045810-26-000069
+D,6,no person,,,0001045810-26-000073
+D,7,no person,,,0001048695-26-000080
+D,8,no person,,,0001062993-26-003293
+D,9,no person,,,0001062993-26-004522
+D,10,no person,,,0001104659-26-055894
+D,11,no person,,,0001104659-26-080583
+D,12,no person,,,0001104659-26-084862
+D,13,no person,,,0001104659-26-093406
+D,14,no person,,,0001104659-26-105718
+D,15,no person,,,0001104659-26-122368
+D,16,no person,,,0001104659-26-133026
+D,17,no person,,,0001104659-26-133615
+D,18,no person,,,0001140361-25-040072
+D,19,no person,,,0001144879-26-000044
+D,20,no person,,,0001185185-26-005886
+D,21,no person,,,0001193125-25-216497
+D,22,no person,,,0001193125-26-401048
+D,23,no person,,,0001193125-26-401582
+D,24,no person,,,0001193125-26-442758
+D,25,no person,,,0001193125-26-443681
+D,26,no person,,,0001193125-26-485185
+D,27,no person,,,0001193125-26-487364
+D,28,no person,,,0001193125-26-493171
+D,29,no person,,,0001213900-26-053566
+D,30,no person,,,0001213900-26-116431
+D,31,no person,,,0001213900-26-117226
+D,32,no person,,,0001213900-26-117643
+D,33,no person,,,0001213900-26-119274
+D,34,no person,,,0001213900-26-121969
+D,35,no person,,,0001213900-26-123699
+D,36,no person,,,0001213900-26-124571
+D,37,no person,,,0001213900-26-125548
+D,38,no person,,,0001213900-26-127652
+D,39,no person,,,0001213900-26-127671
+D,40,no person,,,0001213900-26-127692
+D,41,no person,,,0001213900-26-128077
+D,42,no person,,,0001213900-26-128252
+D,43,no person,,,0001213900-26-128442
+D,44,no person,,,0001467623-26-000056
+D,45,no person,,,0001467623-26-000058
+D,46,no person,,,0001477932-26-007366
+D,47,no person,,,0001493152-26-035925
+D,48,no person,,,0001493152-26-049569
+D,49,no person,,,0001493152-26-050810
+D,50,no person,,,0001493152-26-052998
+D,51,no person,,,0001493152-26-053685
+D,52,no person,,,0001493152-26-054002
+D,53,no person,,,0001493152-26-054768
+D,54,no person,,,0001493152-26-054842
+D,55,no person,,,0001493152-26-055021
+D,56,no person,,,0001493152-26-055152
+D,57,no person,,,0001493152-26-055766
+D,58,no person,,,0001493152-26-056297
+D,59,no person,,,0001553350-26-000118
+D,60,no person,,,0001581760-26-000200
+D,61,no person,,,0001628280-26-069810
+D,62,no person,,,0001628280-26-076462
+D,63,no person,,,0001628280-26-077444
+D,64,no person,,,0001683168-26-009330
+D,65,no person,,,0001731122-26-001407
+D,66,no person,,,0001731122-26-001470
+D,67,no person,,,0001769628-25-000050
+D,68,no person,,,0001769628-26-000154
+D,69,no person,,,0001769628-26-000167
+D,70,no person,,,0001816431-26-000083
+D,71,no person,,,0001839341-26-000012
+D,72,no person,,,0001878848-26-000030
+D,73,no person,,,0001902733-26-000126
+D,74,no person,,,0002031750-26-000086
+D,75,no person,,,0002038564-26-000018

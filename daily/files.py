@@ -41,6 +41,9 @@ BY_HAND = "hand"
 PUBLISHED = "published"
 # It found nothing to fetch and nothing to ask
 NOTHING_NEW = "nothing new"
+# It found nothing new, and the newest filing day it knows is more than five
+# days old (spec 009). The run shows as failed on GitHub, so that someone looks
+NO_FILING_DAY = "no filing day"
 # A batch it sent, or an earlier run sent, has not ended. The next run reads it
 WAITING = "waiting"
 # The month has cost its budget, so nothing more was sent to the model
@@ -54,6 +57,6 @@ BROKE_OFF = "broke off"
 RESTING = "resting"
 
 # The outcomes of a run whose files passed the tests and the check programs
-PASSED = (PUBLISHED, NOTHING_NEW, WAITING, STOPPED_BUDGET)
+PASSED = (PUBLISHED, NOTHING_NEW, NO_FILING_DAY, WAITING, STOPPED_BUDGET)
 # After a run that ended like this, the runs of the schedule rest
 STOPS_THE_SCHEDULE = (FAILED_CHECK, BROKE_OFF, RESTING)

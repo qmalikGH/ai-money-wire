@@ -68,8 +68,10 @@ def privacy_page() -> str:
         (
             "<p>The site shows facts about companies from their public filings "
             "with the SEC. Before a quote is published, a program asks a language "
-            "model whether it names a person. A quote that does is left out. No "
-            "person reads a quote before it is published.</p>"
+            "model whether it names a person. A quote that does is left out. The "
+            "same is asked about the name of the other side of a deal: a name that "
+            "is the name of a person is left out. No person reads a quote or a "
+            "name before it is published.</p>"
         ),
         "<h2>Your rights</h2>",
         (
