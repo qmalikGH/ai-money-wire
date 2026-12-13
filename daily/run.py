@@ -27,15 +27,19 @@ What a run does:
    If the SEC refuses a request, or the service takes no batch, the run
    stops after that day. A day that is complete costs no request and gets no
    row in a log.
-4. It adds its row to daily/data/runs.csv.
+4. It asks for the fields of every row of the page that has none (spec 009):
+   one request per filing, answered at once, each quote and the name of the
+   other party checked for the name of a person. Not if the run stopped
+   early, or if the month has cost its budget.
+5. It adds its row to daily/data/runs.csv.
    A run that found nothing new, while the newest filing day it knows is
    more than five days old, ends as "no filing day" (spec 009). It shows as
    failed on GitHub and rests no schedule.
-5. It rebuilds the numbers file and the page, then runs the tests and the
+6. It rebuilds the numbers file and the page, then runs the tests and the
    check programs.
-6. If one of them fails, or if the program meets an error it does not
-   handle, it puts the filings, the answers, the numbers file and the page
-   back as they were before the run. The logs stay, because the requests
+7. If one of them fails, or if the program meets an error it does not
+   handle, it puts the filings, the answers, the fields, the numbers file
+   and the page back as they were before the run. The logs stay, because the requests
    were sent and the money was spent.
 
 The run commits nothing. The workflow commits what the run left.
@@ -100,6 +104,13 @@ from extraction.service import (
     KeyMissing,
     check_key,
 )
+from fields.answer import SingleService, name_checks, page_run
+from fields.files import DATA_FOLDER as FIELDS_DATA_FOLDER
+from fields.files import INSTRUCTIONS_PATH as FIELDS_INSTRUCTIONS_PATH
+from fields.files import PARTY_CHECK_PATH
+from fields.files import RUN_LOG_NAME as FIELDS_RUN_LOG_NAME
+from fields.files import sec_client as fields_client
+from fields.files import spent_in_month as fields_spent_in_month
 from page import build as page_build
 from source_check.sec_client import (
     PROJECT_FOLDER,
@@ -140,6 +151,10 @@ class Parts:
     answer_client: Callable[[], SecClient]
     batches: BatchService
     names: NameService
+    # For the fields of the rows of the page (spec 009)
+    fields_client: Callable[[], SecClient]
+    # Answers one request for the fields at once
+    single: SingleService
     # Writes the numbers file and the page anew
     rebuild: Callable[[], None]
     # Runs the tests and the check programs. Returns the names of those that failed
@@ -148,6 +163,9 @@ class Parts:
     collector_cache: Path = COLLECTOR_CACHE_FOLDER
     extraction_data: Path = EXTRACTION_DATA_FOLDER
     instructions: Path = INSTRUCTIONS_PATH
+    fields_data: Path = FIELDS_DATA_FOLDER
+    fields_instructions: Path = FIELDS_INSTRUCTIONS_PATH
+    party_check: Path = PARTY_CHECK_PATH
     run_log: Path = RUN_LOG_PATH
     # The files that rebuild writes
     built: tuple[Path, ...] = (
@@ -296,7 +314,7 @@ def handle_days(
         if pending_path(parts.extraction_data, MODEL, day).exists():
             # Its batch has not ended yet. The next run reads it
             continue
-        spent = spent_in_month(month, parts.extraction_data)
+        spent = spent_this_month(month, parts)
         if spent >= MONTHLY_BUDGET:
             return STOPPED_BUDGET, (
                 f"{month} has cost {spent:.2f} dollars, the budget is "
@@ -328,15 +346,61 @@ def handle_days(
     return "", ""
 
 
+# The fields of the rows of the page (spec 009)
+
+
+def spent_this_month(month: str, parts: Parts) -> float:
+    """Dollars of the month: the labels, the fields of the rows, the checks for names."""
+    labels = spent_in_month(month, parts.extraction_data)
+    return labels + fields_spent_in_month(month, parts.fields_data)
+
+
+def ask_for_fields(now: datetime, parts: Parts) -> tuple[str, str]:
+    """Asks for the fields of every row that has none. Returns why the run stops, or "".
+
+    The answer is an outcome and a note, as handle_days gives them.
+    """
+    month = f"{now:%Y-%m}"
+    spent = spent_this_month(month, parts)
+    if spent >= MONTHLY_BUDGET:
+        return STOPPED_BUDGET, (
+            f"{month} has cost {spent:.2f} dollars, the budget is "
+            f"{MONTHLY_BUDGET}. No fields were asked for"
+        )
+    client, remembered = new_client(parts.fields_client, parts)
+    quote_check, party_check = name_checks(
+        client.run, parts.fields_data, parts.names, parts.party_check
+    )
+    row = page_run(
+        client,
+        parts.single,
+        quote_check,
+        party_check,
+        data_folder=parts.fields_data,
+        extraction_folder=parts.extraction_data,
+        collector_folder=parts.collector_data,
+        collector_cache=parts.collector_cache,
+        instructions_path=parts.fields_instructions,
+        label_instructions_path=parts.instructions,
+    )
+    if client.refusals > remembered:
+        return "", "the SEC refused a request for the fields of a row"
+    if row and row["note"]:
+        # The service gave no answer. The next run asks again
+        return "", "the service gave no answer for the fields of a row"
+    return "", ""
+
+
 # The files a run may change, and how they are put back
 
 
 def data_files(parts: Parts) -> list[Path]:
-    """The filings, the answers for filing days, and the files that rebuild writes."""
+    """The filings, the answers and fields for filing days, and what rebuild writes."""
     return sorted(
         [
             *parts.collector_data.glob("filings-*.csv"),
             *parts.extraction_data.glob("answers-????-??.csv"),
+            *parts.fields_data.glob("fields-????-??.csv"),
             *(path for path in parts.built if path.exists()),
         ]
     )
@@ -382,33 +446,38 @@ def shown_rows(parts: Parts) -> int:
 
 
 def log_sizes(parts: Parts) -> dict[Path, int]:
-    """How many rows the run logs of the Collector and the extraction hold."""
+    """How many rows the run logs of the Collector, the extraction and the fields hold."""
     paths = [
         parts.collector_data / COLLECTOR_RUN_LOG_NAME,
         parts.extraction_data / RUN_LOG_NAME,
+        parts.fields_data / FIELDS_RUN_LOG_NAME,
     ]
     return {path: len(read_rows(path)) for path in paths}
 
 
 def counts(sizes_before: dict[Path, int], shown_before: int, parts: Parts) -> dict:
     """What the run did, from the rows it added to the other run logs."""
-    collected, answered = (
+    collected, answered, with_fields = (
         read_rows(path)[size:] for path, size in sizes_before.items()
     )
-    answer_runs = {row["run"] for row in answered}
-    name_checks = [
+    runs = {row["run"] for row in answered + with_fields}
+    checked_names = [
         row
-        for row in read_rows(parts.extraction_data / NAME_CHECK_LOG_NAME)
-        if row["run"] in answer_runs
+        for folder in (parts.extraction_data, parts.fields_data)
+        for row in read_rows(folder / NAME_CHECK_LOG_NAME)
+        if row["run"] in runs
     ]
+    paid = answered + with_fields + checked_names
     return {
         "fetched": sum(int(row["fetched"]) for row in collected),
         "answered": sum(int(row["answered"]) for row in answered),
         "new_rows": shown_rows(parts) - shown_before,
-        "failed": sum(int(row["failed"]) for row in collected + answered),
+        # Rows whose fields were stored in this run
+        "fields": sum(int(row["answered"]) for row in with_fields),
+        "failed": sum(int(row["failed"]) for row in collected + answered + with_fields),
         "sec_requests": sum(int(row["requests"]) for row in collected)
-        + sum(int(row["sec_requests"]) for row in answered),
-        "cost": round(sum(float(row["cost"]) for row in answered + name_checks), 4),
+        + sum(int(row["sec_requests"]) for row in answered + with_fields),
+        "cost": round(sum(float(row["cost"]) for row in paid), 4),
     }
 
 
@@ -447,12 +516,16 @@ def daily_run(started_by: str, now: datetime, parts: Parts) -> dict:
     sizes_before, shown_before = log_sizes(parts), shown_rows(parts)
     try:
         outcome, note = handle_days(days, now, parts, notes)
-        row.update(counts(sizes_before, shown_before, parts), note=note)
+        if not outcome and not note:
+            outcome, note = ask_for_fields(now, parts)
+        done = counts(sizes_before, shown_before, parts)
+        with_fields = done.pop("fields")
+        row.update(done, note=note)
         if outcome:
             row["outcome"] = outcome
         elif waiting_days(parts):
             row["outcome"] = WAITING
-        elif row["fetched"] or row["answered"]:
+        elif row["fetched"] or row["answered"] or with_fields:
             row["outcome"] = PUBLISHED
         else:
             row["outcome"] = NOTHING_NEW
@@ -471,7 +544,9 @@ def daily_run(started_by: str, now: datetime, parts: Parts) -> dict:
         row.update(outcome=BROKE_OFF, note=f"error: {type(error).__name__}")
         # If the logs cannot be read either, the counts stay as they are
         with contextlib.suppress(Exception):
-            row.update(counts(sizes_before, shown_before, parts))
+            done = counts(sizes_before, shown_before, parts)
+            del done["fields"]
+            row.update(done)
 
     if row["outcome"] not in PASSED:
         put_back(data, notes, parts)
@@ -554,6 +629,8 @@ def main(argv: list[str] | None = None) -> int:
         answer_client=lambda: extraction_client("answer", contact_string),
         batches=BatchService(max_wait_seconds=DAILY_WAIT_SECONDS),
         names=NameService(),
+        fields_client=lambda: fields_client("fields", contact_string),
+        single=SingleService(),
         rebuild=rebuild,
         checks=run_checks,
     )

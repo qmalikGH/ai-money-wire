@@ -21,7 +21,13 @@ from extraction.files import read_rows
 from source_check.sec_client import PROJECT_FOLDER
 
 # What a commit of the daily run may change
-ALLOWED_FOLDERS = ("collector/data/", "extraction/data/", "daily/data/", "page/site/")
+ALLOWED_FOLDERS = (
+    "collector/data/",
+    "extraction/data/",
+    "fields/data/",
+    "daily/data/",
+    "page/site/",
+)
 ALLOWED_FILES = ("docs/extraction-numbers.md",)
 
 # GitHub's account for workflows. Its address is put together here, so that

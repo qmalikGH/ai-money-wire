@@ -21,6 +21,8 @@ The fetched filings go to fields/cache, which git ignores.
 
 from pathlib import Path
 
+from collector.files import read_rows
+from extraction.files import run_month
 from source_check.sec_client import SecClient
 
 FOLDER = Path(__file__).parent
@@ -37,6 +39,8 @@ PARTY_CHECK_PATH = FOLDER / "name_check.md"
 SETS_ANSWERS_NAME = "answers-sets.csv"
 RUN_LOG_NAME = "runs.csv"
 NAME_CHECK_LOG_NAME = "name-checks.csv"
+# What the run log says in "filings" for a run that asked for the rows of the page
+PAGE_RUN = "page"
 
 # The model that answers the fields of the rows of the page: the short name
 # of extraction.files.MODELS. Chosen by the measurement of T13 and T14.
@@ -145,6 +149,19 @@ ANSWER_COLUMNS = [
     "tokens_in",
     "tokens_out",
 ]
+
+
+def spent_in_month(month: str, data_folder: Path = DATA_FOLDER) -> float:
+    """Dollars the fields of the rows of the page cost in a month.
+
+    The requests for the fields and the checks for names. The measurement
+    on the sets and the second reading are not counted: they had a budget
+    of their own (spec 009, "Other decisions").
+    """
+    runs = read_rows(Path(data_folder) / RUN_LOG_NAME)
+    rows = [row for row in runs if row["filings"] == PAGE_RUN]
+    rows += read_rows(Path(data_folder) / NAME_CHECK_LOG_NAME)
+    return sum(float(row["cost"]) for row in rows if run_month(row["run"]) == month)
 
 
 def fields_path(month: str, data_folder: Path = DATA_FOLDER) -> Path:

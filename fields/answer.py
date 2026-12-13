@@ -73,6 +73,7 @@ from fields.files import (
     FOR_TEST,
     INSTRUCTIONS_PATH,
     MODEL,
+    PAGE_RUN,
     PARTY_CHECK_PATH,
     RUN_LOG_NAME,
     SETS_ANSWERS_NAME,
@@ -604,7 +605,7 @@ def page_run(
         return None
     return log_run(
         client.run,
-        "page",
+        PAGE_RUN,
         model,
         listed,
         new_rows,
@@ -615,12 +616,17 @@ def page_run(
     )
 
 
-def name_checks(run: str, data_folder: Path = DATA_FOLDER, service=None):
+def name_checks(
+    run: str,
+    data_folder: Path = DATA_FOLDER,
+    service=None,
+    party_check_path: Path = PARTY_CHECK_PATH,
+):
     """The two checks for names of a run: for a quote, and for the other party's name."""
     service = service or NameService()
     quote_check = NameCheck(service, run, data_folder)
     party_check = NameCheck(
-        service, run, data_folder, instructions_path=PARTY_CHECK_PATH
+        service, run, data_folder, instructions_path=party_check_path
     )
     return quote_check, party_check
 
