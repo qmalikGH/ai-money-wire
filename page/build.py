@@ -28,6 +28,8 @@ from collector.files import DATA_FOLDER as COLLECTOR_DATA_FOLDER
 from collector.files import read_rows
 from daily.files import BY_SCHEDULE, PASSED
 from daily.files import RUN_LOG_PATH as DAILY_RUN_LOG_PATH
+from deals.files import DATA_FOLDER as DEALS_DATA_FOLDER
+from deals.files import DEAL_FILINGS_NAME, DEALS_NAME
 from earlier.files import PAGE_STARTS
 from extraction.answer import READ_IN_PART
 from extraction.files import DATA_FOLDER as EXTRACTION_DATA_FOLDER
@@ -48,6 +50,7 @@ from fresh_sample.files import LABELS_Q_PATH, ROW, SAMPLE_PATH
 from labelled_set.files import LABELS_CLAUDE_PATH, SET_PATH
 from page.earlier import earlier_page
 from page.frame import (
+    DEALS_RESULTS,
     EARLIER_PAGE,
     FIELDS_MEANING,
     FIELDS_NUMBERS,
@@ -144,6 +147,18 @@ def read_fields(data_folder: Path = FIELDS_DATA_FOLDER) -> dict[str, dict]:
             }
         )
     return fields
+
+
+def read_deals(folder: Path = DEALS_DATA_FOLDER) -> tuple[dict, dict]:
+    """The deal of every filing, and the companies of every deal (spec 012)."""
+    deal_of = {
+        row["accession"]: row["deal"]
+        for row in read_rows(Path(folder) / DEAL_FILINGS_NAME)
+    }
+    names = {
+        row["deal"]: row["companies"] for row in read_rows(Path(folder) / DEALS_NAME)
+    }
+    return deal_of, names
 
 
 # What the page shows
@@ -334,6 +349,32 @@ def table_rows(
     return sorted(rows, key=order)
 
 
+def deal_groups(rows: list[dict], deal_of: dict, names: dict) -> list[dict]:
+    """The rows of the table under their deals (spec 012).
+
+    A deal stands where its first row stands in the order of the rows, and
+    its filings keep that order. A row that has no deal yet stands as a deal
+    of its own, named by its company.
+    """
+    groups: dict[str, dict] = {}
+    for row in rows:
+        deal = deal_of.get(row["accession"], row["accession"])
+        if deal not in groups:
+            groups[deal] = {
+                "deal": deal,
+                "companies": names.get(deal, row["company"]),
+                "rows": [],
+            }
+        groups[deal]["rows"].append(row)
+    return list(groups.values())
+
+
+def deal_heading(group: dict) -> str:
+    """The text of the row of a deal: its companies and how many filings it has."""
+    count = len(group["rows"])
+    return f"{group['companies']} · {count} filing{'s' if count > 1 else ''}"
+
+
 def counts_per_day(answers: list[dict], filings: dict[str, dict]) -> list[dict]:
     """For each filing day: the filings with an answer, and how many got each one.
 
@@ -488,11 +529,37 @@ def fields_cell(lines: list[dict] | None) -> str:
     return f'<td class="fields">{cell}</td>'
 
 
-def rows_part(rows: list[dict], with_fields: bool = False) -> list[str]:
-    """The table of the rows. With the column "Deal" once the fields are measured."""
+def row_line(row: dict, with_fields: bool) -> str:
+    """The line of one filing in the table."""
+    quote = "“" + row["quote"] + "”"
+    return (
+        "<tr>"
+        f'<td class="day">{escape(row["day"])}</td>'
+        f"<td>{escape(row['company'])}</td>"
+        f'<td class="label model">{escape(row["label"])}</td>'
+        f'<td class="label person">{escape(row["person"])}</td>'
+        f'<td class="quote">{link(row["quote_address"], quote)}</td>'
+        f"<td>{link(row['filing_address'], row['form'])}</td>"
+        f"{fields_cell(row['fields']) if with_fields else ''}"
+        "</tr>"
+    )
+
+
+def rows_part(groups: list[dict], with_fields: bool = False) -> list[str]:
+    """The table of the deals, each with its filings under it (spec 012).
+
+    With the column "Deal" once the fields are measured.
+    """
     deal = "<th>Deal</th>" if with_fields else ""
+    rows = [row for group in groups for row in group["rows"]]
+    columns = 7 if with_fields else 6
     lines = [
-        '<h2>Filings labelled "yes" or "borderline"</h2>',
+        '<h2>Deals in filings labelled "yes" or "borderline"</h2>',
+        (
+            f"<p>The {len(rows)} filings make {len(groups)} deals. Filings that "
+            "report the same deal stand under it, and each company has one name "
+            f"on this site: {link(DEALS_RESULTS, 'how deals and names are made')}.</p>"
+        ),
         '<div class="scroll">',
         '<table class="filings">',
         (
@@ -501,19 +568,13 @@ def rows_part(rows: list[dict], with_fields: bool = False) -> list[str]:
         ),
         "<tbody>",
     ]
-    for row in rows:
-        quote = "“" + row["quote"] + "”"
+    for group in groups:
         lines.append(
-            "<tr>"
-            f'<td class="day">{escape(row["day"])}</td>'
-            f"<td>{escape(row['company'])}</td>"
-            f'<td class="label model">{escape(row["label"])}</td>'
-            f'<td class="label person">{escape(row["person"])}</td>'
-            f'<td class="quote">{link(row["quote_address"], quote)}</td>'
-            f"<td>{link(row['filing_address'], row['form'])}</td>"
-            f"{fields_cell(row['fields']) if with_fields else ''}"
-            "</tr>"
+            f'<tr class="deal"><th colspan="{columns}">'
+            f"{escape(deal_heading(group))}</th></tr>"
         )
+        for row in group["rows"]:
+            lines.append(row_line(row, with_fields))
     lines += ["</tbody>", "</table>", "</div>"]
     if not rows:
         lines.append('<p>No filing has been labelled "yes" or "borderline" yet.</p>')
@@ -776,7 +837,7 @@ def missed_part(missed: dict) -> list[str]:
 
 def render(
     model_name: str,
-    rows: list[dict],
+    groups: list[dict],
     counts: list[dict],
     run_time: str,
     result: dict,
@@ -796,7 +857,7 @@ def render(
         *intro_part(model_name, check),
         *earlier_part(),
         *run_part(run_time, [count["day"] for count in counts], starts),
-        *rows_part(rows, with_fields=field_numbers is not None),
+        *rows_part(groups, with_fields=field_numbers is not None),
         *counts_part(counts, forms),
         *accuracy_part(result, model_name),
         *person_part(check),
@@ -818,6 +879,7 @@ def build_page(
     labels_q_path: Path = LABELS_Q_PATH,
     daily_run_log: Path = DAILY_RUN_LOG_PATH,
     fields_folder: Path = FIELDS_DATA_FOLDER,
+    deals_folder: Path = DEALS_DATA_FOLDER,
 ) -> str:
     measurement = read_measurement(
         data_folder, set_path, labels_path, instructions_path
@@ -838,7 +900,10 @@ def build_page(
     fields = read_fields(fields_folder)
     return render(
         MODELS[model][1],
-        table_rows(answers, filings, check["labels"], fields, shown),
+        deal_groups(
+            table_rows(answers, filings, check["labels"], fields, shown),
+            *read_deals(deals_folder),
+        ),
         counts_per_day(answers, filings),
         last_run(read_rows(Path(data_folder) / RUN_LOG_NAME)),
         accuracy(measurement, model),

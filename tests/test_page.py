@@ -94,7 +94,7 @@ def page_with(rows, counts=None, daily_runs=None):
     }
     return build.render(
         "Claude Haiku 5.5",
-        rows,
+        build.deal_groups(rows, {}, {}),
         counts,
         "2026-12-06 19:35 UTC",
         result,
@@ -279,6 +279,7 @@ def test_the_accuracy_counts_reference_against_answer_and_the_quotes_found():
 
 def test_a_quote_or_a_company_cannot_add_markup_to_the_page():
     row = {
+        "accession": "0000000000-26-000001",
         "day": "2026-12-01",
         "company": "A&B <b>Corp</b>",
         "form": "8-K",
@@ -292,6 +293,8 @@ def test_a_quote_or_a_company_cannot_add_markup_to_the_page():
     assert "<script" not in page
     assert "&lt;script&gt;alert(1)&lt;/script&gt;" in page
     assert "A&amp;B &lt;b&gt;Corp&lt;/b&gt;" in page
+    # The row of its deal names the company too, escaped as well
+    assert "A&amp;B &lt;b&gt;Corp&lt;/b&gt; · 1 filing" in page
     assert 'href="https://www.sec.gov/x.htm&quot;&gt;&lt;script&gt;"' in page
 
 
@@ -407,7 +410,7 @@ def test_the_check_finds_a_row_or_a_link_that_differs_from_the_data():
     html = page_with(build.table_rows(answers, filings))
 
     def rows_of(html):
-        return check.Page(html).table(check.FILINGS_HEADER)[1:]
+        return check.filing_rows(check.Page(html).table(check.FILINGS_HEADER)[1:])
 
     rows = rows_of(html)
     assert check.rows_match(rows, expected) == (
@@ -440,7 +443,7 @@ def test_the_check_finds_a_label_or_a_number_of_the_person_that_differs(tmp_path
     html = page_with(build.table_rows(answers, filings, person))
 
     def rows_of(html):
-        return check.Page(html).table(check.FILINGS_HEADER)[1:]
+        return check.filing_rows(check.Page(html).table(check.FILINGS_HEADER)[1:])
 
     assert check.person_column(rows_of(html), expected) == (
         True,
@@ -566,10 +569,23 @@ def test_the_check_finds_a_missing_part_of_the_text_or_a_link():
 def test_the_committed_page_passes_every_check(capsys):
     assert check.main() == 0
     lines = capsys.readouterr().out.splitlines()
-    numbers = set("23456789") | {"007-8", "009-8", "009-11", "010-6", "011-8"}
+    numbers = set("23456789") | {"007-8", "009-8", "009-11", "010-6", "011-8", "012-6"}
     assert {line.split()[0] for line in lines} <= numbers
     assert {line.split()[0] for line in lines} >= numbers - {"009-11"}
     assert all(line.endswith("... ok") for line in lines)
+
+
+def test_a_row_that_waits_for_its_deal_stands_as_a_deal_of_its_own():
+    cells = ["2026-12-10", "Alpha Corp", "yes", "not checked", "“q”", "8-K"]
+    expected = [{"accession": "a1", "deal": "a1", "cells": cells}]
+    table = [[{"text": "Alpha Corp · 1 filing"}], [{"text": c} for c in cells]]
+
+    ok, detail = check.deals_match(table, expected, {}, {})
+    assert ok and "1 waiting for their deal" in detail
+
+    table[0] = [{"text": "Beta Inc. · 1 filing"}]
+    ok, detail = check.deals_match(table, expected, {}, {})
+    assert not ok and "line 1 of the table differs from the deals" in detail
 
 
 # The fields of a row (spec 009)
@@ -721,7 +737,7 @@ def page_with_more(rows, field_numbers, in_part, missed):
     }
     return build.render(
         "Claude Haiku 5.5",
-        rows,
+        build.deal_groups(rows, {}, {}),
         ONE_DAY,
         "2026-12-06 19:35 UTC",
         result,
@@ -748,6 +764,7 @@ def test_each_row_shows_its_fields_each_with_its_quote():
 
     table = page.table(check.FILINGS_HEADER)
     assert [cell["text"] for cell in table[0]][6] == "Deal"
+    table = check.filing_rows(table)
     # Newest day first: filing b has no stored fields, filing a has them
     assert table[1][6]["text"] == "not recorded yet"
     deal = table[2][6]
@@ -884,12 +901,12 @@ def test_the_check_finds_a_field_of_a_row_that_differs_from_the_data():
     shown = [True, True, True, False, True]
 
     def compared(html, stored=stored):
-        page_rows = check.Page(html).table(check.FILINGS_HEADER)[1:]
+        page_rows = check.filing_rows(check.Page(html).table(check.FILINGS_HEADER)[1:])
         return check.fields_match(page_rows, expected, stored, filings, shown)
 
     assert compared(html) == (True, "1 of 2 rows have stored fields")
     # The six cells of spec 005 still match with the seventh cell there
-    page_rows = check.Page(html).table(check.FILINGS_HEADER)[1:]
+    page_rows = check.filing_rows(check.Page(html).table(check.FILINGS_HEADER)[1:])
     assert check.rows_match(page_rows, expected)[0]
 
     ok, detail = compared(html.replace("Kind: capacity", "Kind: hardware"))

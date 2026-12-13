@@ -187,3 +187,25 @@ def earlier_names(rows: list[dict]) -> dict[str, list[str]]:
         else [name.strip() for name in row["names"].split(";")]
         for row in rows
     }
+
+
+def shown_of_names(rows: list[dict]) -> dict[str, str]:
+    """For each name of the file, the name the page shows for its company."""
+    return {row["name"]: row["shown"] for row in rows}
+
+
+def value_text(value: str, earlier: dict[str, list[str]], shown: dict[str, str]) -> str:
+    """A value of an earlier deal with the companies by their names on this site.
+
+    A value that names no company, or one Claude has not read yet, stays in
+    the words of its list.
+    """
+    names = earlier.get(value, [])
+    if not names:
+        return value
+    texts = []
+    for name in names:
+        text = shown.get(name, name)
+        if text not in texts:
+            texts.append(text)
+    return ", ".join(texts)
