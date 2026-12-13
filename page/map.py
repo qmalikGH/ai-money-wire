@@ -128,6 +128,10 @@ def deal_facts(
             payer, receiver = filing["filer"], other
         elif other and value("who_pays") == "the other party":
             payer, receiver = other, filing["filer"]
+        # A company that pays itself, such as a group and its own part, is no
+        # flow between two companies
+        if payer == receiver:
+            payer = receiver = None
         facts.append(
             {
                 "deal": deal["deal"],
@@ -256,11 +260,16 @@ def build_map(facts: list[dict]) -> dict:
 
 def short_dollars(amount: Decimal) -> str:
     """An amount in dollars for a label: $300B, $14.2B, $450M, $25K."""
+    larger = ""
     for size, letter in ((10**9, "B"), (10**6, "M"), (10**3, "K")):
         if amount >= size:
             number = amount / size
             text = f"{number:.0f}" if number >= 100 else f"{number:.1f}"
+            # Rounded up to a thousand, as $999.96M: written in the next unit
+            if text == "1000" and larger:
+                return f"$1{larger}"
             return f"${text.removesuffix('.0')}{letter}"
+        larger = letter
     return f"${amount:,.0f}"
 
 
@@ -426,8 +435,12 @@ def arrow_lines(
 def map_svg(drawn: dict, names: dict[str, str]) -> list[str]:
     """The picture of the map, as lines of SVG."""
     companies = drawn["companies"]
-    places = positions(companies)
     widths = {key: box_width(names[key]) for key in companies}
+    # A wide box at the side of the circle moves in, so its name is not cut off
+    places = {
+        key: (min(max(x, widths[key] / 2 + 2), WIDTH - widths[key] / 2 - 2), y)
+        for key, (x, y) in positions(companies).items()
+    }
     # The boxes, so that no amount is written over a name
     taken = [
         (

@@ -4,6 +4,7 @@ None of them sends a request. The last ones read the committed page and the
 data files of this repository, as page.check does.
 """
 
+import re
 from decimal import Decimal
 
 from collector.files import write_rows
@@ -167,6 +168,15 @@ def test_a_field_the_page_does_not_show_counts_as_not_given(tmp_path):
     assert deal["kind"] == "equity" and deal["status"] == ""
 
 
+def test_a_company_that_pays_itself_is_no_flow(tmp_path):
+    # The other party has the filer's key, as a group and its own part
+    write_deal(tmp_path, [("f1", "2026-12-01", "key-alpha", "key-alpha")])
+
+    (deal,) = deal_map.deal_facts({"f1": stored()}, ALL_FIELDS, tmp_path)
+
+    assert deal["payer"] is None and deal["receiver"] is None
+
+
 # The map
 
 
@@ -219,6 +229,12 @@ def test_amounts_are_written_short_on_the_map():
     assert deal_map.short_dollars(Decimal(450000000)) == "$450M"
     assert deal_map.short_dollars(Decimal(25000)) == "$25K"
     assert deal_map.short_dollars(Decimal(900)) == "$900"
+    # Rounded up to a thousand of a unit: one of the next unit
+    assert deal_map.short_dollars(Decimal(999400000)) == "$999M"
+    assert deal_map.short_dollars(Decimal(999950000)) == "$1B"
+    assert deal_map.short_dollars(Decimal(999600)) == "$1M"
+    assert check_design.dollars(Decimal(999950000)) == "$1B"
+    assert check_design.dollars(Decimal(999600)) == "$1M"
 
 
 def drawn_map(facts):
@@ -246,6 +262,20 @@ def test_the_picture_has_a_link_and_a_title_for_each_arrow_and_fetches_nothing()
     # An amount in another unit stands as it is
     assert arrows["#deal-3"]["text"].strip() == "40 MW"
     assert "<polygon" in html and "marker" not in html and "url(" not in html
+
+
+def test_a_long_name_at_the_side_of_the_circle_stays_inside_the_picture():
+    keys = [str(number) for number in range(12)]
+    names = {key: f"Company {key}" for key in keys}
+    # The fourth company stands at the right of the circle, the tenth at the left
+    names["3"] = names["9"] = "AI Infrastructure Partnership"
+
+    html = "\n".join(deal_map.map_svg({"companies": keys, "arrows": []}, names))
+
+    boxes = re.findall(r'<rect x="([-\d.]+)" y="[^"]+" width="([\d.]+)"', html)
+    assert len(boxes) == 12
+    for x, width in boxes:
+        assert float(x) >= 0 and float(x) + float(width) <= deal_map.WIDTH
 
 
 def test_a_map_without_deals_is_an_empty_picture():
@@ -314,6 +344,14 @@ def test_the_check_finds_parts_of_a_picture_that_fetch():
         ('<svg><g href="x"></g></svg>', "href in <g>"),
         ('<svg><a xlink:href="x">a</a></svg>', "xlink:href in <a>"),
         ('<a href="other.html#x">a</a>', "the link 'other.html#x'"),
+        (
+            '<svg><line marker-end="url(https://example.com/m.svg#h)"/></svg>',
+            "url( in marker-end of <line>",
+        ),
+        ('<svg><path fill="url(other.svg#p)"/></svg>', "url( in fill of <path>"),
+        ("<svg><animateTransform/></svg>", "<animatetransform>"),
+        ("<svg><animateMotion/></svg>", "<animatemotion>"),
+        ("<a>a</a>", "the link ''"),
     ]:
         ok, detail = check.nothing_fetched(check.Page(html))
         assert not ok and problem in detail, html
@@ -331,24 +369,50 @@ def test_the_check_finds_a_link_to_a_part_that_is_not_there():
     assert "'#here'" not in detail
 
 
+def test_the_check_says_so_when_there_is_no_deal():
+    html = (
+        "<h2>Newest deals</h2><ol></ol><p>No deal yet.</p></section>"
+        '<h2>Largest deals in filings</h2><div class="bars"></div></section>'
+    )
+
+    assert check_design.newest_match(check.Page(html), html, []) == (True, "no deals")
+    assert check_design.largest_match(html, []) == (True, "no bars")
+
+
 def committed():
     html = build.PAGE_PATH.read_text()
     deals = check_design.filing_deals(check.stored_fields(), check.shown_fields())
     return html, deals
 
 
-def test_the_check_finds_an_arrow_with_the_wrong_colour_or_line():
+def changed(html: str, start: int, end: int, new: str) -> str:
+    """The page with html[start:end] replaced, after making sure it changes."""
+    assert new != html[start:end]
+    return html[:start] + new + html[end:]
+
+
+def test_the_check_finds_an_arrow_with_the_wrong_colour_line_or_title():
     html, deals = committed()
     all_deals = deals + check_design.listed_deals()
     assert check_design.map_matches(check.Page(html), all_deals)[0]
 
-    recoloured = html.replace('stroke="#1D4ED8"', 'stroke="#B4480E"', 1)
+    # The line of the first arrow, whatever the data make it
+    start = html.index("<line ")
+    end = html.index("/>", start)
+    line = html[start:end]
+    colour = re.search(r'stroke="([^"]+)"', line).group(1)
+    other = "#B4480E" if colour != "#B4480E" else "#1D4ED8"
+    recoloured = changed(html, start, end, line.replace(colour, other))
     assert not check_design.map_matches(check.Page(recoloured), all_deals)[0]
-    # The first arrow is dashed already, so the second one becomes dashed
-    first = html.index('stroke-width="')
-    second = html.index('stroke-width="', first + 1)
-    dashed = html[:second] + 'stroke-dasharray="1 1" ' + html[second:]
-    assert not check_design.map_matches(check.Page(dashed), all_deals)[0]
+    # Solid if it is dashed, dashed if it is solid
+    dash = ' stroke-dasharray="7 5"'
+    toggled = line.replace(dash, "") if dash in line else line + dash
+    redashed = changed(html, start, end, toggled)
+    assert not check_design.map_matches(check.Page(redashed), all_deals)[0]
+    # A title whose start is right and whose end is not
+    end_of_title = html.index("</title>", html.index("<svg"))
+    retitled = changed(html, end_of_title, end_of_title, "0")
+    assert not check_design.map_matches(check.Page(retitled), all_deals)[0]
 
 
 def test_the_check_finds_a_wrong_tile_or_bar():
@@ -356,7 +420,14 @@ def test_the_check_finds_a_wrong_tile_or_bar():
     rows = sum(1 for _ in deals)
     assert check_design.largest_match(html, deals)[0]
 
-    outlined = html.replace(' final" style=', '" style=', 1)
+    # The first bar: outlined if it is filled, filled if it is outlined
+    start = html.index('<span class="bar ') + len('<span class="')
+    end = html.index('"', start)
+    classes = html[start:end]
+    toggled = (
+        classes.replace(" final", "") if " final" in classes else classes + " final"
+    )
+    outlined = changed(html, start, end, toggled)
     assert not check_design.largest_match(outlined, deals)[0]
     ok, detail = check_design.tiles_match(check.Page(html), deals[1:], 1, rows)
     assert not ok and "Deals in filings since" in detail

@@ -870,6 +870,8 @@ def render(
     numbers = {
         "filings": filings,
         "model": model_name,
+        # The model that records the fields (spec 009), "" while none is measured
+        "fields_model": MODELS[field_numbers["model"]][1] if field_numbers else "",
         "rows": sum(len(group["rows"]) for group in groups),
         "deals": len(groups),
         "agree": sum(result["counts"][(label, label)] for label in REFERENCE_LABELS),

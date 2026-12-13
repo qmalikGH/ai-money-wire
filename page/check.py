@@ -143,6 +143,8 @@ FETCHING_TAGS = {
     "foreignobject",
     "feimage",
     "animate",
+    "animatemotion",
+    "animatetransform",
     "set",
 }
 FETCHING_ATTRIBUTES = {
@@ -207,12 +209,15 @@ class Page(HTMLParser):
                 "stroke": None,
                 "dashed": False,
                 "fill": None,
+                "head": None,
             }
         elif self.arrow is not None and tag == "title":
             self.in_title = True
         elif self.arrow is not None and tag == "line":
             self.arrow["stroke"] = attributes.get("stroke")
             self.arrow["dashed"] = "stroke-dasharray" in attributes
+        elif self.arrow is not None and tag == "polygon":
+            self.arrow["head"] = attributes.get("fill")
         elif self.arrow is not None and tag == "text":
             self.arrow["fill"] = attributes.get("fill")
         elif tag == "text" and attributes.get("class") == "name":
@@ -672,6 +677,15 @@ def nothing_fetched(page: Page) -> tuple[bool, str]:
     )
     if "url(" in style.replace(" ", "").lower() or "@import" in style.lower():
         problems.append("an address in the style")
+    # In a picture (SVG), fill, filter, marker-end and the like can fetch too
+    problems += sorted(
+        {
+            f"url( in {name} of <{tag}>"
+            for tag, attributes in page.tags
+            for name, value in attributes.items()
+            if name != "style" and "url(" in (value or "").replace(" ", "").lower()
+        }
+    )
     links = [href or "" for _, href in page.links]
     # A link leads to a page on the web, or to another page of the site or a
     # part of one (spec 013). links_to_parts checks that the part is there
@@ -679,7 +693,7 @@ def nothing_fetched(page: Page) -> tuple[bool, str]:
         f"the link {href!r}"
         for href in links
         if not href.startswith("https://")
-        and href.partition("#")[0] not in ["", *SITE_PAGES]
+        and (not href or href.partition("#")[0] not in ["", *SITE_PAGES])
     ]
     detail = f"{len(page.tags)} tags, {len(links)} links that the visitor clicks"
     return result(problems, detail)
@@ -1096,6 +1110,16 @@ def shown_fields() -> dict[str, bool]:
     }
 
 
+def shown_fields_model() -> str:
+    """The model that records the fields, as the numbers file of the fields
+    names it, or "" while the file has no part for it."""
+    numbers = FIELDS_NUMBERS_PATH.read_text() if FIELDS_NUMBERS_PATH.exists() else ""
+    model_name, _ = fields_model(numbers)
+    if model_name and fields_in_numbers(numbers, model_name) is not None:
+        return model_name
+    return ""
+
+
 # Criterion 6 of spec 010
 
 
@@ -1283,6 +1307,7 @@ def main() -> int:
             shown_fields(),
             len(answers),
             len(expected),
+            shown_fields_model(),
         ),
         ("9 no e-mail address or telephone number", no_contact_details(paths)),
         ("9 no key for the API", no_api_keys(paths)),

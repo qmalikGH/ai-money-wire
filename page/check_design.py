@@ -19,6 +19,8 @@ PAGE_STARTS = "2026-12-01"
 # Spec 013, "Which deals the map shows" and "The colours of the kinds"
 MAP_COMPANIES = 12
 BLUE, ORANGE, SLATE, GREY = "#1D4ED8", "#B4480E", "#475569", "#9AA1AD"
+# The amount of a grey arrow is written darker, so that it can be read
+GREY_TEXT = "#5B6270"
 COLOUR_OF_KIND = {
     "equity": BLUE,
     "debt": BLUE,
@@ -48,13 +50,32 @@ def result(problems: list[str], detail: str) -> tuple[bool, str]:
 
 
 def dollars(amount: Decimal) -> str:
-    """An amount as the page writes it short: $300B, $14.2B, $450M."""
-    for size, letter in ((10**9, "B"), (10**6, "M"), (10**3, "K")):
+    """An amount as the page writes it short: $300B, $14.2B, $450M.
+
+    An amount that rounds to 1000 of a unit is written as 1 of the next one.
+    """
+    units = ((10**9, "B"), (10**6, "M"), (10**3, "K"))
+    for place, (size, letter) in enumerate(units):
         if amount >= size:
             number = amount / size
             text = f"{number:.0f}" if number >= 100 else f"{number:.1f}"
+            if text == "1000" and place > 0:
+                return "$1" + units[place - 1][1]
             return "$" + text.removesuffix(".0") + letter
     return f"${amount:,.0f}"
+
+
+def plain(value: str) -> str:
+    """A value of a list in plain words, as the page writes it."""
+    return value.replace("_", " ")
+
+
+def amount_text(deal: dict) -> str:
+    """The amount of a deal as the title of an arrow writes it."""
+    if deal["amount"] is None:
+        return "no amount stated"
+    start = "up to " if deal["up_to"] else ""
+    return f"{start}{deal['amount']:,} {deal['unit']}"
 
 
 # The deals, as the files give them
@@ -89,6 +110,9 @@ def filing_deals(stored: dict[str, dict], shown: dict[str, bool]) -> list[dict]:
             sides = (filing["filer"], other)
         elif other and shown.get("other_party") and who == "the other party":
             sides = (other, filing["filer"])
+        # A company that pays itself is no flow between two companies
+        if sides[0] == sides[1]:
+            sides = (None, None)
         deals.append(
             {
                 "deal": deal["deal"],
@@ -179,19 +203,46 @@ def expected_map(deals: list[dict]) -> tuple[list[str], list[dict]]:
             label = f"{others[0]['amount']:,} {others[0]['unit']}"
         else:
             label = ""
+        stroke = COLOUR_OF_KIND.get(biggest["kind"].replace(" ", "_"), GREY)
         arrows.append(
             {
                 "href": biggest["href"],
                 "payer": payer,
                 "receiver": receiver,
                 "label": label,
-                "stroke": COLOUR_OF_KIND.get(biggest["kind"].replace(" ", "_"), GREY),
+                "stroke": stroke,
+                # The amount is written in the colour of the line, darker for grey
+                "fill": (GREY_TEXT if stroke == GREY else stroke) if label else None,
                 "dashed": biggest["status"].replace("_", " ") not in FINAL,
                 "lighter": all(deal["listed"] for deal in group),
                 "deals": len(group),
+                "group": sorted(group, key=lambda d: (d["day"], d["deal"])),
+                "total": total,
+                "biggest": biggest,
             }
         )
     return companies, arrows
+
+
+def arrow_title(arrow: dict, names: dict[str, str]) -> str:
+    """What the title of an arrow says: who pays whom, the amount and the days."""
+    start = f"{names[arrow['payer']]} pays {names[arrow['receiver']]}: "
+    group = arrow["group"]
+    if len(group) == 1:
+        deal = group[0]
+        details = [
+            amount_text(deal),
+            deal["day"],
+            plain(deal["kind"]),
+            plain(deal["status"]),
+        ]
+        return start + ", ".join(detail for detail in details if detail)
+    total = f"{arrow['total']:,} USD" if arrow["total"] else "no amount in dollars"
+    return (
+        f"{start}{len(group)} deals, {total} together, {group[0]['day']} to "
+        f"{group[-1]['day']}. The link leads to the largest, of "
+        f"{arrow['biggest']['day']}"
+    )
 
 
 # The lines of the check
@@ -221,8 +272,9 @@ def tiles_match(
 def map_matches(page, deals: list[dict]) -> tuple[bool, str]:
     """Spec 013, criteria 2 and 3: the companies and every arrow of the map.
 
-    Each arrow on the page has the link, the amount, the colour, the line and
-    the lightness that the rule gives it, and the title names who pays whom.
+    Each arrow on the page has the link, the amount, the colours, the line and
+    the lightness that the rule gives it, and the title that the files give it:
+    who pays whom, the amount, the days and the number of deals.
     """
     names = {}
     for row in rows_of(DEALS_DATA / "companies.csv"):
@@ -239,26 +291,27 @@ def map_matches(page, deals: list[dict]) -> tuple[bool, str]:
             a["href"],
             a["label"],
             a["stroke"],
+            a["fill"],
+            a["stroke"],
             a["dashed"],
             a["lighter"],
-            f"{names[a['payer']]} pays {names[a['receiver']]}:",
+            arrow_title(a, names),
         )
         for a in arrows
     }
-    drawn = set()
-    for arrow in page.arrows:
-        title = arrow["title"]
-        start = title[: title.index(":") + 1] if ":" in title else title
-        drawn.add(
-            (
-                arrow["href"],
-                arrow["text"].strip(),
-                arrow["stroke"],
-                arrow["dashed"],
-                arrow["opacity"] is not None,
-                start,
-            )
+    drawn = {
+        (
+            arrow["href"],
+            arrow["text"].strip(),
+            arrow["stroke"],
+            arrow["fill"],
+            arrow["head"],
+            arrow["dashed"],
+            arrow["opacity"] is not None,
+            arrow["title"],
         )
+        for arrow in page.arrows
+    }
     if len(page.arrows) != len(arrows):
         problems.append(
             f"{len(page.arrows)} arrows on the page, {len(arrows)} by the rule"
@@ -301,6 +354,8 @@ def newest_match(page, html: str, deals: list[dict]) -> tuple[bool, str]:
         for deal in wanted
         if f"First filed {deal['day']}{deal['companies']}" not in page.text
     ]
+    if not wanted:
+        return result(problems, "no deals")
     return result(problems, f"{len(wanted)} deals, the newest of {wanted[0]['day']}")
 
 
@@ -333,18 +388,27 @@ def largest_match(html: str, deals: list[dict]) -> tuple[bool, str]:
     problems = (
         [] if found == expected else [f"the page has {found}, the files {expected}"]
     )
+    if not expected:
+        return result(problems, "no bars")
     return result(problems, f"{len(wanted)} bars, the largest {expected[0][2]}")
 
 
-def steps_match(page, filings_read: int, rows: int, deals: int) -> tuple[bool, str]:
-    """Spec 013, item 8: the four steps, with the numbers of the page."""
+def steps_match(
+    page, filings_read: int, rows: int, deals: int, fields_model: str = ""
+) -> tuple[bool, str]:
+    """Spec 013, item 8: the four steps, with the numbers of the page.
+
+    "fields_model" is the model whose fields the page shows, as the numbers
+    file of the fields names it, or "" before one is measured.
+    """
+    recorder = fields_model or "a model"
     parts = [
         (
             "Every filing day, the 8-Ks, 6-Ks and 10-Qs of the day are read from "
             f"the SEC's EDGAR system: {filings_read:,} filings so far."
         ),
         f"{rows:,} filings are labelled “yes” or “borderline”.",
-        "For each of them the model records five fields",
+        f"For each of them {recorder} records five fields",
         (
             "Filings that report the same deal are joined, and each company gets "
             f"one name: {deals:,} deals."
@@ -367,7 +431,13 @@ def left_out(page) -> tuple[bool, str]:
 
 
 def design_results(
-    page, html: str, stored: dict, shown: dict[str, bool], filings_read: int, rows: int
+    page,
+    html: str,
+    stored: dict,
+    shown: dict[str, bool],
+    filings_read: int,
+    rows: int,
+    fields_model: str = "",
 ) -> list[tuple[str, tuple[bool, str]]]:
     deals = filing_deals(stored, shown)
     return [
@@ -377,7 +447,7 @@ def design_results(
         ("013-2 the largest deals", largest_match(html, deals)),
         (
             "013-2 the steps of an entry",
-            steps_match(page, filings_read, rows, len(deals)),
+            steps_match(page, filings_read, rows, len(deals), fields_model),
         ),
         ("013-1 what the mock-up has and the page leaves out", left_out(page)),
     ]

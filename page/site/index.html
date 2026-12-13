@@ -330,7 +330,7 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; padding-bottom: 3
 <li><span class="swatch dashed"></span>Not final</li>
 <li><span class="swatch lighter"></span>Only from the public lists</li>
 </ul>
-<p class="note">The map shows the 12 companies with the most stated dollars, in the deals in filings and the earlier deals together, and every deal between two of them: 20 deals in 13 arrows. Several deals in the same direction share one arrow, which leads to the largest of them. None of them comes from a filing yet: the deals in filings since 2026-12-01 are between smaller companies so far. The table below lists them all. Deals from before 2026-12-01 are in <a href="earlier.html">Earlier deals</a>.</p>
+<p class="note">The map shows the 12 companies with the most stated dollars, in the deals in filings and the earlier deals together, and every deal between two of them: 20 deals in 13 arrows. Several deals in the same direction share one arrow, which leads to the largest of them. None of them comes from a filing yet: none of the deals in filings since 2026-12-01 is between two of these 12 companies. The table below lists them all. Deals from before 2026-12-01 are in <a href="earlier.html">Earlier deals</a>.</p>
 </section>
 <section class="card newest">
 <h2>Newest deals</h2>
@@ -490,7 +490,7 @@ footer { border-top: 1px solid var(--line); padding-top: 16px; padding-bottom: 3
 <ol class="steps">
 <li><strong>Read</strong>Every filing day, the 8-Ks, 6-Ks and 10-Qs of the day are read from the SEC&#x27;s EDGAR system: 3,038 filings so far.</li>
 <li><strong>Label</strong>A language model, Claude Haiku 5.5, labels each filing under a written rule, with a quote that a program finds word for word in the filing: 54 filings are labelled “yes” or “borderline”.</li>
-<li><strong>Record</strong>For each of them the model records five fields, each with a quote of its own: the other party, who pays, the kind of deal, the amount and the status.</li>
+<li><strong>Record</strong>For each of them Claude Sonnet 5.5 records five fields, each with a quote of its own: the other party, who pays, the kind of deal, the amount and the status.</li>
 <li><strong>Join</strong>Filings that report the same deal are joined, and each company gets one name: 52 deals.</li>
 </ol>
 <p class="callout">On a measurement set the model gave the reference label to 320 of 332 filings. A person who labelled 19 rows by hand gave the model&#x27;s label to 17 of them after a second look. Both are explained below.</p>

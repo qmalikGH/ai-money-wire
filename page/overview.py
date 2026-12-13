@@ -108,9 +108,9 @@ def map_note(drawn: dict) -> str:
         text += f"{from_filings} of the {deals} deals come from filings."
     else:
         text += (
-            "None of them comes from a filing yet: the deals in filings since "
-            f"{PAGE_STARTS} are between smaller companies so far. The table "
-            "below lists them all."
+            "None of them comes from a filing yet: none of the deals in filings "
+            f"since {PAGE_STARTS} is between two of these "
+            f"{len(drawn['companies'])} companies. The table below lists them all."
         )
     return text
 
@@ -220,7 +220,10 @@ def largest_part(facts: list[dict]) -> list[str]:
 
 
 def steps_part(numbers: dict) -> list[str]:
-    """The four steps of an entry, each with the numbers the page shows now."""
+    """The four steps of an entry, each with the numbers the page shows now.
+
+    "fields_model" is the name of the model that records the fields, or "".
+    """
     steps = [
         (
             "Read",
@@ -241,9 +244,9 @@ def steps_part(numbers: dict) -> list[str]:
         (
             "Record",
             (
-                "For each of them the model records five fields, each with a quote "
-                "of its own: the other party, who pays, the kind of deal, the "
-                "amount and the status."
+                f"For each of them {numbers['fields_model'] or 'a model'} "
+                "records five fields, each with a quote of its own: the other "
+                "party, who pays, the kind of deal, the amount and the status."
             ),
         ),
         (
