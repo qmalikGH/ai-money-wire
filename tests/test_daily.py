@@ -1048,3 +1048,18 @@ def test_a_commit_of_the_run_that_changed_code_is_found(repository):
     ok, detail = check.run_commits(repository)
     assert not ok
     assert "changed daily/run.py" in detail and "carries another address" in detail
+
+
+def test_the_runs_of_the_backfill_of_spec_011_may_look_back():
+    rows = [
+        {
+            "run": "daily-20261213T123718Z",
+            "started_by": "hand",
+            "first_day": "2026-12-01",
+            "last_day": "2026-12-12",
+        }
+    ]
+    ok, detail = check.windows_as_decided(rows)
+    assert ok and "1 runs of the back-fill" in detail
+    rows[0]["started_by"] = "schedule"
+    assert not check.windows_as_decided(rows)[0]

@@ -23,6 +23,9 @@ PERSON_NUMBERS = f"{REPOSITORY}/blob/main/docs/fresh-sample-numbers.md"
 FIELDS_MEANING = f"{REPOSITORY}/blob/main/docs/fields.md"
 FIELDS_RESULTS = f"{REPOSITORY}/blob/main/docs/fields-and-quality.md"
 FIELDS_NUMBERS = f"{REPOSITORY}/blob/main/docs/fields-numbers.md"
+# The filter of the 10-Q, and what the 6-K and the 10-Q added (spec 011)
+FILTER = f"{REPOSITORY}/blob/main/sources/filter.py"
+SOURCES_RESULTS = f"{REPOSITORY}/blob/main/docs/sources.md"
 
 # The pages of the site. The workflow writes the page of the legal notice when
 # it publishes the site, because the legal notice is kept as a secret.

@@ -19,6 +19,7 @@ from collector.files import (
 )
 from source_check.filings import submission_address
 from source_check.sec_client import SecClient, path_in_cache
+from sources.filter import MAX_CHARACTERS
 
 DAY = "2026-12-01"
 TODAY = date(2026, 12, 6)
@@ -43,7 +44,7 @@ DAILY_INDEX = "\n".join(
         "",
         f"{'Company Name':<62}{'Form Type':<12}{'CIK':<12}{'Date Filed':<12}File Name",
         "-" * 140,
-        index_line("10-Q", "Other Corp", "9", "0000000009-26-000009"),
+        index_line("S-1", "Other Corp", "9", "0000000009-26-000009"),
         index_line("8-K", "Alpha Holdings, Inc.", "1", A),
         index_line("8-K", "Second Filer of Alpha", "7", A),
         index_line("8-K/A", "Beta Corp", "2", B),
@@ -184,7 +185,7 @@ def test_every_8k_and_8ka_of_the_day_once_with_the_first_filer():
 
 def test_a_daily_index_without_an_8k_is_refused():
     with pytest.raises(ValueError):
-        collect.listed_filings(DAY, index_line("10-Q", "Other Corp", "9", A))
+        collect.listed_filings(DAY, index_line("S-1", "Other Corp", "9", A))
 
 
 def test_a_line_without_a_proper_file_name_is_refused():
@@ -197,7 +198,7 @@ def test_a_line_without_a_proper_file_name_is_refused():
 
 
 def test_a_proper_submission_gives_its_cut():
-    docs, reason = collect.check_submission(A, submission(A).decode())
+    docs, reason, _ = collect.check_submission(A, submission(A).decode())
     assert reason == ""
     assert [d.type for d in docs] == ["8-K", "EX-99.1"]
 
@@ -214,14 +215,14 @@ def test_a_proper_submission_gives_its_cut():
     ],
 )
 def test_a_wrong_submission_fails_with_its_reason(body, reason):
-    _, found = collect.check_submission(A, body.decode())
+    _, found, _ = collect.check_submission(A, body.decode())
     assert found == reason
 
 
 def test_a_cut_without_text_fails():
     empty = submission(A).decode().replace("Item 8.01 Other Events.", "")
     empty = empty.replace("Press release.", "")
-    _, reason = collect.check_submission(A, empty)
+    _, reason, _ = collect.check_submission(A, empty)
     assert reason == "the cut holds no text"
 
 
@@ -317,6 +318,7 @@ def test_other_days_of_the_month_stay_as_they_were(run_collector, tmp_path):
         "reason": "",
         "documents": "8-K",
         "characters": "10",
+        "main_characters": "",
     }
     write_rows([other], month_file(tmp_path), FILING_COLUMNS)
     run_collector(sec_answers())
@@ -355,7 +357,7 @@ def test_the_check_reads_the_index_on_its_own_like_the_collector():
 
 def test_a_company_name_that_holds_a_form_is_no_filing_of_that_form():
     # The name of a company may hold "8-K". Only the form before the CIK counts
-    line = index_line("10-Q", "Form 8-K Services Corp", "9", A)
+    line = index_line("S-1", "Form 8-K Services Corp", "9", A)
     assert check.index_accessions(DAY, line) == set()
     with pytest.raises(ValueError):
         collect.listed_filings(DAY, line)
@@ -430,3 +432,152 @@ def test_the_seconds_between_requests_count_within_each_run():
 
     too_fast = log + [request("collect-2", "03.200")]
     assert not check.seconds_within_runs(too_fast)[0]
+
+
+# The 6-K and the 10-Q (spec 011)
+
+D = "0000000006-26-000006"
+Q = "0000000008-26-000008"
+TEN_Q_TEXT = (
+    "</p><p>Part I. Financial Information"
+    "</p><p>We entered into an agreement for AI compute of $9 billion."
+    "</p><p>Revenue was $4.2 billion."
+)
+
+
+def answers_with_new_forms():
+    index = "\n".join(
+        [
+            DAILY_INDEX,
+            index_line("6-K", "Foreign Co", "6", D),
+            index_line("10-Q", "Quarterly Corp", "8", Q),
+        ]
+    )
+    answers = sec_answers()
+    answers[collect.daily_index_address(DAY)] = (200, index.encode("latin-1"))
+    answers[submission_address("6", D)] = (200, submission(D, "6-K"))
+    answers[submission_address("8", Q)] = (
+        200,
+        submission(Q, "10-Q", main_text=TEN_Q_TEXT),
+    )
+    return answers
+
+
+def test_the_6k_and_the_10q_are_listed_with_their_amendments():
+    lines = [
+        index_line("6-K", "Foreign Co", "6", D),
+        index_line("10-Q/A", "Quarterly Corp", "8", Q),
+    ]
+    filings = collect.listed_filings(DAY, "\n".join(lines))
+    assert [(f["accession"], f["form"]) for f in filings] == [
+        (D, "6-K"),
+        (Q, "10-Q/A"),
+    ]
+
+
+def test_a_6k_is_cut_like_an_8k():
+    docs, reason, _ = collect.check_submission(D, submission(D, "6-K").decode(), "6-K")
+    assert reason == ""
+    assert [d.type for d in docs] == ["6-K", "EX-99.1"]
+
+
+def test_a_10q_keeps_only_the_paragraphs_of_the_filter():
+    body = submission(Q, "10-Q", main_text=TEN_Q_TEXT).decode()
+    docs, reason, whole = collect.check_submission(Q, body, "10-Q")
+    assert reason == ""
+    assert [d.type for d in docs] == ["10-Q"]
+    assert docs[0].text == "We entered into an agreement for AI compute of $9 billion."
+    assert whole > len(docs[0].text)
+
+
+def test_a_10q_with_no_paragraph_kept_fails_with_its_reason():
+    body = submission(Q, "10-Q", main_text="Revenue was $4.2 billion.").decode()
+    _, reason, _ = collect.check_submission(Q, body, "10-Q")
+    assert reason == "the filter kept no paragraph"
+
+
+def test_a_main_document_of_another_form_is_refused():
+    _, reason, _ = collect.check_submission(D, submission(D, "8-K").decode(), "6-K")
+    assert reason == "no main document of type 6-K or 6-K/A"
+
+
+def test_the_stored_row_of_a_10q_holds_the_characters_before_the_filter(
+    run_collector, tmp_path
+):
+    row, _ = run_collector(answers_with_new_forms())
+    assert row["listed"] == 5 and row["failed"] == 0
+    stored = {r["accession"]: r for r in read_rows(month_file(tmp_path))}
+    assert stored[Q]["form"] == "10-Q"
+    assert int(stored[Q]["main_characters"]) > int(stored[Q]["characters"])
+    assert stored[D]["main_characters"] == stored[A]["main_characters"] == ""
+
+
+def test_a_day_listed_before_spec_011_is_listed_again(run_collector, tmp_path):
+    run_collector(answers_with_new_forms())
+    # As if the day had been listed with the forms of before
+    (tmp_path / "data" / "listed-days.csv").write_text(
+        "day,forms\n2026-12-01,8-K 8-K/A\n"
+    )
+    row, asked = run_collector(answers_with_new_forms())
+    # The listing is fetched anew. The daily index comes from the cache
+    assert asked == [collect.listing_address(DAY)]
+    assert row["fetched"] == 0 and row["listed"] == 5
+    assert read_rows(tmp_path / "data" / "listed-days.csv") == [
+        {"day": DAY, "forms": "8-K 8-K/A 6-K 6-K/A 10-Q 10-Q/A"}
+    ]
+
+
+def test_the_check_counts_the_forms_the_day_was_listed_with():
+    index = "\n".join(
+        [
+            index_line("8-K", "Alpha", "1", A),
+            index_line("6-K", "Foreign Co", "6", D),
+        ]
+    )
+    assert check.index_accessions(DAY, index) == {A}
+    assert check.index_accessions(DAY, index, collect.FORMS) == {A, D}
+    ok, detail = check.day_matches_index(DAY, [A], index, collect.FORMS)
+    assert not ok and "1 missing" in detail
+
+
+def test_a_notice_that_a_10q_comes_late_is_not_a_10q():
+    lines = [
+        index_line("NT 10-Q", "Late Corp", "7", A),
+        index_line("10-Q", "Quarterly Corp", "8", Q),
+    ]
+    filings = collect.listed_filings(DAY, "\n".join(lines))
+    assert [(f["accession"], f["form"], f["company"]) for f in filings] == [
+        (Q, "10-Q", "Quarterly Corp")
+    ]
+    assert check.index_accessions(DAY, "\n".join(lines), collect.FORMS) == {Q}
+
+
+# A 6-K longer than the filter's limit: a half year of statements and one deal
+LONG_6K_TEXT = "</p><p>Revenue was $4.2 billion." * 3_000 + (
+    "</p><p>We entered into an agreement for AI compute of $9 billion."
+)
+
+
+def test_a_long_6k_keeps_only_the_paragraphs_of_the_filter():
+    body = submission(D, "6-K", main_text=LONG_6K_TEXT).decode()
+    docs, reason, whole = collect.check_submission(D, body, "6-K")
+    assert reason == ""
+    assert [d.type for d in docs] == ["6-K", "EX-99.1"]
+    assert "We entered into an agreement for AI compute of $9 billion." in docs[0].text
+    assert sum(len(d.text) for d in docs) <= MAX_CHARACTERS
+    assert whole > MAX_CHARACTERS
+
+
+def test_a_short_6k_is_read_whole_and_holds_no_characters_before_a_filter():
+    docs, reason, whole = collect.check_submission(
+        D, submission(D, "6-K").decode(), "6-K"
+    )
+    assert reason == "" and whole == 0
+    assert "Item 8.01 Other Events." in docs[0].text
+
+
+def test_a_long_6k_with_no_paragraph_kept_fails_with_its_reason():
+    text = "</p><p>Revenue was $4.2 billion." * 3_000
+    body = submission(D, "6-K", main_text=text).decode()
+    _, reason, whole = collect.check_submission(D, body, "6-K")
+    assert reason == "the filter kept no paragraph" and whole > MAX_CHARACTERS

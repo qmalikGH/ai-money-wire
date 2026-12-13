@@ -22,3 +22,27 @@ collect-20261212T213207Z,2026-12-05,0,0,0,1,"the SEC has no daily index for this
 collect-20261212T213208Z,2026-12-06,0,0,0,0,"the SEC has no daily index for this day: no filing day, or not out yet"
 collect-20261212T222418Z,2026-12-05,0,0,0,1,"the SEC has no daily index for this day: no filing day, or not out yet"
 collect-20261212T222419Z,2026-12-06,0,0,0,0,"the SEC has no daily index for this day: no filing day, or not out yet"
+collect-20261213T123719Z,2026-12-01,390,172,2,176,the next run fetches the failed ones again
+collect-20261213T124343Z,2026-12-02,276,111,1,113,the next run fetches the failed ones again
+collect-20261213T124907Z,2026-12-03,369,149,1,151,the next run fetches the failed ones again
+collect-20261213T125529Z,2026-12-04,327,121,3,125,the next run fetches the failed ones again
+collect-20261213T130036Z,2026-12-05,0,0,0,0,"the SEC has no daily index for this day: no filing day, or not out yet"
+collect-20261213T130038Z,2026-12-06,0,0,0,0,"the SEC has no daily index for this day: no filing day, or not out yet"
+collect-20261213T130039Z,2026-12-07,343,124,2,127,the next run fetches the failed ones again
+collect-20261213T130600Z,2026-12-08,352,122,0,123,all fetched
+collect-20261213T131113Z,2026-12-09,327,127,0,128,all fetched
+collect-20261213T131616Z,2026-12-10,349,129,2,132,the next run fetches the failed ones again
+collect-20261213T132148Z,2026-12-11,328,118,4,123,the next run fetches the failed ones again
+collect-20261213T132617Z,2026-12-12,0,0,0,0,"the SEC has no daily index for this day: no filing day, or not out yet"
+collect-20261213T133736Z,2026-12-01,390,0,0,5,all fetched
+collect-20261213T133744Z,2026-12-02,276,1,0,3,all fetched
+collect-20261213T133953Z,2026-12-03,368,0,0,2,all fetched
+collect-20261213T133957Z,2026-12-04,326,0,0,3,all fetched
+collect-20261213T134002Z,2026-12-05,0,0,0,0,"the SEC has no daily index for this day: no filing day, or not out yet"
+collect-20261213T134003Z,2026-12-06,0,0,0,0,"the SEC has no daily index for this day: no filing day, or not out yet"
+collect-20261213T134004Z,2026-12-07,342,0,0,1,all fetched
+collect-20261213T134005Z,2026-12-08,352,0,0,1,all fetched
+collect-20261213T134007Z,2026-12-09,327,0,0,1,all fetched
+collect-20261213T134009Z,2026-12-10,348,1,0,2,all fetched
+collect-20261213T134145Z,2026-12-11,325,0,0,1,all fetched
+collect-20261213T134146Z,2026-12-12,0,0,0,0,"the SEC has no daily index for this day: no filing day, or not out yet"

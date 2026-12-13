@@ -1,0 +1,44 @@
+accession,label,note
+0000919574-26-008315,no,Quarterly results; AI tools only as part of the business
+0000929638-26-004588,no,A share repurchase; AI only in the description of the business
+0000947871-26-001078,no,"The purchase of a photonics company whose products serve AI infrastructure; AI is the market of the company bought, a strategy and no stated purpose"
+0001045810-26-000101,yes,"Quarterly report; among others, credit support guarantees of up to $105 billion with SB Energy for the data centre leases of an OpenAI affiliate, and a $6.6 billion license agreement with Poolside"
+0001062993-26-006486,no,A partnership to build electric buses; AI only as a later plan of the partner
+0001104659-26-133029,no,"Quarterly results; an investment by Geely in a battery swapping business, AI only in the description of the company"
+0001104659-26-133082,no,Quarterly results and a share repurchase of a company that builds AI agents; no agreement with money or capacity for AI
+0001104659-26-133369,no,Results of a shareholder meeting; AI only in the description of the company
+0001104659-26-134558,no,"A mining report; ""data centre"" names a conservation registry"
+0001104659-26-134772,borderline,"State aid for three hyperscale data centres of the Google Cloud partnership; the data centres are for cloud and AI services, so AI as the purpose is unclear"
+0001104659-26-134791,no,Monthly return on movements in securities; AI only in the company name
+0001104659-26-135410,borderline,"A $1.4 million contract with a large AI company, described but not named, for transport of workers to an AI data centre campus; the money pays for transport, so AI as its purpose is unclear"
+0001104659-26-136192,no,A proxy fight letter; the AI matches stand in the code of an attached PDF
+0001178913-26-005512,no,Shareholders approve a merger; AI only in the description of the other company
+0001193125-26-483827,no,Quarterly report; the purchase of two data storage companies; the purchase of a company is no AI purpose
+0001193125-26-485187,no,"Quarterly report; an office lease, a credit facility and an earlier investment by KKR; AI only in the description of the business"
+0001193125-26-485872,no,Results of a year; no agreement with money or capacity for AI
+0001193125-26-491062,no,Quarterly report; the purchase of a research company and a services agreement with it; AI only as a department
+0001193125-26-491519,borderline,"Quarterly results; a strategic agreement with Tencent Cloud on AI applications and cloud services, with no payment or capacity stated"
+0001193125-26-493236,no,"Quarterly report; funding under an R&D services agreement with Google whose purpose the kept text does not state, and hosting purchases; AI only in the plans of the company"
+0001213900-26-126000,no,A collaboration to offer AI-powered geological services; no money or capacity stated
+0001213900-26-126195,no,"The purchase of a company for shares; that company hosts servers and develops an AI platform, which describes the company and states no purpose of the money"
+0001213900-26-126260,no,"A listing document; a stake in a compliance startup to build an AI-powered product, the purchase of a company that uses AI"
+0001213900-26-128969,no,An investment in a travel operator described as AI-native: the purchase of a stake in a company that uses AI
+0001213900-26-128976,no,Statements of a half year with bank loans and factoring; no AI purpose
+0001261333-26-000112,no,"Quarterly report; a minimum commitment with a public cloud provider for its services in general, AI only in the description of the business"
+0001437749-26-038491,borderline,"Quarterly report; GPU server systems contributed for preferred shares and leased out; GPUs without AI stated as the purpose of that agreement, the other party not named in the kept text"
+0001493152-26-054725,no,"Quarterly results; GPU hosting for customers who are not named, no agreement with a specific party"
+0001493152-26-054911,no,"The purchase of a company that makes sensors and AI algorithms, paid in shares and notes; the purchase of a company that uses AI"
+0001493152-26-054915,no,A product of the company reaches a new channel; no agreement with money or capacity
+0001493152-26-055609,no,The launch of a quantum security product; no agreement with money or capacity
+0001493152-26-055842,no,"A joint venture to sell an AI-powered hospital robot platform; the money is for the rollout of a product, not for AI compute, chips or models"
+0001493152-26-056395,no,Statements of a half year; AI only in the description of the business and its costs
+0001628280-26-076478,no,"Quarterly report; the purchase of a company with awards to its employees, AI only in risks and descriptions"
+0001628280-26-076611,no,"Agreements of a separation from International Paper, among them a supply agreement for containerboard; AI only in the risks"
+0001628280-26-076748,no,"Quarterly report; the purchase of a photonics company, an offering agreement; AI only as the market"
+0001628280-26-078648,no,"Quarterly report; a credit line for general purposes, AI only in the description of the business"
+0001640147-26-000051,yes,"Quarterly report; an amended agreement with an AI service provider to support its AI products, with a minimum purchase commitment of $390 million"
+0001668438-26-000016,no,A joint venture for the electrification of airports and ports; AI only in later phases
+0001817358-26-000162,no,Quarterly report; a credit facility and share repurchases for general purposes
+0001929980-26-000616,no,"The purchase of a company whose apps use AI, paid in shares; the purchase of a company that uses AI"
+0001929980-26-000624,no,A meeting notice on the purchase of a company whose apps use AI; the purchase of a company that uses AI
+0002030781-26-000023,no,"Quarterly report; a purchase commitment with a cloud storage provider and the purchase of security companies, no AI purpose"

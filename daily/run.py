@@ -59,11 +59,11 @@ from dataclasses import dataclass
 from datetime import UTC, date, datetime, timedelta
 from pathlib import Path
 
-from collector.collect import collect_day, listing_address
+from collector.collect import collect_day, is_complete, listing_address
 from collector.files import CACHE_FOLDER as COLLECTOR_CACHE_FOLDER
 from collector.files import DATA_FOLDER as COLLECTOR_DATA_FOLDER
+from collector.files import LISTED_DAYS_NAME, month_path
 from collector.files import RUN_LOG_NAME as COLLECTOR_RUN_LOG_NAME
-from collector.files import month_path
 from collector.files import sec_client as collector_client
 from daily.files import (
     BROKE_OFF,
@@ -89,6 +89,7 @@ from extraction.files import (
     MONTHLY_BUDGET,
     NAME_CHECK_LOG_NAME,
     RUN_LOG_NAME,
+    answer_cost,
     answers_path,
     append_row,
     checksum,
@@ -220,14 +221,15 @@ def waiting_days(parts: Parts) -> list[str]:
 
 
 def is_collected(day: str, parts: Parts) -> bool:
-    """True if the day has filings and each is stored as fetched.
+    """True if the day was listed with the Collector's forms and each filing is fetched.
 
     A day without filings is asked for in every run: it may be a Saturday,
-    or a day whose index is not out yet. The SEC's listing tells which.
+    or a day whose index is not out yet. The SEC's listing tells which. A day
+    listed before spec 011 holds only 8-Ks and is collected again.
     """
     rows = read_rows(month_path(day, parts.collector_data))
     of_day = [row for row in rows if row["day"] == day]
-    return bool(of_day) and all(row["status"] == "fetched" for row in of_day)
+    return is_complete(day, of_day, parts.collector_data)
 
 
 def waits_for_answers(day: str, parts: Parts) -> bool:
@@ -395,10 +397,12 @@ def ask_for_fields(now: datetime, parts: Parts) -> tuple[str, str]:
 
 
 def data_files(parts: Parts) -> list[Path]:
-    """The filings, the answers and fields for filing days, and what rebuild writes."""
+    """The filings, the days listed, the answers and fields for filing days, and
+    what rebuild writes."""
     return sorted(
         [
             *parts.collector_data.glob("filings-*.csv"),
+            *parts.collector_data.glob(LISTED_DAYS_NAME),
             *parts.extraction_data.glob("answers-????-??.csv"),
             *parts.fields_data.glob("fields-????-??.csv"),
             *(path for path in parts.built if path.exists()),
@@ -481,15 +485,75 @@ def counts(sizes_before: dict[Path, int], shown_before: int, parts: Parts) -> di
     }
 
 
+# The forms of the columns cost_8k, cost_6k and cost_10q (spec 011)
+COST_COLUMNS = {
+    "8-K": "cost_8k",
+    "8-K/A": "cost_8k",
+    "6-K": "cost_6k",
+    "6-K/A": "cost_6k",
+    "10-Q": "cost_10q",
+    "10-Q/A": "cost_10q",
+}
+
+
+def stored_answers(parts: Parts) -> set[tuple]:
+    """Every stored answer and every stored row of fields, each as a tuple."""
+    return {
+        (path.name, *row.values())
+        for pattern, folder in (
+            ("answers-????-??.csv", parts.extraction_data),
+            ("fields-????-??.csv", parts.fields_data),
+        )
+        for path in folder.glob(pattern)
+        for row in read_rows(path)
+    }
+
+
+def cost_by_form(answers_before: set[tuple], parts: Parts) -> dict:
+    """Dollars for the labels and fields stored in this run, by the form of the filing.
+
+    An answer for a label was asked in a batch, fields one at a time (spec 009).
+    """
+    forms = {
+        row["accession"]: row["form"]
+        for path in parts.collector_data.glob("filings-*.csv")
+        for row in read_rows(path)
+    }
+    cost = dict.fromkeys(COST_COLUMNS.values(), 0.0)
+    for pattern, folder, batch in (
+        ("answers-????-??.csv", parts.extraction_data, True),
+        ("fields-????-??.csv", parts.fields_data, False),
+    ):
+        for path in folder.glob(pattern):
+            for row in read_rows(path):
+                if (path.name, *row.values()) in answers_before:
+                    continue
+                column = COST_COLUMNS.get(forms.get(row["accession"], ""))
+                if column and row["tokens_in"]:
+                    cost[column] += answer_cost(
+                        row["model"],
+                        int(row["tokens_in"]),
+                        int(row["tokens_out"]),
+                        batch,
+                    )
+    return {column: round(dollars, 4) for column, dollars in cost.items()}
+
+
 def rests(runs: list[dict]) -> bool:
     """True if the run before failed a check, broke off, or rested itself."""
     return bool(runs) and runs[-1]["outcome"] in STOPS_THE_SCHEDULE
 
 
-def daily_run(started_by: str, now: datetime, parts: Parts) -> dict:
-    """One run. Returns the row it added to its log."""
+def daily_run(
+    started_by: str, now: datetime, parts: Parts, days: list[str] | None = None
+) -> dict:
+    """One run. Returns the row it added to its log.
+
+    The days are the window of the run, unless they are given: the back-fill
+    of spec 011 (sources/backfill.py) gives the days from 2026-12-01 on.
+    """
     runs = read_rows(parts.run_log)
-    days = window(now.date())
+    days = window(now.date()) if days is None else days
     row = {
         "run": f"daily-{now:%Y%m%dT%H%M%SZ}",
         "started_by": started_by,
@@ -501,6 +565,9 @@ def daily_run(started_by: str, now: datetime, parts: Parts) -> dict:
         "failed": 0,
         "sec_requests": 0,
         "cost": 0,
+        "cost_8k": 0,
+        "cost_6k": 0,
+        "cost_10q": 0,
         "outcome": "",
         "note": "",
     }
@@ -514,6 +581,7 @@ def daily_run(started_by: str, now: datetime, parts: Parts) -> dict:
 
     data, notes = remember(data_files(parts)), remember(pending_notes(parts))
     sizes_before, shown_before = log_sizes(parts), shown_rows(parts)
+    answers_before = stored_answers(parts)
     try:
         outcome, note = handle_days(days, now, parts, notes)
         if not outcome and not note:
@@ -521,6 +589,7 @@ def daily_run(started_by: str, now: datetime, parts: Parts) -> dict:
         done = counts(sizes_before, shown_before, parts)
         with_fields = done.pop("fields")
         row.update(done, note=note)
+        row.update(cost_by_form(answers_before, parts))
         if outcome:
             row["outcome"] = outcome
         elif waiting_days(parts):

@@ -49,7 +49,7 @@ from extraction.service import (
     request_params,
 )
 from fields.files import CACHE_FOLDER, DATA_FOLDER, RUN_LOG_NAME, sec_client
-from fields.sets import FIRST_DAY, LAST_DAY
+from fields.sets import FIRST_DAY, LAST_DAY, MEASURED_FORMS
 from labelled_set.fetch import holds_ai_word
 from source_check.sec_client import (
     ContactStringMissing,
@@ -102,7 +102,12 @@ def answers_no(
             and answer["status"] == "answered"
             and answer["label"] == "no"
         )
-        if filing and is_no and FIRST_DAY <= filing["day"] <= LAST_DAY:
+        if (
+            filing
+            and is_no
+            and FIRST_DAY <= filing["day"] <= LAST_DAY
+            and filing.get("form", "8-K") in MEASURED_FORMS
+        ):
             rows.append({**filing, "tokens_in_first": answer["tokens_in"]})
     return sorted(rows, key=lambda row: row["accession"])
 

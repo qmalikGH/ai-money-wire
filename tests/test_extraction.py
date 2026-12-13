@@ -410,7 +410,10 @@ def test_the_measurement_set_leaves_out_the_examples_of_the_rule(world):
 
 def test_a_day_holds_its_fetched_filings_in_accession_order(world):
     filings = answer.day_filings(DAY, world / "collector")
-    assert filings == [{"accession": A, "cik": "1"}, {"accession": B, "cik": "2"}]
+    assert filings == [
+        {"accession": A, "cik": "1", "form": "8-K"},
+        {"accession": B, "cik": "2", "form": "8-K"},
+    ]
 
 
 # A run

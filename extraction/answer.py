@@ -158,7 +158,7 @@ def day_filings(day: str, collector_folder: Path = COLLECTOR_DATA_FOLDER) -> lis
     rows = read_rows(month_path(day, collector_folder))
     return sorted(
         (
-            {"accession": row["accession"], "cik": row["cik"]}
+            {"accession": row["accession"], "cik": row["cik"], "form": row["form"]}
             for row in rows
             if row["day"] == day and row["status"] == "fetched"
         ),
@@ -261,8 +261,10 @@ def cut_of(
     if response.status != 200:
         status = "no answer" if response.status is None else f"status {response.status}"
         return [], f"filing not fetched: {status}"
-    docs, reason = check_submission(
-        accession, response.body.decode("utf-8", errors="replace")
+    docs, reason, _ = check_submission(
+        accession,
+        response.body.decode("utf-8", errors="replace"),
+        filing.get("form", "8-K"),
     )
     # The complete submission holds every exhibit and picture, often megabytes.
     path_in_cache(address, client.cache_folder).unlink(missing_ok=True)

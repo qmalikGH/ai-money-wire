@@ -52,12 +52,14 @@ from page.frame import (
     FIELDS_MEANING,
     FIELDS_NUMBERS,
     FIELDS_RESULTS,
+    FILTER,
     METHOD,
     NAME,
     NUMBERS,
     PERSON_NUMBERS,
     PERSON_RESULTS,
     RULE,
+    SOURCES_RESULTS,
     document,
     footer_part,
     link,
@@ -74,6 +76,8 @@ EARLIER_PATH = FOLDER / "site" / EARLIER_PAGE
 
 # The answers the table shows, in this order within a filing day (spec 005)
 SHOWN_LABELS = ("yes", "borderline")
+# The forms the page counts, each with its amendment (spec 011)
+FORMS_READ = ("8-K", "6-K", "10-Q")
 # The columns of the accuracy table, as in docs/extraction-numbers.md
 ANSWER_COLUMNS = ("yes", "borderline", "no", "failed")
 REFERENCE_LABELS = ("yes", "borderline", "no")
@@ -394,10 +398,14 @@ def accuracy(measurement: dict, model: str) -> dict:
 def intro_part(model_name: str, check: dict) -> list[str]:
     return [
         (
-            "<p>Every 8-K and 8-K/A that US companies filed with the SEC on the filing "
-            f"days below was read by a language model, {escape(model_name)}. It "
-            f"labelled each filing under a {link(RULE, 'written rule')}: does the "
-            "filing report an AI deal?</p>"
+            "<p>Every 8-K, 6-K and 10-Q that companies filed with the SEC on the "
+            "filing days below, each with its amendments, was read by a language "
+            f"model, {escape(model_name)}. These are the current reports of US "
+            "companies (8-K) and of foreign companies (6-K), and the quarterly "
+            "reports (10-Q). Of a 10-Q it read only the paragraphs that name an agreement "
+            "and an amount or an AI word, the ones a "
+            f"{link(FILTER, 'filter')} keeps. It labelled each filing under a "
+            f"{link(RULE, 'written rule')}: does the filing report an AI deal?</p>"
         ),
         "<ul>",
         (
@@ -512,7 +520,25 @@ def rows_part(rows: list[dict], with_fields: bool = False) -> list[str]:
     return lines
 
 
-def counts_part(counts: list[dict]) -> list[str]:
+def forms_read(answers: list[dict], filings: dict[str, dict]) -> dict[str, int]:
+    """The filings with an answer, by form. An amendment counts with its form."""
+    forms = Counter(
+        filings[row["accession"]]["form"].removesuffix("/A") for row in answers
+    )
+    return {form: forms[form] for form in FORMS_READ}
+
+
+def forms_line(forms: dict[str, int]) -> str:
+    """For example "Of the 3,000 filings read, 2,000 are 8-Ks, 800 6-Ks and 200 10-Qs."."""
+    total = sum(forms.values())
+    return (
+        f"<p>Of the {total:,} filings read, {forms['8-K']:,} are 8-Ks, "
+        f"{forms['6-K']:,} 6-Ks and {forms['10-Q']:,} 10-Qs, each with its "
+        "amendments.</p>"
+    )
+
+
+def counts_part(counts: list[dict], forms: dict[str, int] | None = None) -> list[str]:
     lines = [
         "<h2>Filings read per filing day</h2>",
         '<div class="scroll">',
@@ -531,6 +557,8 @@ def counts_part(counts: list[dict]) -> list[str]:
         )
         lines.append(f'<tr><td class="day">{escape(count["day"])}</td>{cells}</tr>')
     lines += ["</tbody>", "</table>", "</div>"]
+    if forms is not None:
+        lines.append(forms_line(forms))
     return lines
 
 
@@ -570,6 +598,12 @@ def accuracy_part(result: dict, model_name: str) -> list[str]:
         (
             f'<p>Quotes of a "yes" or "borderline" found word for word: '
             f"{result['found']} of {result['quoted']} ({share}).</p>"
+        ),
+        (
+            "<p>All filings of the measurement set are 8-Ks. On 6-Ks and 10-Qs the "
+            "model was not measured. Claude read the 6-Ks and 10-Qs that it labelled "
+            '"yes" or "borderline" in December 2026: see '
+            f"{link(SOURCES_RESULTS, 'what the 6-K and the 10-Q added')}.</p>"
         ),
         (
             "<p>Not measured: how well the model does on small deals, because most "
@@ -751,6 +785,7 @@ def render(
     field_numbers: dict | None = None,
     in_part: int = 0,
     missed: dict | None = None,
+    forms: dict[str, int] | None = None,
 ) -> str:
     body = [
         "<header>",
@@ -762,7 +797,7 @@ def render(
         *earlier_part(),
         *run_part(run_time, [count["day"] for count in counts], starts),
         *rows_part(rows, with_fields=field_numbers is not None),
-        *counts_part(counts),
+        *counts_part(counts, forms),
         *accuracy_part(result, model_name),
         *person_part(check),
         *(fields_part(field_numbers, in_part) if field_numbers else []),
@@ -812,6 +847,7 @@ def build_page(
         field_numbers,
         read_in_part(answers, fields),
         missed_deals(answers, filings, Path(fields_folder)),
+        forms_read(answers, filings),
     )
 
 

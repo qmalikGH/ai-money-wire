@@ -15,6 +15,8 @@ The criteria that are not here: 3, 5, 8, 9 and 13 are checked by the tests,
 11 and 12 by `python -m page.check`, 15 and 16 after the merge.
 """
 
+import csv
+import io
 import sys
 from datetime import date, datetime
 from itertools import pairwise
@@ -115,6 +117,25 @@ def sets_before_numbers(root: Path) -> tuple[bool | None, str]:
 # Criterion 2
 
 
+def as_before(root: Path, commit: str, path: str, of_days) -> list[str]:
+    """The rows of the days as they stand now, with the columns the file had at
+    the commit, and only the filings it held then.
+
+    Spec 011 added a column to the files of filings, and the 6-Ks and 10-Qs of
+    these days. Neither changes a row that was there.
+    """
+    old = git(root, "show", f"{commit}:{path}").splitlines()
+    header = old[0].split(",")
+    held = {line.split(",")[1] for line in of_days(old[1:])}
+    with (root / path).open(newline="") as file:
+        rows = [row for row in csv.DictReader(file) if row["accession"] in held]
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    for row in rows:
+        writer.writerow([row[column] for column in header])
+    return of_days(out.getvalue().splitlines())
+
+
 def sample_days_untouched(root: Path) -> tuple[bool | None, str]:
     """No row of the four days of the sample changed in the filings or the answers."""
     if not history_is_here(root):
@@ -128,8 +149,15 @@ def sample_days_untouched(root: Path) -> tuple[bool | None, str]:
     answers_of_sample = [line for line in answers_before if line.startswith(accessions)]
 
     problems = []
-    filings_now = csv_rows((root / FILINGS).read_text())
-    if [line for line in filings_now if line.startswith(SAMPLE_DAYS)] != of_sample:
+    # Spec 011 added a column and the 6-Ks and 10-Qs of these days: the rows
+    # that were there are compared on the columns they had
+    filings_now = as_before(
+        root,
+        BEFORE_PACKAGE,
+        FILINGS,
+        lambda lines: [line for line in lines if line.startswith(SAMPLE_DAYS)],
+    )
+    if filings_now != of_sample:
         problems.append("a filing of these days changed")
     answers_now = csv_rows((root / ANSWERS).read_text())
     if [
@@ -143,16 +171,30 @@ def sample_days_untouched(root: Path) -> tuple[bool | None, str]:
     return result(problems, detail)
 
 
+# The back-fill of spec 011 read the 6-Ks and 10-Qs from this day on, by hand
+BACKFILL_FIRST_DAY = "2026-12-01"
+
+
 def windows_as_decided(daily_runs: list[dict]) -> tuple[bool, str]:
-    """Every run looked at seven days at most, and at none before FIRST_DAY."""
+    """Every run looked at seven days at most, and at none before FIRST_DAY.
+    The runs of the back-fill of spec 011 are not counted."""
     problems = []
+    backfill = [
+        row
+        for row in daily_runs
+        if row.get("started_by") == "hand" and row["first_day"] == BACKFILL_FIRST_DAY
+    ]
     for row in daily_runs:
-        if not row["first_day"]:
+        if not row["first_day"] or row in backfill:
             continue
         first, last = (date.fromisoformat(row[c]) for c in ("first_day", "last_day"))
         if row["first_day"] < FIRST_DAY or not 0 <= (last - first).days < WINDOW_DAYS:
             problems.append(f"{row['run']}: {row['first_day']} to {row['last_day']}")
-    return result(problems, f"{len(daily_runs)} runs, none before {FIRST_DAY}")
+    return result(
+        problems,
+        f"{len(daily_runs)} runs, none before {FIRST_DAY}, apart from the "
+        f"{len(backfill)} runs of the back-fill of spec 011",
+    )
 
 
 # Criterion 4
@@ -270,7 +312,13 @@ def rehearsal_complete(
     } | failed
     problems, total, failed_here = [], 0, 0
     for day in REHEARSAL_DAYS:
-        of_day = [row for row in filings if row["day"] == day]
+        # The rehearsal collected the 8-Ks. The 6-Ks and 10-Qs of these days
+        # came with spec 011
+        of_day = [
+            row
+            for row in filings
+            if row["day"] == day and row.get("form", "8-K") in ("8-K", "8-K/A")
+        ]
         total += len(of_day)
         failed_here += sum(row["accession"] in failed for row in of_day)
         not_fetched = sum(row["status"] != "fetched" for row in of_day)

@@ -13,6 +13,7 @@ extraction/cache
 fresh_sample/cache
 fields/cache
 earlier/cache
+sources/cache
 
 # Python environment and tool caches
 .venv/

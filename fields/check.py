@@ -33,7 +33,7 @@ from pathlib import Path
 
 from collector.check import seconds_within_runs
 from collector.files import read_rows
-from daily.check import csv_rows, log_holds_no_quote
+from daily.check import as_before, csv_rows, log_holds_no_quote
 from extraction.answer import READ_IN_PART
 from extraction.check import ending, exit_code
 from extraction.files import DATA_FOLDER as EXTRACTION_DATA_FOLDER
@@ -490,7 +490,7 @@ def earlier_rows_untouched(root: Path) -> tuple[bool | None, str]:
 
     answers_before = of_filings(csv_rows(git(root, "show", f"{before}:{ANSWERS}")))
     problems = []
-    if of_days(csv_rows((root / FILINGS).read_text())) != filings_before:
+    if as_before(root, before, FILINGS, of_days) != filings_before:
         problems.append("a filing of these days changed")
     if of_filings(csv_rows((root / ANSWERS).read_text())) != answers_before:
         problems.append("an answer of these days changed")
