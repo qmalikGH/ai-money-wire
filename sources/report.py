@@ -364,7 +364,7 @@ def reading_part(reading: list[dict], claude: dict[str, dict]) -> list[str]:
             for r in rows
         )
         lines += [
-            f"### {group.capitalize()}",
+            f"### {group[0].upper()}{group[1:]}",
             "",
             f"Claude gives the model's label to {same} of {len(rows)}.",
             "",
