@@ -21,6 +21,8 @@ What Claude found, without a request to the SEC and without the model:
 | On the free plan Supabase pauses a project that shows little activity over seven days. It sends a warning by e-mail about a week before, and a paused project can be resumed in the dashboard within 90 days. A database above 500 MB can only be read. Backups cannot be downloaded on the free plan | Supabase's documentation, read through the Supabase connector on 2026-12-13 |
 | Supabase's old keys (`anon`, `service_role`) work until the end of 2026. The new keys are publishable keys and secret keys (`sb_secret_…`), sent in the header `apikey`, and a project can have several of each. A table without Row Level Security can be read and changed with the publishable key | the same |
 | Q's Supabase account has no project for AI Money Wire yet | the Supabase connector |
+| The 19 files hold no e-mail address, and the request logs have no column for the contact string. Quotes and the other party's name pass the check for names before they are stored. So the database gets the same data the public repository holds today: facts about companies, no personal data | the files, `CLAUDE.md` ("Personal data") |
+| A project in a specific EU region, such as Frankfurt, keeps its database in that region. The general choice "Europe" also includes London and Zurich. Supabase offers a data processing agreement (DPA) for personal data | Supabase's documentation ("GDPR compliance and Supabase") |
 | No page and no link of the page names one of the 19 files. Nine documents name them, 25 times in all | `page/site/`, `docs/` |
 | On 2026-12-13, the first day of T12, GitHub's schedule started neither the run of 07:23 nor that of 13:23 UTC. If T12 fails, the timer Q chose on 2026-12-06 would live in this same Supabase project, in a package of its own | GitHub's list of runs of the workflow "Daily run" |
 
@@ -41,7 +43,7 @@ What it makes possible next: package 015 (the design) reads from the database. L
 5. **The programs.** The Collector, the answer program, the check for names, the fields, the deals, the request log of the SEC client, the daily run, the numbers file, the page and the check programs read and write the tables. The 19 files leave the repository. Programs of closed packages that read one of them read its table.
 6. **The daily run** takes a lock in the database before it writes, and frees it at its end. After a failed check it puts the tables back as they were before the run, as it does with the files today. The logs stay. After each run it writes the copy and commits it with the page.
 7. **The copy** `data/`: one CSV file per table with every row, written by the daily run after each run.
-8. **The check** `python -m database.check`: the tables against the migrations, Row Level Security, the load, the copy against the database, and no key in the repository.
+8. **The check** `python -m database.check`: the tables against the migrations, Row Level Security, the load, the copy against the database, no key in the repository, and no contact string or e-mail address in a table.
 9. **The documents.** `docs/database.md`: what moved, the load and the checks. `CLAUDE.md`, `README.md`, `docs/roadmap.md`, `docs/walkthrough.md`, `docs/schedule.md` and `.env.example` say where the data lie. A link to one of the 19 files points to it at its last commit.
 
 The tables, and the files they replace:
@@ -72,7 +74,8 @@ The tables, and the files they replace:
 - Any change to the page. Q's points on the design (plain, a copy of existing maps, the small companies) are package 015
 - Any change to the data, the labels, the fields, the deals or the rules
 - The closed measurements of packages 001 to 013 and their request logs. They stay files next to their documents. Their request logs are older than the 24 hours the SEC client remembers
-- A visitor or the page asking the database, an interface for visitors, a search or a filter
+- A visitor or the page asking the database, an interface for visitors, a search or a filter. The page keeps fetching nothing, so no visitor's address reaches Supabase, and the privacy notice stays as it is
+- Any personal data in the database. A later package that wants some says in its spec which data, why, where and until when, as `CLAUDE.md` asks
 - The full text of a filing in the database. The caches stay as they are
 - The timer in Supabase. It comes only if T12 fails, in a package of its own
 - A paid plan, and backups beyond the copy
@@ -95,6 +98,7 @@ The tables, and the files they replace:
 13. Supabase costs 0 dollars. The load sends no request to the SEC and asks no model. The rehearsal spends only from the daily run's budget.
 14. The tests and the linter pass.
 15. `CLAUDE.md`, `README.md` and `docs/walkthrough.md` name the database as the place of the data. No document links to one of the 19 files on `main`, only to the file at a commit.
+16. No table holds the SEC contact string or anything that looks like an e-mail address. `database.check` searches every value of every table for both. No program that writes to the database receives the secret `LEGAL_NOTICE`.
 
 ## How to check
 
@@ -102,7 +106,7 @@ Claude runs these and shows the output. Q can look at the tables in Supabase's d
 
 | Criterion | Command | What should appear |
 |---|---|---|
-| 1 to 3, 6, 12 | `.venv/bin/python -m database.check` | Every line "ok" |
+| 1 to 3, 6, 12, 16 | `.venv/bin/python -m database.check` | Every line "ok" |
 | 4, 6, 8 to 12, 14 | `.venv/bin/pytest` and `.venv/bin/ruff check . && .venv/bin/ruff format --check .` | All tests pass, no finding |
 | 5 | `.venv/bin/python -m page.build` and the programs that write the numbers files, then `git status page/site docs`; the five check programs | No file changed; no line "FAILED" |
 | 7 | The row of the rehearsal in `data/daily_runs.csv`; after the merge, the row of the first run on GitHub | "published", "nothing new" or "waiting" |
@@ -153,6 +157,8 @@ Each decision holds the recommended choice already. One "yes" approves them all.
 | Foreign keys | Yes: an answer, the fields of a filing and a filing of a deal name a filing in `filings`, and a filing of a deal names a deal in `deals`. If the files break one, the load stops and Claude reports it. Nothing is changed to fit | The database refuses an answer to a filing it does not know | No foreign keys |
 | The names | Tables named after the files, columns as in the files | The load and the comparison go row for row, and the code changes little | New names |
 | Two writers | A lock: one row in the table `writer`. A lock older than six hours counts as left over | GitHub's runs wait for each other, but a cloud session does not wait for GitHub | Q's rule that nothing else writes while the daily run works |
+| A data processing agreement with Supabase | None, as long as the database holds no personal data. A package that brings personal data into it signs one first. This is Claude's reading, not legal advice | The agreement covers personal data, and there is none | Sign it now, as a precaution |
+| Claude's access through the connector | The connector reaches the whole Supabase account. Claude touches only the project "ai-money-wire". The secret keys open only that project | Q's other projects stay out of reach of the programs | A separate Supabase organisation for this project |
 
 ## Open questions
 
