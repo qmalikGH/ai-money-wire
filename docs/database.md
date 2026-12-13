@@ -1,6 +1,6 @@
 # The database
 
-Results of package 014, `specs/014-database.md`. State on 2026-12-13: the data was loaded from the files of `main`, the 19 files are deleted, and a rehearsal of the daily run read and wrote the database. What is still open is the first run on GitHub after the merge.
+Results of package 014, `specs/014-database.md`. State on 2026-12-13: the package is on `main` (pull request 11 of `ai-money-wire`). The data was loaded from the files of `main`, the 19 files are deleted, and a rehearsal in a cloud session and a run on GitHub read and wrote the database.
 
 ## What moved
 
@@ -64,6 +64,15 @@ On 2026-12-13, right before the pull request, with no new commit on `main` since
 - The next commit, `9fbae2c`, deleted the 19 files. After it every test passed, the pages and numbers files built from the database were the committed files, `page.check`, `deals.check`, `extraction.check`, `fresh_sample.check` and `daily.check` printed no "FAILED", and `database.check` printed "ok" on every line but that of the publishable key (criteria 3 to 6, 12, 16).
 - The rehearsal of criterion 7, `daily-20261213T195739Z`, started by hand in the cloud session, ended as "nothing new": one request to the SEC, no dollars, every check of the run "ok". Its row stands in the table `daily_runs` and in `data/daily_runs.csv`, committed in `6ebd151`.
 
+## The first runs on GitHub
+
+On 2026-12-13, after Q merged pull request 11, he started the workflow "Daily run" by hand:
+
+- **The first run failed at the database.** Its first request, the lock, got status 401 and "Invalid API key" from Supabase. Supabase's log of that request shows the first characters of the key it got: "github", the name of the key in Supabase's dashboard, where the key itself begins with `sb_secret_`. So the GitHub secret `SUPABASE_SECRET_KEY` held the name and not the key. The run ended there and showed as failed on GitHub. It sent no request to the SEC, asked no model and committed nothing: `sec_requests` has no row from it. This is criterion 10 outside a test.
+- **Q stored the key in the secret, and the second run**, `daily-20261213T201630Z`, read and wrote the database and ended as "nothing new": 1 request to the SEC, 0 dollars, every check of the run "ok". Its commit `88359e5` on `main` holds its rows in `data/collector_runs.csv`, `data/daily_runs.csv` and `data/sec_requests.csv`, and carries GitHub's no-reply address. The page did not change, so the run did not start "Page" (criterion 7).
+- **In GitHub's log of both runs**, the four secrets of the step show only as `***`. Neither log holds `sb_secret_`, `sb_publishable_`, the address of the database or an e-mail address (criterion 12).
+- **Afterwards** `database.check` printed "ok" on every line but that of the publishable key: the copy in `data/` matched the database, 13,235 rows (criterion 6). The page, the page "Earlier deals" and the privacy notice on the web were the committed files byte for byte.
+
 ## What changed on the way
 
 - **Four numbers files changed in sentences, not in numbers.** `docs/earlier-numbers.md`, `docs/fresh-sample-numbers.md`, `docs/sources-numbers.md` and `docs/fields-numbers.md` named a moved file in a sentence; they name its table now. Criterion 5 asks for these files byte for byte: they are, from the files on the branch, but not against `main` before the package.
@@ -73,8 +82,8 @@ On 2026-12-13, right before the pull request, with no new commit on `main` since
 
 ## Not measured yet
 
-- Whether GitHub's secrets `SUPABASE_URL` and `SUPABASE_SECRET_KEY` work, and that a key shows only as `***` in GitHub's log of a run (criteria 7 and 12). A cloud session cannot read GitHub's secrets. The first run on GitHub after the merge shows both.
-- Whether a publishable key gets no row, tried with the key itself over the REST interface. The check does that where `SUPABASE_PUBLISHABLE_KEY` is set outside a cloud session.
+- Whether a publishable key gets no row, tried with the key itself over the REST interface (criterion 2). The check does that where `SUPABASE_PUBLISHABLE_KEY` is set outside a cloud session.
+- A run on GitHub that writes new rows: the run of 2026-12-13 found no new filing day.
 - The free plan pauses a project with little activity over seven days. The daily run writes twice a day, which should count as activity. Not seen yet.
 
 ## Personal data
