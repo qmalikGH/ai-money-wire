@@ -1,6 +1,6 @@
 # 010 Earlier deals from public lists
 
-Status: approved
+Status: done
 
 ## Goal
 

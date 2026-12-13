@@ -1,6 +1,6 @@
 # 014 Database
 
-Status: draft
+Status: approved by Q on 2026-12-13
 
 ## Goal
 
@@ -8,7 +8,7 @@ The data the daily run reads and writes live in a PostgreSQL database at Supabas
 
 ## Context
 
-On 2026-12-13, after a first look at package 013, Q named four things that bother him: the page is plain, it looks like a weak copy of an existing money map, the small companies of the filings are not on the map, and "we still store everything in a CSV". He said he had expected a real database all along. Spec 003 had offered two ways to store the data: files in the repository (recommended) or a database in Supabase, which was Q's plan at the time, since he had chosen Supabase for the timer on 2026-12-06. With Q's "yes" the files were chosen, and Claude did not point out that this went against Q's plan. This package moves the data into a database. Q's three points on the design follow in package 015 ("What this package holds" under "Decisions needed").
+On 2026-12-13, after a first look at package 013, Q named four things that bother him: the page is plain, it looks like a weak copy of an existing money map, the small companies of the filings are not on the map, and "we still store everything in a CSV". He said he had expected a real database all along. Spec 003 had offered two ways to store the data: files in the repository (recommended) or a database in Supabase, which was Q's plan at the time, since he had chosen Supabase for the timer on 2026-12-06. With Q's "yes" the files were chosen, and Claude did not point out that this went against Q's plan. This package moves the data into a database. Q's three points on the design follow in the package "Design, second round" ("What this package holds" under "Decisions needed").
 
 What Claude found, without a request to the SEC and without the model:
 
@@ -32,7 +32,7 @@ What a database changes, besides where the data lie:
 - **Two writers.** Today two machines cannot overwrite each other's data: git refuses the second push. A database takes both. So only one program writes at a time (criterion 9).
 - **The request logs.** Today the logs of a cloud session and of GitHub meet only in git. In the database they meet at once, so the gap of a second and the memory of a refusal hold across machines.
 
-What it makes possible next: package 015 (the design) reads from the database. Later the page could ask the database directly. That is not planned.
+What it makes possible next: the package "Design, second round" reads from the database. Later the page could ask the database directly. That is not planned.
 
 ## In scope
 
@@ -71,7 +71,7 @@ The tables, and the files they replace:
 
 ## Out of scope
 
-- Any change to the page. Q's points on the design (plain, a copy of existing maps, the small companies) are package 015
+- Any change to the page. Q's points on the design (plain, a copy of existing maps, the small companies) are the package "Design, second round"
 - Any change to the data, the labels, the fields, the deals or the rules
 - The closed measurements of packages 001 to 013 and their request logs. They stay files next to their documents. Their request logs are older than the 24 hours the SEC client remembers
 - A visitor or the page asking the database, an interface for visitors, a search or a filter. The page keeps fetching nothing, so no visitor's address reaches Supabase, and the privacy notice stays as it is
@@ -143,7 +143,7 @@ Each decision holds the recommended choice already. One "yes" approves them all.
 
 ### What this package holds
 
-**Recommended:** the database alone. The page stays byte for byte, so criterion 5 shows that the move lost nothing. Q's three points on the design come in package 015, which builds on the database.
+**Recommended:** the database alone. The page stays byte for byte, so criterion 5 shows that the move lost nothing. Q's three points on the design come in the package "Design, second round", which builds on the database.
 
 **Alternative:** the database and the new design in one package. Then the page changes too, and no comparison byte for byte shows that the move lost nothing.
 

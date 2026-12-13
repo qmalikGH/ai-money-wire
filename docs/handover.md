@@ -1,0 +1,77 @@
+# Handover: package 014 "Database"
+
+State on 2026-12-13. This file holds the plan Q approved together with `specs/014-database.md`, and the state of each step, so that a new session can go on where the last one stopped. It is deleted when the package is done.
+
+The work happens on the branch `claude/keen-davinci-xttcay`, unless Q names another one. Every commit message starts with `014:`.
+
+## The plan
+
+Approved by Q on 2026-12-13, with the spec and its decisions, in one "yes". The plan may change when a better way shows up; the spec does not change without Q.
+
+### New files
+
+| File | What it does |
+|---|---|
+| `database/migrations/001_tables.sql` | The 18 tables of the spec: columns as in the files, a type for each, primary keys, foreign keys, Row Level Security without a policy |
+| `database/tables.py` | The same tables for Python: names, columns, keys, types. A test checks it against the migration |
+| `database/store.py` | The one place through which programs read and write tables. Two kinds: Supabase's REST interface over HTTPS with `urllib`, and a folder of CSV files for the tests and the copy |
+| `database/load.py` | Writes the rows of the 19 files and the notes of waiting batches into the tables, once |
+| `database/export.py` | Writes every table into `data/`, one CSV file per table |
+| `database/check.py` | One line per rule: the tables against the migrations, Row Level Security, the load, the copy against the database, no key in the repository, no contact string or e-mail address in a table |
+| `tests/test_database.py` | The store, paging, the lock, putting tables back, no key in the repository, the page from `data/` |
+| `docs/database.md` | The results: what moved, the load, the checks |
+| `data/*.csv` | The copy, 18 files, written by the export |
+
+### Changed files
+
+Each reads and writes through the store instead of a file.
+
+- `collector/files.py`, `collector/collect.py`
+- `extraction/files.py`, `extraction/answer.py`, `extraction/report.py`, `extraction/check.py`
+- `fields/files.py`, `fields/answer.py`, `fields/check.py`, `fields/report.py`
+- `deals/files.py`, `deals/group.py`, `deals/companies.py`, `deals/check.py`
+- `earlier/files.py`, `earlier/check.py`, `earlier/report.py`
+- `sources/check.py`, `sources/report.py`, `fresh_sample/check.py`, where they read one of the 19 files
+- `source_check/sec_client.py`: the request log goes into the table `sec_requests`, and the gap and the memory of a refusal come from it
+- `daily/files.py`, `daily/run.py` (the lock, putting the tables back after a failed check, the copy), `daily/commit.py` (it commits only `data/`, `page/site/` and `docs/extraction-numbers.md`), `daily/check.py`
+- `page/build.py`, `page/check.py`, `page/check_design.py`, `page/map.py`, `page/overview.py`, `page/earlier.py`
+- `.github/workflows/daily.yml`: the secrets `SUPABASE_URL` and `SUPABASE_SECRET_KEY` for the step "Run the chain" only
+- `.env.example`
+- The tests that build folders of CSV files today, about 15: `test_collector`, `test_extraction`, `test_fields*`, `test_deals`, `test_daily`, `test_page`, `test_design`, `test_sec_client`, `test_fresh_sample`, `test_earlier`, `test_sources`, `test_names`
+- `CLAUDE.md` (Stack, Layout, Data rules, Personal data, Git, Commands), `README.md`, `docs/roadmap.md`, `docs/walkthrough.md`, `docs/schedule.md`, and the links to the 19 files in nine documents
+
+### Deleted files
+
+The 19 files of the spec's table "The tables, and the files they replace", in the last step.
+
+### Steps
+
+| Step | What | State |
+|---|---|---|
+| 0 | The approval committed. "Where we stand" brought up to date (013 on `main`), the status lines of specs 009 to 011 and 013, this file | done on 2026-12-13 |
+| 1 | Claude creates the project "ai-money-wire" (free plan, eu-central-1) through the Supabase connector. Q creates three secret keys in the dashboard (local, GitHub, cloud) and stores them: the GitHub secrets `SUPABASE_SECRET_KEY` and `SUPABASE_URL`, the form for the cloud environment, his `.env`. Claude asks for the host and the key of the cloud environment with its tools, and first sends one request from the cloud session. If it does not get through, Claude stops and asks Q | next |
+| 2 | The migration, `database/tables.py`, the store, and their tests | open |
+| 3 | The programs, one link of the chain after the other: Collector, answers, fields, deals, the request log, the daily run, the page, the numbers files and the check programs. After each link every test passes | open |
+| 4 | A trial load, the page built from the database and compared byte for byte, a rehearsal `daily.run hand` in the cloud session | open |
+| 5 | The documents | open |
+| 6 | Right before the pull request: merge `main`, empty the tables, load afresh from the files on `main`, compare, write the copy, run every check, delete the 19 files. Check with `gh api` that no daily run is queued or in progress before telling Q the pull request can be merged | open |
+| 7 | After the merge: the first run on GitHub. Claude reads its row in `data/daily_runs.csv` and compares the page on the web with the committed file | open |
+
+### How it is checked
+
+`.venv/bin/pytest`, `.venv/bin/ruff check . && .venv/bin/ruff format --check .`, `python -m database.check`, `python -m page.check`, `deals.check`, `extraction.check`, `fresh_sample.check`, `daily.check`, the comparison byte for byte, and the row of the rehearsal.
+
+## Facts for the work
+
+- **The network of a cloud session.** It reaches the internet only through a proxy for HTTPS. A direct PostgreSQL connection does not pass. Supabase's REST interface does, once the project's host is allowed. A key saved as a network secret is put into each request to that host by the proxy. A program then sends a stand-in value in the header, which the proxy replaces.
+- **The keys.** Supabase's new secret keys start with `sb_secret_` and go in the header `apikey` only. Sent in `Authorization: Bearer` too, they are refused as "Invalid JWT". The old keys `anon` and `service_role` stop working at the end of 2026; do not use them. A project can have several secret keys, so each place gets its own.
+- **The free plan.** 500 MB, then the database can only be read. A project with little activity over seven days is paused; Supabase warns Q by e-mail about a week before, and it is resumed in the dashboard. Backups cannot be downloaded: the copy in `data/` is the backup.
+- **The REST interface** returns a limited number of rows per request. The store pages through every table. Check the limit of the project in its API settings.
+- **The connector** reaches Q's whole Supabase account. Touch only the project "ai-money-wire".
+- **No personal data.** The database gets the data the public repository holds today. The contact string, an e-mail address and the legal notice never go into a table (criterion 16).
+- **The daily run on `main`** keeps writing to the files while the package is built, if it starts. That is why the load happens right before the merge (step 6).
+- **T12.** On 2026-12-13 GitHub's schedule started no run. If T12 fails after 2026-12-19, the timer is built in this Supabase project, in a package of its own.
+
+## Supabase project
+
+Not created yet. Step 1 writes its reference and region here.

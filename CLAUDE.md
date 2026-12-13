@@ -20,7 +20,7 @@ The owner, Q, is building this as a portfolio project. Claude writes the specs, 
 ## Who does what
 
 - Claude drafts specs, writes code and tests, runs the checks, and reports the results, including the ones that failed.
-- Q approves specs, reviews changes, and makes every choice listed under "Decisions needed" in a spec. Nothing listed there gets decided by writing code. Since 2026-12-12 Claude enters the recommended choice for each decision into the draft and shows Q all of them in one short list. Q says "yes" once, or names the one he wants otherwise.
+- Q approves specs, reviews changes, and makes every choice listed under "Decisions needed" in a spec. Nothing listed there gets decided by writing code. Since 2026-12-12 Claude enters the recommended choice for each decision into the draft and shows Q all of them in one short list. Q says "yes" once, or names the one he wants otherwise. Since 2026-12-13, a decision whose recommended choice goes against a plan or wish Q stated earlier says so in its own row: spec 003 recommended files while Q had planned a database, and with one "yes" for all decisions nobody noticed until package 013.
 - Claude labels the filings of the labelled set under the rule in `docs/ai-deal-rule.md`, which Q decides. Q labelled 15 of them, in package 001 and without seeing Claude's labels. The numbers file of the labelled set compares the two. These 15 showed where the rule was unclear. They do not show that Claude's labels are right: apart from the five examples written into the rule, each of them is "no" on both sides (`docs/labelled-set.md`, "Not measured").
 - Q labelled the fresh sample of package 007: 40 filings of December, without seeing the model's answers, and a second time where he and the model differed. Both labels are in `fresh_sample/data/labels_q.csv`, and a label that is committed is never changed. The page shows his label next to the model's and calls him "a person".
 - Every change comes with a short summary: what was built, how it was checked, open questions, and the order in which to read the files.
@@ -77,7 +77,7 @@ Filings are public, but they contain names of people, and some contain contact d
 
 - Python for collecting, extracting and measuring
 - Checks and the daily run: GitHub Actions. The workflow `.github/workflows/daily.yml` starts the chain at 07:23 and 13:23 UTC (spec 008, results in `docs/schedule.md`). If GitHub's own schedule fails T12, a timer outside GitHub starts it
-- Storage: files in this repository, decided in package 003. The Collector writes one file of filings per month
+- Storage: files in this repository, decided in package 003. The Collector writes one file of filings per month. Package 014 (`specs/014-database.md`, approved on 2026-12-13) moves the data the daily run reads and writes into PostgreSQL at Supabase, with a copy of every table in `data/`. Until it is merged, the files hold the data. The state of the work is in `docs/handover.md`
 - Language model: Claude Haiku 5.5 through Anthropic's Batch API for the label, decided in `specs/004-extraction.md` and chosen by the measurement of package 004 (`docs/extraction.md`). Claude Sonnet 5.5 for the fields of a row, one request per filing, chosen by the measurement of package 009 (`docs/fields-and-quality.md`)
 - The page: a static site in `page/site/`, written with Python's standard library and committed. GitHub Pages publishes it at `https://qmalikgh.github.io/ai-money-wire/` through `.github/workflows/page.yml`, decided in spec 005
 
