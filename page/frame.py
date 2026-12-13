@@ -28,6 +28,8 @@ FIELDS_NUMBERS = f"{REPOSITORY}/blob/main/docs/fields-numbers.md"
 # it publishes the site, because the legal notice is kept as a secret.
 HOME_PAGE = "index.html"
 PRIVACY_PAGE = "privacy.html"
+# The deals from before the main page starts, from public lists (spec 010)
+EARLIER_PAGE = "earlier.html"
 LEGAL_PAGE = "legal.html"
 
 STYLE = """\

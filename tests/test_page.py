@@ -566,7 +566,7 @@ def test_the_check_finds_a_missing_part_of_the_text_or_a_link():
 def test_the_committed_page_passes_every_check(capsys):
     assert check.main() == 0
     lines = capsys.readouterr().out.splitlines()
-    numbers = set("23456789") | {"007-8", "009-8", "009-11"}
+    numbers = set("23456789") | {"007-8", "009-8", "009-11", "010-6"}
     assert {line.split()[0] for line in lines} <= numbers
     assert {line.split()[0] for line in lines} >= numbers - {"009-11"}
     assert all(line.endswith("... ok") for line in lines)

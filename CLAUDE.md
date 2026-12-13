@@ -45,7 +45,7 @@ The owner, Q, is building this as a portfolio project. Claude writes the specs, 
 
 ## Data rules
 
-- Every published row links to the filing it came from.
+- Every published row links to the filing it came from. One exception, decided by Q in spec 010: the page "Earlier deals" (`page/site/earlier.html`) shows deals from before 2026-12-01 as two public lists record them, each linked to its list. Its text says so, and that only a sample of 20 of them was checked against a filing.
 - Every extracted value comes with a quote. A program checks that the quote appears word for word in the filing text.
 - Every number shown on the page can be recomputed from files in this repository.
 - A filing is not a deal. One deal can appear in several filings. The data keeps the two apart.
@@ -85,7 +85,7 @@ Filings are public, but they contain names of people, and some contain contact d
 A folder appears with its first file.
 
 - `README.md` what a visitor of the repository reads first. It holds no result number, so it cannot go out of date against the numbers files
-- `LICENSE` the MIT licence for everything of ours, decided in spec 006. The copy of the ledger in `source_check/data/` stays under CC BY 4.0
+- `LICENSE` the MIT licence for everything of ours, decided in spec 006. The copies of the ledger in `source_check/data/` and `earlier/data/`, and of the tracker in `earlier/data/`, stay under CC BY 4.0
 - `specs/` one file per work package
 - `docs/` roadmap and results. The section "Where we stand" in `docs/roadmap.md` says where the project is. `docs/walkthrough.md` follows one filing from the SEC to the page, in seven stops. `docs/handover.md`, while it exists, holds the state of unfinished work for the next session
 - `source_check/` the programs of package 001, with their data files in `source_check/data/`
@@ -96,6 +96,7 @@ A folder appears with its first file.
 - `fresh_sample/` the fresh sample of package 007: the programs that draw it, store Q's labels and count them, and in `fresh_sample/data/` the sample, Q's labels and the request log. Its cache `fresh_sample/cache` is ignored by git
 - `page/` the page of package 005: the programs that build and check it, and in `page/site/` the site as it is published. `page/site/legal.html`, the legal notice, is written when the page is published, and git ignores it
 - `fields/` the fields of package 009: the instructions for the fields and for the check of the other party's name, the programs, the check of the package, and in `fields/data/` the reference, the test sets, the answers, the fields of the rows of the page and the logs. Its cache `fields/cache` is ignored by git
+- `earlier/` the earlier deals of package 010: the programs that copy the two public lists, merge them, draw the sample, record its check and write `docs/earlier-numbers.md`, the check of the package, and in `earlier/data/` the copies of the lists, the merged deals, the sample with its check and the request log. Its cache `earlier/cache` is ignored by git
 - `daily/` the daily run of package 008: the program that runs the chain, the program that commits for the workflow, the check of the package, and in `daily/data/` the log of the runs
 - `tests/`
 - `.github/workflows/` the checks on every push, the publishing of the page, and the daily run

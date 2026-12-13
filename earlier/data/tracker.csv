@@ -1,0 +1,18 @@
+# AI data center buildout and funding tracker, Carbon Neutral Data Center, https://carbonneutraldatacenter.com/tracker
+# License: CC BY 4.0, stated on https://carbonneutraldatacenter.com/tracker: "Data is free to reuse with attribution (CC BY 4.0)."
+# Read by AI Money Wire on 2026-12-13. Changed: the column purpose is left out, and the column source keeps only addresses at sec.gov.
+id,date,company,type,amountUSD,investors,confirmed,source
+nscale-pre-ipo-2026,2026-09-25,Nscale,equity,3360000000,"Third Point (lead); Nvidia, Apollo, Citadel, ADIC",true,
+crusoe-series-f,2026-09-17,Crusoe,equity,3900000000,"Atreides Management, Mubadala Capital, Valor Equity Partners (leads)",true,
+aligned-acquisition,2026-07-20,Aligned Data Centers,M&A,40000000000,"AI Infrastructure Partnership, MGX, BlackRock's GIP (seller: Macquarie Asset Management)",true,
+stargate-saline-financing,2026-04-25,Related Digital (Stargate Saline Township),project finance,16300000000,PIMCO (~$10B of ~$14B bonds); $2B equity from Related Digital and Blackstone,true,
+openai-122b-round,2026-03-31,OpenAI,equity,122000000000,"SoftBank, Andreessen Horowitz (co-leads); D.E. Shaw, MGX, TPG, T. Rowe Price, Amazon, Nvidia, Microsoft; $3B retail",true,
+coreweave-ddtl4,2026-03-31,CoreWeave,debt,8500000000,"MUFG, Morgan Stanley (co-structuring); Goldman Sachs, JPMorgan; Blackstone Credit & Insurance (anchor)",true,
+anthropic-series-g,2026-02-12,Anthropic,equity,30000000000,"GIC, Coatue (leads); D.E. Shaw Ventures, Dragoneer, Founders Fund, ICONIQ, MGX",true,
+oracle-20b-atm,2026-02-02,Oracle,equity,20000000000,"At-the-market program via BofA, Citi, Deutsche Bank, Goldman Sachs, J.P. Morgan",true,
+oracle-25b-bonds,2026-02-02,Oracle,debt,25000000000,"BofA, Citi, Deutsche Bank, Goldman Sachs, HSBC, J.P. Morgan, and others (underwriters)",true,
+sb-energy-equity,2026-01-12,SB Energy,equity,1000000000,"OpenAI, SoftBank Group",true,
+xai-series-e,2026-01-06,xAI,equity,20000000000,"Valor Equity Partners, Fidelity, Qatar Investment Authority, Nvidia, Cisco",true,
+meta-blueowl-hyperion-jv,2025-10-21,Meta / Blue Owl (Hyperion JV),JV,27000000000,Blue Owl funds (80%); PIMCO-anchored private bonds; Morgan Stanley (bookrunner),true,
+vantage-frontier-loan,2025-08-20,Vantage Data Centers,project finance,22000000000,"JPMorgan, MUFG (leads)",false,
+xai-colossus2-debt,2025-07-22,xAI,debt,12000000000,Arranged by Valor Equity Partners,false,

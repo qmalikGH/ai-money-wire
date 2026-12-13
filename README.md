@@ -13,7 +13,7 @@ Four steps. A workflow on GitHub starts them twice a day, and each run looks bac
 1. **Collect** (`collector/`). A program reads the SEC's daily index and lists every filing of the forms 8-K and 8-K/A of that day, and checks that each one can be fetched. A company files an 8-K when something important happens, for example when it signs a large agreement.
 2. **Read** (`extraction/`). A language model, Claude Haiku 5.5, reads each filing and labels it "yes", "borderline" or "no" under a written rule: [`docs/ai-deal-rule.md`](docs/ai-deal-rule.md). For "yes" and "borderline" it copies a short quote from the filing that shows why. For these rows a second model, Claude Sonnet 5.5, records five fields of the deal: the other party, who pays, the kind of deal, the amount and the status, each with its own quote ([`docs/fields.md`](docs/fields.md)).
 3. **Check** (`extraction/`, `page/check.py`). A program checks that each quote stands word for word in the document it names. A quote that does not is not shown. Before a quote is stored, the model is asked whether it names a person, and a quote that does is left out. Other check programs recompute every number on the page from the data files.
-4. **Publish** (`page/`). A static page shows the filings with a checked quote, each with a link to the filing at the SEC, the counts per filing day, and how the model did in the measurement.
+4. **Publish** (`page/`). A static page shows the filings with a checked quote, each with a link to the filing at the SEC, the counts per filing day, and how the model did in the measurement. A page of its own, "Earlier deals", shows the deals from before 2026-12-01 as two public lists record them (`earlier/`). Those rows have no quote from a filing; a sample of them was checked against the filings.
 
 The full text of a filing is never stored here, only short quotes. The data holds facts about companies, not about people.
 
@@ -27,8 +27,9 @@ Before the model labelled new filings, it was measured on a set of filings with 
 - [`docs/fresh-sample.md`](docs/fresh-sample.md): the model against a person, on a sample of the filings the page shows
 - [`docs/schedule.md`](docs/schedule.md): the daily run, the check for names in quotes, and whether GitHub starts the runs on time
 - [`docs/fields-and-quality.md`](docs/fields-and-quality.md): how often each field is right, a second model's check of the reference, and whether the run missed deals
+- [`docs/earlier.md`](docs/earlier.md): the deals from before the page starts, taken from two public lists, and how a sample of them agrees with the filings
 
-Each of the six has a section "Not measured". The most important limits:
+Each of the seven has a section "Not measured". The most important limits:
 
 - The reference labels were not given by a person. Claude gave them, under the same rule, in the sessions that built this project. So the measurement says how well the smaller model follows Claude's reading of the rule. Afterwards a person labelled a sample of the filings of 2026-12-01 to 12-04 without seeing the model's answers. The page shows that label next to the model's in each row. The rows of later days say "not checked": no person reads them before they are published.
 - The measurement covers one month of filings. Most of its "yes" are large deals that were in the news. It says little about small deals.
@@ -56,5 +57,7 @@ The programs that fetch filings or ask the model need a contact string for the S
 The code, the data and the documents of this project are under the MIT licence: [`LICENSE`](LICENSE).
 
 One source is not ours. [`source_check/data/ledger.csv`](source_check/data/ledger.csv) is a copy of the AI Compute Deal Ledger by Regards of Wallstreet, read on 2026-12-05 from <https://www.regardsofwallstreet.com/data/ai-deals.csv>. Its first lines say what the copy leaves out. The ledger is under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and so is what the other files in `source_check/data/` take from it.
+
+[`earlier/data/`](earlier/data/) holds a newer copy of the ledger, read on 2026-12-13, and a copy of the deals of the AI data center buildout and funding tracker by Carbon Neutral Data Center, read the same day from <https://carbonneutraldatacenter.com/tracker/deals.csv>. Both are under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), and so is what the other files in `earlier/data/` and the page "Earlier deals" take from them. The first lines of each copy say what it leaves out.
 
 The filings are public documents of the SEC.
