@@ -4,7 +4,7 @@ Status: draft
 
 ## Goal
 
-The run reads two more forms every day: the 6-K, which foreign companies file in place of the 8-K, and the 10-Q, the quarterly report, where some deals first appear. The page shows their deals like those of the 8-K. The running cost stays within the budget of 15 dollars a month.
+The run reads two more forms every day: the 6-K, which foreign companies file in place of the 8-K, and the 10-Q, the quarterly report, where some deals first appear. The page shows their deals like those of the 8-K. The run keeps its budget of 15 dollars a month.
 
 ## Context
 
@@ -16,7 +16,8 @@ What earlier packages found and sent to this spec:
 |---|---|
 | Of the 65 deals of the ledger, an 8-K reports 33. Of the others, 7 stand in a 10-Q, 2 in a 6-K, 7 in a prospectus (424B4), 2 in an S-1/A and 1 in a 10-K. For 13 Claude found no filing | Package 001 |
 | Of the 15 deals of the sample of package 010 with a filing, 9 stand in an 8-K, 4 in a prospectus (424B4, 424B5), 1 in a 10-Q and 1 in a 10-K | Package 010 |
-| The run costs about 8 dollars a month: 4 for the labels, 4 for the fields. The budget is 15 dollars a month | Packages 008, 009 |
+| The run costs about 8 dollars a month: 4 for the labels, 4 for the fields. The budget is 15 dollars a month. At the budget the run asks the model nothing more until the month ends | Packages 008, 009 |
+| The model read the 1,071 filings of 2026-12-07 to 12-11 for 1.20 dollars: about 0.1 cent per filing | `extraction/data/runs.csv` |
 | Claude Haiku 5.5 costs 0.10 dollars per million tokens of input, half of that through the Batch API, and five times as much for a request above 100,000 tokens | `source_check/data/prices.csv` |
 | An 8-K with its press releases has about 15,600 tokens on average: 5.2 million tokens for the 332 filings of the measurement set | `extraction/data/runs.csv` |
 
@@ -29,7 +30,7 @@ What Claude found while writing this spec, from the SEC's daily index of four da
 | 2026-12-10 | 218 | 101 | 28 |
 | 2026-12-11 | 200 | 100 | 19 |
 
-- **A 6-K looks like an 8-K.** Mostly a cover page and a press release. About half as many as 8-Ks every day. Read like an 8-K, it would cost about 1.5 to 3 dollars a month (an estimate). Some 6-Ks carry the financial statements of a half year and are long, so T19 measures the real cost.
+- **A 6-K looks like an 8-K.** Mostly a cover page and a press release. About half as many as 8-Ks every day. Read like an 8-K, about 2,000 to 3,500 a month would cost about 2 to 4 dollars a month (an estimate). Some 6-Ks carry the financial statements of a half year and are long, and a request above 100,000 tokens costs five times as much, so T19 measures the real cost.
 - **A 10-Q is long, and comes in waves.** Hundreds a day in the weeks after a quarter ends, a few dozen otherwise. A 10-Q has often more than 100,000 tokens, where the price is five times as high. Read whole, the 10-Qs of a busy month would cost tens of dollars. Too much.
 - **The deal in a 10-Q stands in a few paragraphs.** All 7 quotes of package 001 from a 10-Q are a paragraph that names an agreement, a commitment or an investment, and most name an amount. A program can keep these paragraphs and drop the rest, at no cost. Then a 10-Q costs about as much as an 8-K. One quote has no word for AI ("investment commitments of up to $5.0 billion"), so the filter must not ask for one.
 - **The newsrooms of companies are not one source.** Each is a website of its own, with its own terms and layout, and each host would have to be allowed in the network of the cloud environment. There is no index to count from.
@@ -40,10 +41,10 @@ What Claude found while writing this spec, from the SEC's daily index of four da
 2. **The 10-Q and 10-Q/A, filtered.** A program keeps the paragraphs of the main document that a 10-Q deal stands in (under "Decisions needed") and drops the rest. Only these go to the model. The quote check looks in them.
 3. **T18: the filter keeps the deals.** Before the run reads a 10-Q, the filter is tried on the 5 filings that hold the 7 quotes of package 001 from a 10-Q.
 4. **The back-fill.** The run reads the 6-Ks and 10-Qs from 2026-12-01 on, so the page covers the same days for all forms. Their rows get fields as every row does.
-5. **T19: the running cost.** From the back-fill, the cost per filing of each form, and from it the cost of November 2026, the busiest month known, counted from its daily indexes.
+5. **T19: the running cost.** From the back-fill, the cost per filing of each form, and from it the cost of November 2026, the busiest month known, counted from its daily indexes. It decides nothing: both forms join the daily run, and Q decides after the first month whether something changes.
 6. **Claude reads the new rows.** Claude reads every 6-K and 10-Q that the model labels "yes" or "borderline" in the back-fill, and 20 answers "no" with an AI word, drawn with a seed, and labels them under the rule. The numbers file says how often the two agree. No threshold: the accuracy of the model was measured on 8-Ks, and this shows whether it holds for the new forms.
 7. **The page.** The rows of all forms in one table, each with its form. The text names the forms. The counts per filing day count all forms, and a line gives the count per form. The accuracy says it was measured on 8-Ks.
-8. **The daily run** reads the four forms from the first day after the back-fill on.
+8. **The daily run** reads the four forms from the first day after the back-fill on. Its log gives the cost of each form, so the cost after the first month can be read per form.
 
 ## Out of scope
 
@@ -61,10 +62,10 @@ What Claude found while writing this spec, from the SEC's daily index of four da
 3. Every 10-Q went to the model only as its filtered paragraphs, and the file of filings stores how many characters were kept and how many the main document had.
 4. The numbers file holds T18 with its band: for each of the 7 quotes, whether the filter kept it.
 5. Every filing of the back-fill has an answer, or a failure with its reason. Every quote stands word for word in the text the model read.
-6. The numbers file holds T19 with its band: the cost per filing of each form, the count of each form in November 2026, and the cost of such a month.
+6. The numbers file holds T19: the cost per filing of each form, the count of each form in November 2026, and the cost of such a month.
 7. The numbers file holds Claude's reading of the new rows: each row with both labels, and how many agree.
 8. The page shows the rows of all forms with their form, names the forms in its text, gives the count per form, and says that the accuracy was measured on 8-Ks. A test fails while the committed page differs from what the build writes.
-9. A daily run collects and answers the four forms. A second run right after it asks nothing.
+9. A daily run collects and answers the four forms, and its log gives the cost of each form. A second run right after it asks nothing.
 10. The package cost at most 4 dollars for the model and sent at most 4,000 requests to the SEC. `python -m sources.check`, `python -m page.check`, `python -m daily.check` and `python -m extraction.check` end no line in "FAILED". No file holds a secret, an e-mail address or the name of a person. The caches of this package are deleted.
 
 ## How to check
@@ -82,7 +83,7 @@ Claude runs these and shows the output. Q looks at the page in the browser after
 
 Each decision holds the recommended choice already. One "yes" approves them all.
 
-No new dependency, service or tool. The cost: this package at most 4 dollars. The run afterwards about 2 to 4 dollars more a month, within the budget of 15 dollars (T19).
+No new dependency, service or tool. The cost: this package at most 4 dollars. The run afterwards, an estimate: about 2.50 to 4.50 dollars more in a quiet month, about 5 to 8 dollars more in a month after the end of a quarter (May, August, November), when hundreds of 10-Qs come each day. With the 8 dollars of today, such a month reaches about 13 to 16 dollars. At 15 dollars the run asks the model nothing more until the month ends, and the page stands still. Q decided on 2026-12-13 to start so and to change it after the first month if the cost is too high. A cheaper way, should it be needed: the 10-Q only of the companies that already stand in the data, a few cents a quarter.
 
 ### Which sources
 
@@ -111,10 +112,7 @@ The filter is run on the 5 filings of package 001 that hold the 7 quotes from a 
 
 From the back-fill: the cost per filing of each form, labels and fields together. Times the count of the form in November 2026, from the SEC's daily indexes of the month (about 20 requests).
 
-| Cost of the 6-K and the 10-Q in a month like November | What follows |
-|---|---|
-| 4 dollars or less | Both forms join the daily run |
-| More than 4 dollars | The form that costs more stays out. Q decides how to go on |
+T19 has no threshold. Q decided on 2026-12-13: both forms join the daily run, whatever T19 says. After the first calendar month with the new forms, January 2027, Claude reads the cost of each form in the daily run's log and tells Q, together with T19. Q decides then whether a form is read in another way or left out.
 
 ### Claude reads the new rows
 
