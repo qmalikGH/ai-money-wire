@@ -11,12 +11,7 @@ import pytest
 from conftest import CONTACT_STRING, FakeClock
 
 from collector import check, collect
-from collector.files import (
-    FILING_COLUMNS,
-    RUN_LOG_NAME,
-    read_rows,
-    write_rows,
-)
+from database.store import FolderStore
 from source_check.filings import submission_address
 from source_check.sec_client import SecClient, path_in_cache
 from sources.filter import MAX_CHARACTERS
@@ -27,8 +22,6 @@ TODAY = date(2026, 12, 6)
 A = "0000000001-26-000001"
 B = "0000000002-26-000002"
 C = "0000000003-26-000003"
-
-REQUEST_LOG_NAME = "requests-2026-12.csv"
 
 
 def index_line(form, company, cik, accession, day=DAY):
@@ -122,21 +115,22 @@ def run_collector(tmp_path):
         client = SecClient(
             "collect",
             CONTACT_STRING,
-            log_path=tmp_path / "data" / REQUEST_LOG_NAME,
             cache_folder=tmp_path / "cache",
             max_requests=max_requests,
             send=sec,
             clock=clock,
             project_folder=tmp_path,
+            store=database(tmp_path),
         )
-        row = collect.collect_day(day, client, TODAY, data_folder=tmp_path / "data")
+        row = collect.collect_day(day, client, TODAY, database(tmp_path))
         return row, sec.requests
 
     return run
 
 
-def month_file(tmp_path):
-    return tmp_path / "data" / "filings-2026-12.csv"
+def database(tmp_path):
+    """The tables of the runs of a test, as a folder of CSV files."""
+    return FolderStore(tmp_path / "database")
 
 
 # Which days
@@ -234,7 +228,7 @@ def test_a_run_stores_every_filing_and_keeps_only_the_cut(run_collector, tmp_pat
 
     assert row["listed"] == 3 and row["fetched"] == 3 and row["failed"] == 0
     assert row["requests"] == 5 == len(asked)
-    stored = read_rows(month_file(tmp_path))
+    stored = database(tmp_path).rows("filings")
     assert [r["accession"] for r in stored] == [A, B, C]
     assert all(r["status"] == "fetched" for r in stored)
     assert stored[0]["documents"] == "8-K EX-99.1"
@@ -250,7 +244,7 @@ def test_a_run_stores_every_filing_and_keeps_only_the_cut(run_collector, tmp_pat
 def test_a_failed_filing_is_stored_with_its_reason(run_collector, tmp_path):
     row, _ = run_collector(sec_answers(B=(503, None), C=(200, submission(A))))
     assert row["fetched"] == 1 and row["failed"] == 2
-    stored = {r["accession"]: r for r in read_rows(month_file(tmp_path))}
+    stored = {r["accession"]: r for r in database(tmp_path).rows("filings")}
     assert stored[B]["status"] == "failed" and stored[B]["reason"] == "status 503"
     assert (
         stored[C]["reason"]
@@ -270,7 +264,7 @@ def test_a_second_run_of_a_complete_day_changes_only_the_run_log(
     run_collector, tmp_path
 ):
     run_collector(sec_answers())
-    data = tmp_path / "data"
+    data = tmp_path / "database"
     before = {p.name: p.read_bytes() for p in data.iterdir()}
 
     row, asked = run_collector(sec_answers())
@@ -278,8 +272,9 @@ def test_a_second_run_of_a_complete_day_changes_only_the_run_log(
     assert asked == []
     assert row["requests"] == 0 and row["fetched"] == 0 and row["listed"] == 3
     after = {p.name: p.read_bytes() for p in data.iterdir()}
-    assert {name for name in after if after[name] != before.get(name)} == {RUN_LOG_NAME}
-    assert len(read_rows(data / RUN_LOG_NAME)) == 2
+    changed = {name for name in after if after[name] != before.get(name)}
+    assert changed == {"collector_runs.csv"}
+    assert len(database(tmp_path).rows("collector_runs")) == 2
 
 
 def test_a_day_without_a_daily_index_is_logged_and_nothing_else_is_asked(
@@ -291,7 +286,7 @@ def test_a_day_without_a_daily_index_is_logged_and_nothing_else_is_asked(
     assert asked == [collect.listing_address(DAY)]
     assert row["listed"] == 0
     assert "no daily index" in row["note"]
-    assert not month_file(tmp_path).exists()
+    assert database(tmp_path).rows("filings") == []
 
 
 def test_when_the_run_ends_early_the_rest_is_failed_and_fetched_next_time(
@@ -300,7 +295,7 @@ def test_when_the_run_ends_early_the_rest_is_failed_and_fetched_next_time(
     # Listing, daily index and filing A; then the run may send no more
     row, _ = run_collector(sec_answers(), max_requests=3)
     assert row["fetched"] == 1 and row["failed"] == 2
-    stored = {r["accession"]: r for r in read_rows(month_file(tmp_path))}
+    stored = {r["accession"]: r for r in database(tmp_path).rows("filings")}
     assert stored[B]["reason"].startswith("not fetched")
 
     row, _ = run_collector(sec_answers())
@@ -320,9 +315,9 @@ def test_other_days_of_the_month_stay_as_they_were(run_collector, tmp_path):
         "characters": "10",
         "main_characters": "",
     }
-    write_rows([other], month_file(tmp_path), FILING_COLUMNS)
+    database(tmp_path).replace({"filings": [other]})
     run_collector(sec_answers())
-    stored = read_rows(month_file(tmp_path))
+    stored = database(tmp_path).rows("filings")
     assert [r["day"] for r in stored] == [DAY, DAY, DAY, "2026-12-02"]
     assert stored[-1] == other
 
@@ -404,8 +399,8 @@ def test_the_run_log_must_match_the_request_log(run_collector, tmp_path):
     run_collector(sec_answers(B=(503, None)))
     run_collector(sec_answers())
     run_collector(sec_answers())
-    runs = read_rows(tmp_path / "data" / RUN_LOG_NAME)
-    requests = read_rows(tmp_path / "data" / REQUEST_LOG_NAME)
+    runs = database(tmp_path).rows("collector_runs")
+    requests = database(tmp_path).rows("sec_requests")
     assert check.run_log_complete(runs, requests)[0]
 
     wrong = [{**runs[0], "requests": "9"}] + runs[1:]
@@ -506,7 +501,7 @@ def test_the_stored_row_of_a_10q_holds_the_characters_before_the_filter(
 ):
     row, _ = run_collector(answers_with_new_forms())
     assert row["listed"] == 5 and row["failed"] == 0
-    stored = {r["accession"]: r for r in read_rows(month_file(tmp_path))}
+    stored = {r["accession"]: r for r in database(tmp_path).rows("filings")}
     assert stored[Q]["form"] == "10-Q"
     assert int(stored[Q]["main_characters"]) > int(stored[Q]["characters"])
     assert stored[D]["main_characters"] == stored[A]["main_characters"] == ""
@@ -515,14 +510,12 @@ def test_the_stored_row_of_a_10q_holds_the_characters_before_the_filter(
 def test_a_day_listed_before_spec_011_is_listed_again(run_collector, tmp_path):
     run_collector(answers_with_new_forms())
     # As if the day had been listed with the forms of before
-    (tmp_path / "data" / "listed-days.csv").write_text(
-        "day,forms\n2026-12-01,8-K 8-K/A\n"
-    )
+    database(tmp_path).replace({"listed_days": [{"day": DAY, "forms": "8-K 8-K/A"}]})
     row, asked = run_collector(answers_with_new_forms())
     # The listing is fetched anew. The daily index comes from the cache
     assert asked == [collect.listing_address(DAY)]
     assert row["fetched"] == 0 and row["listed"] == 5
-    assert read_rows(tmp_path / "data" / "listed-days.csv") == [
+    assert database(tmp_path).rows("listed_days") == [
         {"day": DAY, "forms": "8-K 8-K/A 6-K 6-K/A 10-Q 10-Q/A"}
     ]
 

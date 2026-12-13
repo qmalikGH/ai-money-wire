@@ -3,16 +3,18 @@
 Usage:
     python -m page.build
 
-Reads the filings in collector/data, the answers in extraction/data, the
-labels of a person in fresh_sample/data (spec 007) and the fields of each row
-with their measurement in fields/data (spec 009), and writes
+Reads the filings, the answers, the fields of each row, the deals and the
+logs from the database (spec 014), and the measurements from the files of
+the packages: the labels of a person in fresh_sample/data (spec 007) and the
+measurement of the fields in fields/data (spec 009). Writes
 page/site/index.html. Writes the privacy notice of page/privacy.py into
 page/site/privacy.html, and the page "Earlier deals" of page/earlier.py into
 page/site/earlier.html (spec 010). The top of the page, with the map of the
-deals, comes from page/overview.py and page/map.py (spec 013). It sends no
-request and needs no key. The pages hold no
-time of writing, so building again without new data changes nothing
-(criterion 1).
+deals, comes from page/overview.py and page/map.py (spec 013). It needs
+SUPABASE_URL and no key for the model. The pages hold no time of writing, so
+building again without new data changes nothing (criterion 1). A test builds
+the pages from the copy of the tables in data/ and compares them with the
+committed ones.
 
 Every value from the data goes through html.escape, so a quote or a company
 name can never add markup to the page.
@@ -26,17 +28,13 @@ from decimal import Decimal
 from html import escape
 from pathlib import Path
 
-from collector.files import DATA_FOLDER as COLLECTOR_DATA_FOLDER
 from collector.files import read_rows
 from daily.files import BY_SCHEDULE, PASSED
-from daily.files import RUN_LOG_PATH as DAILY_RUN_LOG_PATH
-from deals.files import DATA_FOLDER as DEALS_DATA_FOLDER
-from deals.files import DEAL_FILINGS_NAME, DEALS_NAME
-from earlier.files import DEALS_PATH as EARLIER_DEALS_PATH
+from database.store import StoreError, open_store
 from earlier.files import PAGE_STARTS
 from extraction.answer import READ_IN_PART
 from extraction.files import DATA_FOLDER as EXTRACTION_DATA_FOLDER
-from extraction.files import INSTRUCTIONS_PATH, MODELS, RUN_LOG_NAME, read_prices
+from extraction.files import INSTRUCTIONS_PATH, MODELS, read_prices
 from extraction.report import (
     answer_labels,
     chosen_model,
@@ -113,58 +111,40 @@ NO_FIELDS = "not recorded yet"
 # Reading the data
 
 
-def read_filings(collector_folder: Path = COLLECTOR_DATA_FOLDER) -> dict[str, dict]:
+def read_filings(store) -> dict[str, dict]:
     """Every filing the Collector stored, by accession number."""
-    filings = {}
-    for path in sorted(Path(collector_folder).glob("filings-*.csv")):
-        filings.update({row["accession"]: row for row in read_rows(path)})
-    return filings
+    return {row["accession"]: row for row in store.rows("filings")}
 
 
-def read_answers(
-    model: str, instructions: str, data_folder: Path = EXTRACTION_DATA_FOLDER
-) -> list[dict]:
+def read_answers(store, model: str, instructions: str) -> list[dict]:
     """The answers of one model for the filings of the Collector.
 
     Only answers given with the instructions as they are now count, as in the
     report of package 004. The file of the measurement set is not read.
     """
-    answers = []
-    for path in sorted(Path(data_folder).glob("answers-????-??.csv")):
-        answers += [
-            row
-            for row in read_rows(path)
-            if row["model"] == model and row["instructions"] == instructions
-        ]
-    return answers
+    return [
+        row
+        for row in store.rows("answers")
+        if row["model"] == model and row["instructions"] == instructions
+    ]
 
 
-def read_fields(data_folder: Path = FIELDS_DATA_FOLDER) -> dict[str, dict]:
+def read_fields(store) -> dict[str, dict]:
     """The stored fields of the rows of the page, by accession number.
 
     Only an answer that did not fail. A row without one is shown without fields.
     """
-    fields = {}
-    for path in sorted(Path(data_folder).glob("fields-????-??.csv")):
-        fields.update(
-            {
-                row["accession"]: row
-                for row in read_rows(path)
-                if row["state"] == ANSWERED
-            }
-        )
-    return fields
+    return {
+        row["accession"]: row
+        for row in store.rows("fields")
+        if row["state"] == ANSWERED
+    }
 
 
-def read_deals(folder: Path = DEALS_DATA_FOLDER) -> tuple[dict, dict]:
+def read_deals(store) -> tuple[dict, dict]:
     """The deal of every filing, and the companies of every deal (spec 012)."""
-    deal_of = {
-        row["accession"]: row["deal"]
-        for row in read_rows(Path(folder) / DEAL_FILINGS_NAME)
-    }
-    names = {
-        row["deal"]: row["companies"] for row in read_rows(Path(folder) / DEALS_NAME)
-    }
+    deal_of = {row["accession"]: row["deal"] for row in store.rows("deal_filings")}
+    names = {row["deal"]: row["companies"] for row in store.rows("deals")}
     return deal_of, names
 
 
@@ -912,17 +892,14 @@ def render(
 
 
 def build_page(
+    store,
     data_folder: Path = EXTRACTION_DATA_FOLDER,
-    collector_folder: Path = COLLECTOR_DATA_FOLDER,
     set_path: Path = SET_PATH,
     labels_path: Path = LABELS_CLAUDE_PATH,
     instructions_path: Path = INSTRUCTIONS_PATH,
     sample_path: Path = SAMPLE_PATH,
     labels_q_path: Path = LABELS_Q_PATH,
-    daily_run_log: Path = DAILY_RUN_LOG_PATH,
     fields_folder: Path = FIELDS_DATA_FOLDER,
-    deals_folder: Path = DEALS_DATA_FOLDER,
-    earlier_deals: Path = EARLIER_DEALS_PATH,
 ) -> str:
     measurement = read_measurement(
         data_folder, set_path, labels_path, instructions_path
@@ -932,33 +909,34 @@ def build_page(
         raise SystemExit(
             "No model is chosen (spec 004), so the page has nothing to show."
         )
-    answers = read_answers(model, measurement["instructions"], data_folder)
-    filings = read_filings(collector_folder)
+    answers = read_answers(store, model, measurement["instructions"])
+    filings = read_filings(store)
     check = person_check(answers, sample_path, labels_q_path)
     # None while the fields are not measured. The page then shows none
     field_numbers = fields_report.field_numbers(fields_folder)
     shown = ()
     if field_numbers:
         shown = tuple(f for f in FIELDS if field_numbers["fields"][f]["shown"])
-    fields = read_fields(fields_folder)
-    facts = deal_facts(fields, shown, deals_folder)
+    fields = read_fields(store)
+    facts = deal_facts(fields, shown, store)
+    names = company_names(store)
     overview = {
         "facts": facts,
-        "map": build_map(facts + earlier_facts(earlier_deals, deals_folder)),
-        "names": company_names(deals_folder),
-        "keys": len(company_names(deals_folder)),
+        "map": build_map(facts + earlier_facts(store)),
+        "names": names,
+        "keys": len(names),
     }
     return render(
         MODELS[model][1],
         deal_groups(
             table_rows(answers, filings, check["labels"], fields, shown),
-            *read_deals(deals_folder),
+            *read_deals(store),
         ),
         counts_per_day(answers, filings),
-        last_run(read_rows(Path(data_folder) / RUN_LOG_NAME)),
+        last_run(store.rows("answer_runs")),
         accuracy(measurement, model),
         check,
-        how_runs_start(read_rows(daily_run_log)),
+        how_runs_start(store.rows("daily_runs")),
         field_numbers,
         read_in_part(answers, fields),
         missed_deals(answers, filings, Path(fields_folder)),
@@ -967,13 +945,22 @@ def build_page(
     )
 
 
-def main() -> int:
-    PAGE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    pages = [
-        (PAGE_PATH, build_page()),
+def built_pages(store) -> list[tuple[Path, str]]:
+    """The three pages, each with the file it is written to."""
+    return [
+        (PAGE_PATH, build_page(store)),
         (PRIVACY_PATH, privacy_page()),
-        (EARLIER_PATH, earlier_page()),
+        (EARLIER_PATH, earlier_page(store)),
     ]
+
+
+def main() -> int:
+    try:
+        pages = built_pages(open_store())
+    except StoreError as problem:
+        print(f"{problem}. Nothing was written.", file=sys.stderr)
+        return 1
+    PAGE_PATH.parent.mkdir(parents=True, exist_ok=True)
     for path, page in pages:
         path.write_text(page)
         print(f"written: {path.relative_to(FOLDER.parent)}")

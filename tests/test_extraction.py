@@ -13,11 +13,11 @@ import httpx2
 import pytest
 from conftest import CONTACT_STRING, FakeClock
 
-from collector.files import FILING_COLUMNS
+from database.export import COPY_FOLDER
+from database.store import FolderStore
 from extraction import answer, check, report, service
 from extraction.files import (
     ANSWER_COLUMNS,
-    RUN_LOG_NAME,
     answer_cost,
     answers_path,
     checksum,
@@ -30,8 +30,8 @@ from source_check.filings import submission_address
 from source_check.sec_client import SecClient, path_in_cache
 from source_check.text import Document
 
-REQUEST_LOG_NAME = "requests-2026-12.csv"
-
+# The copy of the database in data/
+COPY = FolderStore(COPY_FOLDER)
 DAY = "2026-12-01"
 A = "0000000001-26-000001"
 B = "0000000002-26-000002"
@@ -149,7 +149,7 @@ def world(tmp_path):
         filing_row(C, "3", status="failed"),
         filing_row("0000000004-26-000004", "4", day="2026-12-02"),
     ]
-    write_rows(month, tmp_path / "collector" / "filings-2026-12.csv", FILING_COLUMNS)
+    database(tmp_path).replace({"filings": month})
     (tmp_path / "instructions.md").write_text(INSTRUCTIONS)
     return tmp_path
 
@@ -177,11 +177,11 @@ def run_answer(world):
         client = SecClient(
             "answer",
             CONTACT_STRING,
-            log_path=world / "data" / REQUEST_LOG_NAME,
             cache_folder=world / "cache",
             send=sec,
             clock=clock,
             project_folder=world,
+            store=database(world),
         )
         service = service or FakeService({A: YES_A})
         row = answer.answer_run(
@@ -189,8 +189,8 @@ def run_answer(world):
             filings,
             client,
             service,
+            database(world),
             data_folder=world / "data",
-            collector_folder=world / "collector",
             set_path=world / "set.csv",
             instructions_path=world / "instructions.md",
             collector_cache=world / "collector-cache",
@@ -201,8 +201,15 @@ def run_answer(world):
     return run
 
 
+def database(world):
+    """The tables of the runs of a test, as a folder of CSV files."""
+    return FolderStore(world / "database")
+
+
 def stored(world, filings="measurement-set"):
-    return read_rows(answers_path(filings, world / "data", world / "cache"))
+    if filings in ("measurement-set", "trial"):
+        return read_rows(answers_path(filings, world / "data", world / "cache"))
+    return database(world).rows("answers")
 
 
 # Where things are kept, and what they cost
@@ -214,7 +221,6 @@ def test_each_kind_of_filings_has_its_answers_file(tmp_path):
         answers_path("measurement-set", data, cache).name
         == "answers-measurement-set.csv"
     )
-    assert answers_path("2026-12-03", data, cache) == data / "answers-2026-12.csv"
     # The answers of the trial are not kept, so they stay in the cache
     assert answers_path("trial", data, cache).parent == cache
 
@@ -409,7 +415,7 @@ def test_the_measurement_set_leaves_out_the_examples_of_the_rule(world):
 
 
 def test_a_day_holds_its_fetched_filings_in_accession_order(world):
-    filings = answer.day_filings(DAY, world / "collector")
+    filings = answer.day_filings(DAY, database(world))
     assert filings == [
         {"accession": A, "cik": "1", "form": "8-K"},
         {"accession": B, "cik": "2", "form": "8-K"},
@@ -441,7 +447,7 @@ def test_a_run_answers_each_filing_and_stores_label_quote_and_tokens(run_answer,
     assert (row["listed"], row["answered"], row["failed"]) == (2, 2, 0)
     assert row["sec_requests"] == 2
     assert row["cost"] == pytest.approx(0.0002)
-    assert len(read_rows(world / "data" / RUN_LOG_NAME)) == 1
+    assert len(database(world).rows("answer_runs")) == 1
 
 
 def test_the_complete_submission_is_deleted_and_the_cut_kept(run_answer, world):
@@ -453,20 +459,23 @@ def test_the_complete_submission_is_deleted_and_the_cut_kept(run_answer, world):
 
 def test_a_second_run_sends_nothing_and_changes_only_the_run_log(run_answer, world):
     run_answer()
+    folders = (world / "data", world / "database")
     before = {
         path.name: path.read_text()
-        for path in (world / "data").iterdir()
-        if path.name != RUN_LOG_NAME
+        for folder in folders
+        for path in folder.iterdir()
+        if path.name != "answer_runs.csv"
     }
     row, requests, fake = run_answer()
     after = {
         path.name: path.read_text()
-        for path in (world / "data").iterdir()
-        if path.name != RUN_LOG_NAME
+        for folder in folders
+        for path in folder.iterdir()
+        if path.name != "answer_runs.csv"
     }
     assert requests == [] and fake.sent == [] and fake.asked == []
     assert after == before
-    assert len(read_rows(world / "data" / RUN_LOG_NAME)) == 2
+    assert len(database(world).rows("answer_runs")) == 2
     assert row["note"] == "every filing has an answer, nothing to ask"
 
 
@@ -603,7 +612,7 @@ def test_a_batch_the_service_did_not_take_fails_and_is_asked_again(run_answer, w
     reason = "the batch was not sent: AuthenticationError, status 401"
     assert [r["reason"] for r in stored(world)] == [reason, reason]
     assert row["note"] == reason
-    assert not list((world / "data").glob("pending-*"))
+    assert database(world).rows("pending_batches") == []
 
     _, requests, fake = run_answer()
     assert list(fake.sent[0]) == [A, B]
@@ -615,7 +624,7 @@ def test_answers_that_did_not_come_are_picked_up_without_sending_again(
 ):
     row, _, _ = run_answer(service=FakeService(fail_results="APIConnectionError"))
     assert "did not come" in row["note"]
-    assert (world / "data" / "pending-haiku-measurement-set.json").exists()
+    assert answer.pending_note(database(world), "haiku", "measurement-set")
     assert stored(world) == []
 
     later = FakeService({A: YES_A, B: reply("no")})
@@ -623,7 +632,7 @@ def test_answers_that_did_not_come_are_picked_up_without_sending_again(
     assert fake.sent == [] and fake.asked == ["batch-1"] and requests == []
     assert row["note"] == "picked up batch batch-1"
     assert [r["label"] for r in stored(world)] == ["yes", "no"]
-    assert not (world / "data" / "pending-haiku-measurement-set.json").exists()
+    assert database(world).rows("pending_batches") == []
 
 
 def test_the_trial_takes_three_filings_with_an_ai_word_and_two_without(
@@ -639,7 +648,7 @@ def test_the_trial_takes_three_filings_with_an_ai_word_and_two_without(
         "0000000017-26-000017": TEXT_B,
     }
     rows = [filing_row(acc, acc[8:10]) for acc in texts]
-    write_rows(rows, world / "collector" / "filings-2026-12.csv", FILING_COLUMNS)
+    database(world).replace({"filings": rows})
     answers = {
         submission_address(acc[8:10], acc): (200, submission(acc, text))
         for acc, text in texts.items()
@@ -793,8 +802,8 @@ def report_world(run_answer, world):
 
 def build(world):
     return report.build_report(
+        database(world),
         data_folder=world / "data",
-        collector_folder=world / "collector",
         set_path=world / "set.csv",
         labels_path=world / "labels.csv",
         instructions_path=world / "instructions.md",
@@ -802,8 +811,9 @@ def build(world):
 
 
 def test_the_numbers_file_of_package_004_matches_the_data_files():
-    # Fails if a data file changed and the report was not run again (spec 006).
-    assert report.NUMBERS_PATH.read_text() == report.build_report()
+    # Fails if the data changed and the report was not run again (spec 006).
+    # The data are the copy of the database in data/ (spec 014)
+    assert report.NUMBERS_PATH.read_text() == report.build_report(COPY)
 
 
 def test_the_numbers_file_holds_every_number_and_is_the_same_twice(report_world):
@@ -871,7 +881,7 @@ def test_a_filing_of_a_day_that_waits_for_a_batch_may_have_no_answer_yet():
         {"accession": "b", "day": "2026-12-10", "status": "failed"},
         {"accession": "c", "day": "2026-12-11", "status": "fetched"},
     ]
-    notes = ["pending-haiku-2026-12-10", "pending-haiku-trial"]
+    notes = [{"filings": "2026-12-10"}, {"filings": "trial"}]
     waiting = check.waiting_filings(filings, notes)
     assert waiting == {"a"}
 
@@ -994,8 +1004,7 @@ DAY = "2026-12-01"
 
 
 def day_answers(world):
-    rows = read_rows(world / "data" / "answers-2026-12.csv")
-    return {row["accession"]: row for row in rows}
+    return {row["accession"]: row for row in database(world).rows("answers")}
 
 
 def errored(kind, message):
@@ -1086,7 +1095,7 @@ def test_a_batch_picked_up_later_still_knows_what_was_asked_in_part(world, run_a
     run_answer(DAY, service=FakeService({A: Reply(error=service.TOO_LONG)}))
     late = FakeService({A: YES_A}, fail_results="APITimeoutError")
     run_answer(DAY, service=late)
-    note = json.loads((world / "data" / f"pending-haiku-{DAY}.json").read_text())
+    note = answer.pending_note(database(world), "haiku", DAY)
     assert note["in_part"] == [A]
 
     late.fail_results = ""

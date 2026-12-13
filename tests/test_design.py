@@ -1,19 +1,14 @@
 """Tests of package 013: the map, the new sections and their check (spec 013).
 
 None of them sends a request. The last ones read the committed page and the
-data files of this repository, as page.check does.
+copy of the tables in data/, where page.check reads the database.
 """
 
 import re
 from decimal import Decimal
 
-from collector.files import write_rows
-from deals.files import (
-    COMPANY_COLUMNS,
-    DEAL_COLUMNS,
-    DEAL_FILING_COLUMNS,
-    EARLIER_NAME_COLUMNS,
-)
+from test_extraction import COPY, database
+
 from page import build, check, check_design, overview
 from page import map as deal_map
 
@@ -41,17 +36,15 @@ def earlier_deal(deal, provider="", buyer="", financiers="", **values):
     return row | values
 
 
-def write_names(folder, names):
+def write_names(store, names):
     """Each name a company of its own, keyed by its name."""
-    write_rows(
-        [{"value": name, "names": name} for name in names],
-        folder / "earlier-names.csv",
-        EARLIER_NAME_COLUMNS,
-    )
-    write_rows(
-        [{"name": n, "key": f"name-{n}", "shown": n, "by": "name"} for n in names],
-        folder / "companies.csv",
-        COMPANY_COLUMNS,
+    store.replace(
+        {
+            "earlier_names": [{"value": name, "names": name} for name in names],
+            "companies": [
+                {"name": n, "key": f"name-{n}", "shown": n, "by": "name"} for n in names
+            ],
+        }
     )
 
 
@@ -76,25 +69,22 @@ def fact(deal, payer, receiver, amount, kind="capacity", status="definitive", **
 
 
 def test_in_an_earlier_deal_the_buyer_pays_the_provider(tmp_path):
-    write_names(tmp_path, ["Cloud", "Lab", "Bank"])
-    path = tmp_path / "deals.csv"
-    write_rows(
-        [
-            earlier_deal("a", provider="Cloud", buyer="Lab", financiers="Bank"),
-            # No buyer: the first financier pays the provider
-            earlier_deal("b", provider="Lab", financiers="Bank"),
-            # No provider: the first financier pays the buyer
-            earlier_deal("c", buyer="Lab", financiers="Bank"),
-            # A side that names no company: no payer
-            earlier_deal("d", provider="Cloud", buyer="Various buyers"),
-            # Superseded deals are not drawn at all
-            earlier_deal("e", provider="Cloud", buyer="Lab", status="superseded"),
-        ],
-        path,
-        EARLIER_COLUMNS,
-    )
+    store = database(tmp_path)
+    write_names(store, ["Cloud", "Lab", "Bank"])
+    deals = [
+        earlier_deal("a", provider="Cloud", buyer="Lab", financiers="Bank"),
+        # No buyer: the first financier pays the provider
+        earlier_deal("b", provider="Lab", financiers="Bank"),
+        # No provider: the first financier pays the buyer
+        earlier_deal("c", buyer="Lab", financiers="Bank"),
+        # A side that names no company: no payer
+        earlier_deal("d", provider="Cloud", buyer="Various buyers"),
+        # Superseded deals are not drawn at all
+        earlier_deal("e", provider="Cloud", buyer="Lab", status="superseded"),
+    ]
+    store.replace({"earlier_deals": deals})
 
-    facts = {f["deal"]: f for f in deal_map.earlier_facts(path, tmp_path)}
+    facts = {f["deal"]: f for f in deal_map.earlier_facts(store)}
 
     assert (facts["a"]["payer"], facts["a"]["receiver"]) == ("name-Lab", "name-Cloud")
     assert (facts["b"]["payer"], facts["b"]["receiver"]) == ("name-Bank", "name-Lab")
@@ -106,23 +96,23 @@ def test_in_an_earlier_deal_the_buyer_pays_the_provider(tmp_path):
 
 
 def write_deal(folder, filings):
-    """One deal with these filings: (accession, day, filer, other_party)."""
-    write_rows(
-        [
-            {"deal": "d1", "companies": "Alpha and Beta", "filings": len(filings)}
-            | {"first_day": filings[0][1], "last_day": filings[-1][1]}
-        ],
-        folder / "deals.csv",
-        DEAL_COLUMNS,
+    """One deal with these filings: (accession, day, filer, other_party).
+
+    Returns the folder of the tables, with the deal in them."""
+    store = database(folder)
+    store.replace(
+        {
+            "deals": [
+                {"deal": "d1", "companies": "Alpha and Beta", "filings": len(filings)}
+                | {"first_day": filings[0][1], "last_day": filings[-1][1]}
+            ],
+            "deal_filings": [
+                {"deal": "d1", "accession": a, "day": d, "filer": f, "other_party": o}
+                for a, d, f, o in filings
+            ],
+        }
     )
-    write_rows(
-        [
-            {"deal": "d1", "accession": a, "day": d, "filer": f, "other_party": o}
-            for a, d, f, o in filings
-        ],
-        folder / "deal-filings.csv",
-        DEAL_FILING_COLUMNS,
-    )
+    return store
 
 
 def stored(who_pays="the filer", amount="5000000", unit="USD", kind="equity"):
@@ -138,7 +128,7 @@ def stored(who_pays="the filer", amount="5000000", unit="USD", kind="equity"):
 
 
 def test_a_deal_in_filings_takes_the_facts_of_its_newest_filing_with_fields(tmp_path):
-    write_deal(
+    store = write_deal(
         tmp_path,
         [
             ("f1", "2026-12-01", "key-alpha", "key-beta"),
@@ -150,7 +140,7 @@ def test_a_deal_in_filings_takes_the_facts_of_its_newest_filing_with_fields(tmp_
     # and the other party pays: Alpha pays Beta
     fields = {"f1": stored(amount="1"), "f2": stored("the other party", "7000000")}
 
-    (deal,) = deal_map.deal_facts(fields, ALL_FIELDS, tmp_path)
+    (deal,) = deal_map.deal_facts(fields, ALL_FIELDS, store)
 
     assert (deal["payer"], deal["receiver"]) == ("key-alpha", "key-beta")
     assert deal["amount"] == Decimal(7000000) and deal["unit"] == "USD"
@@ -159,10 +149,10 @@ def test_a_deal_in_filings_takes_the_facts_of_its_newest_filing_with_fields(tmp_
 
 
 def test_a_field_the_page_does_not_show_counts_as_not_given(tmp_path):
-    write_deal(tmp_path, [("f1", "2026-12-01", "key-alpha", "key-beta")])
+    store = write_deal(tmp_path, [("f1", "2026-12-01", "key-alpha", "key-beta")])
     fields = {"f1": stored()}
 
-    (deal,) = deal_map.deal_facts(fields, ("other_party", "kind"), tmp_path)
+    (deal,) = deal_map.deal_facts(fields, ("other_party", "kind"), store)
 
     assert deal["payer"] is None and deal["amount"] is None
     assert deal["kind"] == "equity" and deal["status"] == ""
@@ -170,9 +160,9 @@ def test_a_field_the_page_does_not_show_counts_as_not_given(tmp_path):
 
 def test_a_company_that_pays_itself_is_no_flow(tmp_path):
     # The other party has the filer's key, as a group and its own part
-    write_deal(tmp_path, [("f1", "2026-12-01", "key-alpha", "key-alpha")])
+    store = write_deal(tmp_path, [("f1", "2026-12-01", "key-alpha", "key-alpha")])
 
-    (deal,) = deal_map.deal_facts({"f1": stored()}, ALL_FIELDS, tmp_path)
+    (deal,) = deal_map.deal_facts({"f1": stored()}, ALL_FIELDS, store)
 
     assert deal["payer"] is None and deal["receiver"] is None
 
@@ -381,7 +371,9 @@ def test_the_check_says_so_when_there_is_no_deal():
 
 def committed():
     html = build.PAGE_PATH.read_text()
-    deals = check_design.filing_deals(check.stored_fields(), check.shown_fields())
+    deals = check_design.filing_deals(
+        check.stored_fields(COPY), check.shown_fields(), COPY
+    )
     return html, deals
 
 
@@ -393,8 +385,9 @@ def changed(html: str, start: int, end: int, new: str) -> str:
 
 def test_the_check_finds_an_arrow_with_the_wrong_colour_line_or_title():
     html, deals = committed()
-    all_deals = deals + check_design.listed_deals()
-    assert check_design.map_matches(check.Page(html), all_deals)[0]
+    all_deals = deals + check_design.listed_deals(COPY)
+    companies = COPY.rows("companies")
+    assert check_design.map_matches(check.Page(html), all_deals, companies)[0]
 
     # The line of the first arrow, whatever the data make it
     start = html.index("<line ")
@@ -403,16 +396,16 @@ def test_the_check_finds_an_arrow_with_the_wrong_colour_line_or_title():
     colour = re.search(r'stroke="([^"]+)"', line).group(1)
     other = "#B4480E" if colour != "#B4480E" else "#1D4ED8"
     recoloured = changed(html, start, end, line.replace(colour, other))
-    assert not check_design.map_matches(check.Page(recoloured), all_deals)[0]
+    assert not check_design.map_matches(check.Page(recoloured), all_deals, companies)[0]
     # Solid if it is dashed, dashed if it is solid
     dash = ' stroke-dasharray="7 5"'
     toggled = line.replace(dash, "") if dash in line else line + dash
     redashed = changed(html, start, end, toggled)
-    assert not check_design.map_matches(check.Page(redashed), all_deals)[0]
+    assert not check_design.map_matches(check.Page(redashed), all_deals, companies)[0]
     # A title whose start is right and whose end is not
     end_of_title = html.index("</title>", html.index("<svg"))
     retitled = changed(html, end_of_title, end_of_title, "0")
-    assert not check_design.map_matches(check.Page(retitled), all_deals)[0]
+    assert not check_design.map_matches(check.Page(retitled), all_deals, companies)[0]
 
 
 def test_the_check_finds_a_wrong_tile_or_bar():
@@ -429,7 +422,9 @@ def test_the_check_finds_a_wrong_tile_or_bar():
     )
     outlined = changed(html, start, end, toggled)
     assert not check_design.largest_match(outlined, deals)[0]
-    ok, detail = check_design.tiles_match(check.Page(html), deals[1:], 1, rows)
+    ok, detail = check_design.tiles_match(
+        check.Page(html), deals[1:], 1, rows, COPY.rows("companies")
+    )
     assert not ok and "Deals in filings since" in detail
 
 

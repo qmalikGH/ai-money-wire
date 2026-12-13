@@ -9,7 +9,8 @@ an answer not in the fixed form all count as "names a person": the quote is
 not stored. This is failing closed. If the service gives no answer at all,
 the caller stores the filing's answer as failed, and the next run asks again.
 
-Every check gets one row in extraction/data/name-checks.csv. The row holds
+Every check gets one row in a table of the database: name_checks for the
+answer program, field_name_checks for the fields (spec 014). The row holds
 the verdict and the tokens, never the quote.
 
 The question goes out as a single request, not in a batch, because the
@@ -21,19 +22,10 @@ from pathlib import Path
 
 import anthropic
 
-from extraction.files import (
-    DATA_FOLDER,
-    FOLDER,
-    MODELS,
-    NAME_CHECK_LOG_NAME,
-    answer_cost,
-    append_row,
-    checksum,
-)
+from extraction.files import FOLDER, MODELS, answer_cost, checksum
 from extraction.service import EFFORT, Reply, failure
 
 INSTRUCTIONS_PATH = FOLDER / "name_check.md"
-LOG_NAME = NAME_CHECK_LOG_NAME
 LOG_COLUMNS = [
     # The run of the answer program that asked
     "run",
@@ -120,18 +112,20 @@ def verdict_of(reply: Reply) -> str:
 
 
 class NameCheck:
-    """Checks the quotes of one run of the answer program, and logs each check."""
+    """Checks the quotes of one run, and logs each check into a table of the store."""
 
     def __init__(
         self,
         service: NameService,
         run: str,
-        data_folder: Path = DATA_FOLDER,
+        store,
+        table: str = "name_checks",
         instructions_path: Path = INSTRUCTIONS_PATH,
     ):
         self.service = service
         self.run = run
-        self.log_path = Path(data_folder) / LOG_NAME
+        self.store = store
+        self.table = table
         self.instructions = Path(instructions_path).read_text()
 
     def passes(self, accession: str, quote: str) -> bool:
@@ -141,21 +135,17 @@ class NameCheck:
         """
         reply = self.service.ask(self.instructions, quote)
         verdict = verdict_of(reply)
-        append_row(
-            {
-                "run": self.run,
-                "accession": accession,
-                "model": MODEL,
-                "instructions": checksum(self.instructions),
-                "verdict": verdict,
-                "tokens_in": reply.tokens_in,
-                "tokens_out": reply.tokens_out,
-                "cost": round(
-                    answer_cost(MODEL, reply.tokens_in, reply.tokens_out, batch=False),
-                    6,
-                ),
-            },
-            self.log_path,
-            LOG_COLUMNS,
-        )
+        row = {
+            "run": self.run,
+            "accession": accession,
+            "model": MODEL,
+            "instructions": checksum(self.instructions),
+            "verdict": verdict,
+            "tokens_in": reply.tokens_in,
+            "tokens_out": reply.tokens_out,
+            "cost": round(
+                answer_cost(MODEL, reply.tokens_in, reply.tokens_out, batch=False), 6
+            ),
+        }
+        self.store.add(self.table, [row])
         return verdict == NO_PERSON

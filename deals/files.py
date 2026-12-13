@@ -1,17 +1,18 @@
-"""The files of package 012, "Deals and company names".
+"""The data of package 012, "Deals and company names".
 
-In deals/data/:
+In the database (spec 014):
 
-- companies.csv: one row per name as a filing, the SEC's index or a public
-  list writes it, with the key of its company and the name the page shows.
-  A program adds a row for every new name. Claude puts a name under its group
-  by hand, and such a row says "Claude" in the column "by"
-- earlier-names.csv: for each value of the columns provider, buyer and
-  financiers of the earlier deals (earlier/data/deals.csv), the names of
+- the table companies: one row per name as a filing, the SEC's index or a
+  public list writes it, with the key of its company and the name the page
+  shows. A program adds a row for every new name. Claude puts a name under
+  its group by hand, and such a row says "Claude" in the column "by"
+- the table earlier_names: for each value of the columns provider, buyer and
+  financiers of the earlier deals (the table earlier_deals), the names of
   companies it holds, read by Claude, or "unnamed" where it names none
-- deals.csv: one row per deal, written by deals.group
-- deal-filings.csv: which filing belongs to which deal, written by deals.group
-- requests.csv: the log of every request to the SEC
+- the table deals: one row per deal, written by deals.group
+- the table deal_filings: which filing belongs to which deal, written by
+  deals.group
+- the table sec_requests: the log of every request to the SEC
 
 The cache, deals/cache, holds the SEC's list of companies with a ticker. Git
 ignores it, and it is deleted when the package is done.
@@ -25,12 +26,6 @@ PACKAGE_FOLDER = Path(__file__).parent
 DATA_FOLDER = PACKAGE_FOLDER / "data"
 CACHE_FOLDER = PACKAGE_FOLDER / "cache"
 
-COMPANIES_NAME = "companies.csv"
-EARLIER_NAMES_NAME = "earlier-names.csv"
-DEALS_NAME = "deals.csv"
-DEAL_FILINGS_NAME = "deal-filings.csv"
-REQUESTS_PATH = DATA_FOLDER / "requests.csv"
-
 SPEC = Path("specs/012-deals-and-company-names.md")
 RESULTS_PATH = Path("docs/deals.md")
 
@@ -39,7 +34,7 @@ EARLIER_NAME_COLUMNS = ["value", "names"]
 DEAL_COLUMNS = ["deal", "companies", "filings", "first_day", "last_day"]
 DEAL_FILING_COLUMNS = ["deal", "accession", "day", "filer", "other_party"]
 
-# Where a key comes from, in the column "by" of companies.csv
+# Where a key comes from, in the column "by" of the table companies
 BY_INDEX = "daily index"
 BY_SEC_LIST = "SEC list"
 BY_NAME = "name"
@@ -54,15 +49,10 @@ MAX_SEC_REQUESTS = 20
 AMOUNT_TOLERANCE = 0.01
 MAX_DAYS_APART = 120
 
-# What earlier-names.csv says for a value that names no company
+# What the table earlier_names says for a value that names no company
 UNNAMED = "unnamed"
 
 
-def sec_client(program: str, contact_string: str) -> SecClient:
-    """A client that logs to this package's request log and caches in its cache."""
-    return SecClient(
-        program,
-        contact_string,
-        log_path=REQUESTS_PATH,
-        cache_folder=CACHE_FOLDER,
-    )
+def sec_client(program: str, contact_string: str, store) -> SecClient:
+    """A client that logs into the store's table sec_requests and caches in this package's cache."""
+    return SecClient(program, contact_string, cache_folder=CACHE_FOLDER, store=store)

@@ -1,7 +1,10 @@
-"""Writes docs/extraction-numbers.md from the data files of spec 004.
+"""Writes docs/extraction-numbers.md from the data of spec 004.
 
 Usage:
     python -m extraction.report
+
+The answers of the filing days, the filings and the logs come from the
+database (spec 014), the measurement set from its files.
 
 Needs no network and no fetched filing. The file holds no time of writing, so
 running the program again without new data changes nothing (criterion 10).
@@ -11,7 +14,7 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from collector.files import DATA_FOLDER as COLLECTOR_DATA_FOLDER
+from database.store import StoreError, open_store
 from extraction.answer import EXAMPLES
 from extraction.files import (
     DATA_FOLDER,
@@ -19,8 +22,6 @@ from extraction.files import (
     MEASUREMENT_SET_NAME,
     MODELS,
     MONTHLY_BUDGET,
-    NAME_CHECK_LOG_NAME,
-    RUN_LOG_NAME,
     answer_cost,
     checksum,
     read_prices,
@@ -424,8 +425,8 @@ def model_results(measurement: dict, prices: dict) -> dict[str, dict]:
 
 
 def build_report(
+    store,
     data_folder: Path = DATA_FOLDER,
-    collector_folder: Path = COLLECTOR_DATA_FOLDER,
     set_path: Path = SET_PATH,
     labels_path: Path = LABELS_CLAUDE_PATH,
     instructions_path: Path = INSTRUCTIONS_PATH,
@@ -476,23 +477,24 @@ def build_report(
         lines += model_part(model, rows, accessions, parts, reference, prices)
     lines += choice_part(model_results(measurement, prices))
 
-    days = {}
-    for path in sorted(Path(collector_folder).glob("filings-*.csv")):
-        days.update({row["accession"]: row["day"] for row in read_rows(path)})
-    answers = []
-    for path in sorted(Path(data_folder).glob("answers-????-??.csv")):
-        answers += read_rows(path)
+    days = {row["accession"]: row["day"] for row in store.rows("filings")}
+    answers = store.rows("answers")
     lines += days_part(
         [row for row in answers if row["instructions"] == instructions], days, prices
     )
-    runs = read_rows(Path(data_folder) / RUN_LOG_NAME)
+    runs = store.rows("answer_runs")
     lines += runs_part(runs)
-    lines += months_part(runs, read_rows(Path(data_folder) / NAME_CHECK_LOG_NAME))
+    lines += months_part(runs, store.rows("name_checks"))
     return "\n".join(lines).rstrip("\n") + "\n"
 
 
 def main() -> int:
-    NUMBERS_PATH.write_text(build_report())
+    try:
+        text = build_report(open_store())
+    except StoreError as problem:
+        print(f"Nothing written: {problem}", file=sys.stderr)
+        return 1
+    NUMBERS_PATH.write_text(text)
     print(f"written: {NUMBERS_PATH}")
     return 0
 

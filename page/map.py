@@ -16,24 +16,15 @@ script and fetches nothing: lines, boxes, text and links only.
 
 The facts of a deal in filings come from the newest of its filings whose
 fields are stored. A field that the page does not show (spec 009) counts as
-not given.
+not given. The deals, the names and the earlier deals are tables of a store
+(spec 014).
 """
 
 import math
 from decimal import Decimal
 from html import escape
-from pathlib import Path
 
-from collector.files import read_rows
 from deals.companies import earlier_names, shown_names
-from deals.files import (
-    COMPANIES_NAME,
-    DEAL_FILINGS_NAME,
-    DEALS_NAME,
-    EARLIER_NAMES_NAME,
-)
-from deals.files import DATA_FOLDER as DEALS_DATA_FOLDER
-from earlier.files import DEALS_PATH as EARLIER_DEALS_PATH
 from earlier.report import plain
 from page.frame import EARLIER_PAGE
 
@@ -94,21 +85,17 @@ def is_final(status: str) -> bool:
 # The facts of each deal
 
 
-def deal_facts(
-    fields: dict[str, dict],
-    shown: tuple[str, ...],
-    folder: Path = DEALS_DATA_FOLDER,
-) -> list[dict]:
+def deal_facts(fields: dict[str, dict], shown: tuple[str, ...], store) -> list[dict]:
     """The deals in filings, each with the facts of its newest filing with fields.
 
     "fields" holds the stored fields by accession number, "shown" the fields
-    the page shows. In the order of deals.csv.
+    the page shows. In the order of the table deals.
     """
     filings: dict[str, list[dict]] = {}
-    for row in read_rows(Path(folder) / DEAL_FILINGS_NAME):
+    for row in store.rows("deal_filings"):
         filings.setdefault(row["deal"], []).append(row)
     facts = []
-    for deal in read_rows(Path(folder) / DEALS_NAME):
+    for deal in store.rows("deals"):
         rows = sorted(filings[deal["deal"]], key=lambda r: (r["day"], r["accession"]))
         with_fields = [row for row in rows if row["accession"] in fields]
         filing = with_fields[-1] if with_fields else rows[-1]
@@ -152,9 +139,7 @@ def deal_facts(
     return facts
 
 
-def earlier_facts(
-    deals_path: Path = EARLIER_DEALS_PATH, folder: Path = DEALS_DATA_FOLDER
-) -> list[dict]:
+def earlier_facts(store) -> list[dict]:
     """The earlier deals with who pays whom, without the deals marked superseded.
 
     The buyer pays the provider. A deal without a named buyer is paid by its
@@ -162,15 +147,15 @@ def earlier_facts(
     first company its value names. A deal with a side that names no company
     has no payer.
     """
-    names = earlier_names(read_rows(Path(folder) / EARLIER_NAMES_NAME))
-    keys = {row["name"]: row["key"] for row in read_rows(Path(folder) / COMPANIES_NAME)}
+    names = earlier_names(store.rows("earlier_names"))
+    keys = {row["name"]: row["key"] for row in store.rows("companies")}
 
     def first_key(value: str) -> str | None:
         named = [keys[name] for name in names.get(value, []) if name in keys]
         return named[0] if named else None
 
     facts = []
-    for deal in read_rows(deals_path):
+    for deal in store.rows("earlier_deals"):
         if deal["status"] == SUPERSEDED:
             continue
         buyer, provider = first_key(deal["buyer"]), first_key(deal["provider"])
@@ -481,6 +466,6 @@ def map_svg(drawn: dict, names: dict[str, str]) -> list[str]:
     return lines
 
 
-def company_names(folder: Path = DEALS_DATA_FOLDER) -> dict[str, str]:
+def company_names(store) -> dict[str, str]:
     """The name the page shows for each key of a company."""
-    return shown_names(read_rows(Path(folder) / COMPANIES_NAME))
+    return shown_names(store.rows("companies"))

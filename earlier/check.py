@@ -3,10 +3,11 @@
 Usage:
     python -m earlier.check
 
-Reads the files in earlier/data/, docs/earlier-numbers.md, the spec and its
-history in git. Criterion 6, the page, is checked by page.check. Prints one
-line per criterion, ending in "ok" or "FAILED". The exit code is 1 if any
-criterion failed. Needs no network and no key.
+Reads the files in earlier/data/, the table earlier_deals of the database
+(spec 014), docs/earlier-numbers.md, the spec and its history in git.
+Criterion 6, the page, is checked by page.check. Prints one line per
+criterion, ending in "ok" or "FAILED". The exit code is 1 if any criterion
+failed. It needs SUPABASE_URL, and no key for the model.
 
 What a program cannot check is said in the line: that a value names no
 person rests on Claude's reading, recorded in earlier/data/names-read.csv.
@@ -18,12 +19,12 @@ import sys
 from datetime import datetime
 from pathlib import Path
 
+from database.store import StoreError, open_store
 from earlier import report
 from earlier.files import (
     CACHE_FOLDER,
     CHECKS_PATH,
     DATA_FOLDER,
-    DEALS_PATH,
     LEDGER_PATH,
     LISTS,
     MAX_SEC_REQUESTS,
@@ -51,7 +52,8 @@ from extraction.check import (
 ROOT = PACKAGE_FOLDER.parent
 SEC_HOSTS = {"www.sec.gov", "data.sec.gov", "efts.sec.gov"}
 # The files a list may leave in earlier/data: its copy, and the files the
-# package writes. A copy of any other list would be a new file here.
+# package writes. A copy of any other list would be a new file here. The
+# merged deals were deals.csv until spec 014 moved them into a table.
 KNOWN_DATA_FILES = {
     "sources.csv",
     "ledger.csv",
@@ -108,7 +110,7 @@ def first_commit_time(path: Path) -> datetime | None:
 # Criterion 1
 
 
-def criterion_1() -> tuple[bool, str]:
+def criterion_1(store) -> tuple[bool, str]:
     problems = []
     try:
         commit = approval_commit()
@@ -126,7 +128,7 @@ def criterion_1() -> tuple[bool, str]:
     if drawn_at is None or drawn_at >= first_request:
         problems.append("the sample was not committed before the first request")
     sampled = [row["deal"] for row in read_csv(SAMPLE_PATH)]
-    if sampled != draw([row["deal"] for row in read_csv(DEALS_PATH)]):
+    if sampled != draw([row["deal"] for row in store.rows("earlier_deals")]):
         problems.append("sample.csv is not the draw with the seed of the spec")
     detail = (
         f"T17 as approved in {commit[:7]}; sample committed {drawn_at:%Y-%m-%d %H:%M}, "
@@ -168,13 +170,15 @@ def criterion_2() -> tuple[bool, str]:
 # Criterion 3
 
 
-def criterion_3() -> tuple[bool, str]:
+def criterion_3(store) -> tuple[bool, str]:
     problems = []
-    deals = read_csv(DEALS_PATH)
+    deals = store.rows("earlier_deals")
     merges = read_merges()
     again = earlier_deals(read_copy(LEDGER_PATH), read_copy(TRACKER_PATH), merges)
-    if [dict(row) for row in deals] != again:
-        problems.append("deals.csv is not what earlier.merge writes from the copies")
+    if deals != again:
+        problems.append(
+            "the table earlier_deals is not what earlier.merge writes from the copies"
+        )
     if any(not merge["reason"].strip() for merge in merges):
         problems.append("a merge without a reason")
     read = {row["value"]: row["reading"] for row in read_csv(NAMES_PATH)}
@@ -246,10 +250,10 @@ def criterion_4() -> tuple[bool, str]:
 # Criterion 5
 
 
-def criterion_5() -> tuple[bool, str]:
+def criterion_5(store) -> tuple[bool, str]:
     if not NUMBERS_PATH.exists():
         return False, f"{NUMBERS_PATH} is missing"
-    same = (ROOT / NUMBERS_PATH).read_text() == report.numbers_text()
+    same = (ROOT / NUMBERS_PATH).read_text() == report.numbers_text(store)
     t17 = report.t17(read_csv(CHECKS_PATH))
     detail = (
         f"{NUMBERS_PATH} is what earlier.report writes; T17: {t17['agrees']} of "
@@ -288,14 +292,19 @@ def criterion_7() -> tuple[bool, str]:
 
 
 def main() -> int:
-    results = [
-        ("1 T17 unchanged, the sample drawn first", criterion_1()),
-        ("2 the lists with name, link, licence and date", criterion_2()),
-        ("3 one row per deal, the merges, no person", criterion_3()),
-        ("4 a result for each deal of the sample", criterion_4()),
-        ("5 the numbers file", criterion_5()),
-        ("7 no model, the requests, the cache, no secret", criterion_7()),
-    ]
+    try:
+        store = open_store()
+        results = [
+            ("1 T17 unchanged, the sample drawn first", criterion_1(store)),
+            ("2 the lists with name, link, licence and date", criterion_2()),
+            ("3 one row per deal, the merges, no person", criterion_3(store)),
+            ("4 a result for each deal of the sample", criterion_4()),
+            ("5 the numbers file", criterion_5(store)),
+            ("7 no model, the requests, the cache, no secret", criterion_7()),
+        ]
+    except StoreError as problem:
+        print(problem, file=sys.stderr)
+        return 1
     for name, (ok, detail) in results:
         print(f"{name}: {detail} ... {ending(ok)}")
     return exit_code(results)

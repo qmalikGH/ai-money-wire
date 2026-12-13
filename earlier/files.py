@@ -9,16 +9,19 @@ In earlier/data/:
   funding tracker, with attribution
 - merges.csv: the rows of the two lists that are the same deal, decided by
   Claude by hand, each with a reason
-- deals.csv: one row per earlier deal, written by earlier.merge
 - sample.csv: the 20 deals drawn for the check, written by earlier.sample
 - sample-checks.csv: Claude's check of each deal of the sample against a
   filing at the SEC, written by earlier.write_checks
 - quote-checks.csv: for each quote of the check, the checksum of its filing
   and whether the quote stands in it word for word, written by earlier.quotes
 - names-read.csv: every value of the columns provider, buyer and financiers
-  of deals.csv, as Claude read it on 2026-12-13, and what it names: companies
-  or a description, never a person
+  of the earlier deals, as Claude read it on 2026-12-13, and what it names:
+  companies or a description, never a person
 - requests.csv: the log of every request to the SEC
+
+The earlier deals, one row per deal, are in the table earlier_deals of the
+database, written by earlier.merge (spec 014). Until then they were
+earlier/data/deals.csv.
 
 The cache, earlier/cache, holds the fetched filings. Git ignores it, and it is
 deleted when the package is done.
@@ -34,7 +37,6 @@ SOURCES_PATH = DATA_FOLDER / "sources.csv"
 LEDGER_PATH = DATA_FOLDER / "ledger.csv"
 TRACKER_PATH = DATA_FOLDER / "tracker.csv"
 MERGES_PATH = DATA_FOLDER / "merges.csv"
-DEALS_PATH = DATA_FOLDER / "deals.csv"
 SAMPLE_PATH = DATA_FOLDER / "sample.csv"
 CHECKS_PATH = DATA_FOLDER / "sample-checks.csv"
 QUOTES_PATH = DATA_FOLDER / "quote-checks.csv"

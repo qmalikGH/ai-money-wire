@@ -5,15 +5,16 @@ Usage:
 
 Writes earlier/data/sample.csv, one row per drawn deal, in the order drawn.
 It refuses to draw again once the file exists: the sample was committed
-before Claude looked for its first filing (criterion 1).
+before Claude looked for its first filing (criterion 1). The deals come from
+the table earlier_deals (spec 014), so a draw needs SUPABASE_URL.
 """
 
 import csv
 import random
 import sys
-from pathlib import Path
 
-from earlier.files import DEALS_PATH, SAMPLE_PATH, SAMPLE_SIZE, SEED
+from database.store import StoreError, open_store
+from earlier.files import SAMPLE_PATH, SAMPLE_SIZE, SEED
 
 
 def draw(deal_ids: list[str], seed: int = SEED, size: int = SAMPLE_SIZE) -> list[str]:
@@ -21,16 +22,19 @@ def draw(deal_ids: list[str], seed: int = SEED, size: int = SAMPLE_SIZE) -> list
     return random.Random(seed).sample(sorted(deal_ids), size)
 
 
-def deal_ids(path: Path = DEALS_PATH) -> list[str]:
-    with path.open(newline="") as file:
-        return [row["deal"] for row in csv.DictReader(file)]
+def deal_ids(store) -> list[str]:
+    return [row["deal"] for row in store.rows("earlier_deals")]
 
 
 def main() -> int:
     if SAMPLE_PATH.exists():
         print("The sample was drawn before. Nothing changed.")
         return 0
-    drawn = draw(deal_ids())
+    try:
+        drawn = draw(deal_ids(open_store()))
+    except StoreError as problem:
+        print(problem, file=sys.stderr)
+        return 1
     with SAMPLE_PATH.open("w", newline="") as file:
         writer = csv.writer(file, lineterminator="\n")
         writer.writerow(["order", "deal"])

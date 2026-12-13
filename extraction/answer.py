@@ -27,13 +27,15 @@ What a run does:
 4. It sends all requests in one batch and waits for the answers. A batch
    whose run stopped before the answers came is picked up by the next run
    for the same model and filings, and not sent again: the batch is noted
-   in a file in extraction/data until its answers are stored. If the
+   in the table pending_batches until its answers are stored. If the
    service does not take the batch, each of its filings fails with the
    reason, and the next run asks again.
 5. It checks each answer. For a filing day, it then asks the model whether
    the quote names a person (extraction/names.py). A quote that does is not
    stored. If that check gets no answer, the filing fails and is asked again.
-6. It stores the answers and adds one row to the run log.
+6. It stores the answers and adds one row to the run log. The answers for a
+   filing day go into the table answers, those for the measurement set into
+   its file (spec 014).
 
 An answer is checked like this. A refusal, an answer cut off at the token
 limit, an error, or an answer not in the fixed form fails. So does a "yes"
@@ -51,18 +53,15 @@ from pathlib import Path
 
 from collector.collect import check_submission
 from collector.files import CACHE_FOLDER as COLLECTOR_CACHE_FOLDER
-from collector.files import DATA_FOLDER as COLLECTOR_DATA_FOLDER
-from collector.files import cached_cut, month_path, store_cut
+from collector.files import cached_cut, filings_of_day, store_cut
+from database.store import StoreError, holding_lock, open_store
 from extraction.files import (
     ANSWER_COLUMNS,
     DATA_FOLDER,
     INSTRUCTIONS_PATH,
     MODELS,
-    RUN_COLUMNS,
-    RUN_LOG_NAME,
     answer_cost,
     answers_path,
-    append_row,
     checksum,
     read_rows,
     sec_client,
@@ -153,14 +152,13 @@ def measurement_set(set_path: Path = SET_PATH) -> list[dict]:
     ]
 
 
-def day_filings(day: str, collector_folder: Path = COLLECTOR_DATA_FOLDER) -> list[dict]:
+def day_filings(day: str, store) -> list[dict]:
     """The filings of a day that the Collector stored as fetched."""
-    rows = read_rows(month_path(day, collector_folder))
     return sorted(
         (
             {"accession": row["accession"], "cik": row["cik"], "form": row["form"]}
-            for row in rows
-            if row["day"] == day and row["status"] == "fetched"
+            for row in filings_of_day(day, store)
+            if row["status"] == "fetched"
         ),
         key=lambda filing: filing["accession"],
     )
@@ -387,12 +385,28 @@ def checked_for_names(row: dict, name_check) -> dict:
 
 
 # A batch that was sent, noted until its answers are stored. The note is in
-# the data folder and is committed with it: a machine at GitHub is gone after
-# the run, and its cache with it (spec 008).
+# the table pending_batches: a machine at GitHub is gone after the run, and
+# its cache with it (spec 008, spec 014).
 
 
-def pending_path(data_folder: Path, model: str, filings: str) -> Path:
-    return Path(data_folder) / f"pending-{model}-{filings}.json"
+def pending_note(store, model: str, filings: str) -> dict | None:
+    """The note of the batch that waits for this model and these filings, if any."""
+    for row in store.rows("pending_batches"):
+        if (row["model"], row["filings"]) == (model, filings):
+            return json.loads(row["note"])
+    return None
+
+
+def note_pending(store, model: str, filings: str, note: dict | None) -> None:
+    """Notes a batch that waits, or with None takes its note away."""
+    rows = [
+        row
+        for row in store.rows("pending_batches")
+        if (row["model"], row["filings"]) != (model, filings)
+    ]
+    if note is not None:
+        rows.append({"model": model, "filings": filings, "note": note})
+    store.replace({"pending_batches": rows})
 
 
 # A run
@@ -403,8 +417,8 @@ def answer_run(
     filings: str,
     client: SecClient,
     service: BatchService,
+    store,
     data_folder: Path = DATA_FOLDER,
-    collector_folder: Path = COLLECTOR_DATA_FOLDER,
     set_path: Path = SET_PATH,
     instructions_path: Path = INSTRUCTIONS_PATH,
     collector_cache: Path | None = COLLECTOR_CACHE_FOLDER,
@@ -415,7 +429,7 @@ def answer_run(
 
     With a `name_check`, every quote is checked for names before it is stored.
     Into `read_notes` goes the note of a batch whose answers this run read,
-    by its path. The daily run puts such a note back when it has to take the
+    by its model and filings. The daily run puts such a note back when it has to take the
     answers back, so the batch is read again and not paid for again. If two
     batches of one day are read, the note of the first one is kept: the
     first batch holds the filings of the day, the second the few that came later.
@@ -423,17 +437,16 @@ def answer_run(
     instructions = Path(instructions_path).read_text()
     instructions_checksum = checksum(instructions)
     cache = client.cache_folder
+    is_a_day = filings not in ("measurement-set", "trial")
     path = answers_path(filings, data_folder, cache)
-    stored = read_rows(path)
+    stored = store.rows("answers") if is_a_day else read_rows(path)
 
     if filings == "measurement-set":
         listed = measurement_set(set_path)
     elif filings == "trial":
-        listed = trial_filings(
-            client, day_filings(TRIAL_DAY, collector_folder), collector_cache
-        )
+        listed = trial_filings(client, day_filings(TRIAL_DAY, store), collector_cache)
     else:
-        listed = day_filings(filings, collector_folder)
+        listed = day_filings(filings, store)
 
     settled_before = {
         row["accession"]
@@ -453,11 +466,13 @@ def answer_run(
     }
 
     new_rows = []
-    pending = pending_path(data_folder, model, filings)
-    if pending.exists():
-        sent = json.loads(pending.read_text())
+    sent = pending_note(store, model, filings)
+    if sent is not None:
         if sent["instructions"] != instructions_checksum:
-            raise ValueError(f"{pending} was sent with other instructions")
+            raise ValueError(
+                f"the batch that waits for {model} {filings} was sent with "
+                "other instructions"
+            )
         batch_id, sent_accessions = sent["batch"], sent["accessions"]
         in_part = set(sent.get("in_part", []))
         note = f"picked up batch {batch_id}"
@@ -497,17 +512,13 @@ def answer_run(
                 ]
                 sent_accessions = []
             else:
-                pending.parent.mkdir(parents=True, exist_ok=True)
-                pending.write_text(
-                    json.dumps(
-                        {
-                            "batch": batch_id,
-                            "instructions": instructions_checksum,
-                            "accessions": sent_accessions,
-                            "in_part": sorted(in_part),
-                        }
-                    )
-                )
+                sent = {
+                    "batch": batch_id,
+                    "instructions": instructions_checksum,
+                    "accessions": sent_accessions,
+                    "in_part": sorted(in_part),
+                }
+                note_pending(store, model, filings, sent)
 
     replies = {}
     answers_came = False
@@ -515,8 +526,8 @@ def answer_run(
         try:
             replies = service.results(batch_id)
         except ServiceFailed as problem:
-            # The batch was sent and is paid for. Its note stays in the data
-            # folder, so the next run picks it up and does not send it again.
+            # The batch was sent and is paid for. Its note stays in the
+            # table, so the next run picks it up and does not send it again.
             note = (
                 f"the answers of batch {batch_id} did not come: {problem}. "
                 "The next run picks the batch up"
@@ -549,13 +560,18 @@ def answer_run(
         kept + new_rows,
         key=lambda row: (row["accession"], row["model"], row["instructions"]),
     )
-    if new_rows or not path.exists():
+    if is_a_day:
+        if new_rows:
+            store.replace({"answers": all_rows})
+    elif new_rows or not path.exists():
         write_rows(all_rows, path, ANSWER_COLUMNS)
     if answers_came:
         # Only now, with the answers stored, the note of the batch goes
         if read_notes is not None:
-            read_notes.setdefault(pending, pending.read_bytes())
-        pending.unlink()
+            read_notes.setdefault(
+                (model, filings), {"model": model, "filings": filings, "note": sent}
+            )
+        note_pending(store, model, filings, None)
 
     answered = sum(row["status"] == "answered" for row in new_rows)
     failed = sum(row["status"] == "failed" for row in new_rows)
@@ -589,7 +605,7 @@ def answer_run(
         ),
         "note": note,
     }
-    append_row(row, Path(data_folder) / RUN_LOG_NAME, RUN_COLUMNS)
+    store.add("answer_runs", [row])
     return row
 
 
@@ -622,18 +638,28 @@ def main(argv: list[str] | None = None) -> int:
         print(problem, file=sys.stderr)
         return 2
 
-    client = sec_client("answer", contact_string)
-    # The quotes of a filing day go to the page, so they are checked for names
-    is_a_day = filings not in ("trial", "measurement-set")
-    name_check = NameCheck(NameService(), client.run) if is_a_day else None
-    run = answer_run(model, filings, client, BatchService(), name_check=name_check)
+    try:
+        store = open_store()
+        with holding_lock(store, "answer"):
+            client = sec_client("answer", contact_string, store)
+            # The quotes of a filing day go to the page, so they are checked for names
+            is_a_day = filings not in ("trial", "measurement-set")
+            name_check = (
+                NameCheck(NameService(), client.run, store) if is_a_day else None
+            )
+            run = answer_run(
+                model, filings, client, BatchService(), store, name_check=name_check
+            )
+            waiting = pending_note(store, model, filings) is not None
+    except StoreError as problem:
+        print(problem, file=sys.stderr)
+        return 1
     print(
         f"Run {run['run']}: {model}, {filings}, {run['listed']} listed, "
         f"{run['answered']} answered, {run['failed']} failed, "
         f"{run['sec_requests']} requests to the SEC, {run['tokens_in']} tokens in, "
         f"{run['tokens_out']} tokens out, {run['cost']} dollars. {run['note']}"
     )
-    waiting = pending_path(DATA_FOLDER, model, filings).exists()
     return 0 if run["listed"] and not run["failed"] and not waiting else 1
 
 

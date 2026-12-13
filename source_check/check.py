@@ -322,6 +322,17 @@ def contact_details(folder: Path) -> tuple[bool, str]:
     return not found, "none found" if not found else ", ".join(found)
 
 
+def contact_details_in(tables: dict[str, list[dict]]) -> tuple[bool, str]:
+    """As contact_details, for the rows of tables of the database (spec 014)."""
+    found = []
+    for name, rows in tables.items():
+        for number, row in enumerate(rows, start=1):
+            line = ",".join(row.values())
+            if EMAIL.search(line) or PHONE.search(line):
+                found.append(f"{name} row {number}")
+    return not found, "none found" if not found else ", ".join(found)
+
+
 def main() -> int:
     log = read_csv(LOG_PATH)
     hits = read_hits()

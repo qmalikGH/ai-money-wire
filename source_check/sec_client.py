@@ -165,6 +165,19 @@ def stored_requests(store, now: datetime) -> list[tuple[datetime, str]]:
     return [(datetime.fromisoformat(row["sent_at"]), row["status"]) for row in rows]
 
 
+def requests_of(store, programs: tuple[str, ...]) -> list[dict]:
+    """The rows of the table sec_requests that runs of these programs sent.
+
+    A run is named after its program and its start, for example
+    "answer-20261213T072301Z". Until spec 014 each package kept its own
+    request log, and a check reads the rows of the programs that wrote to it.
+    """
+    prefixes = tuple(f"{program}-" for program in programs)
+    return [
+        row for row in store.rows("sec_requests") if row["run"].startswith(prefixes)
+    ]
+
+
 class SystemClock:
     """The real clock. The tests use a fake one, so they never wait."""
 

@@ -1,6 +1,6 @@
 # The numbers of the earlier deals
 
-Written by `python -m earlier.report` from the files in `earlier/data/`. Do not edit it by hand. Spec: `specs/010-earlier-deals-from-public-lists.md`. What the numbers mean: `docs/earlier.md`.
+Written by `python -m earlier.report` from the files in `earlier/data/` and the table `earlier_deals`. Do not edit it by hand. Spec: `specs/010-earlier-deals-from-public-lists.md`. What the numbers mean: `docs/earlier.md`.
 
 ## The lists
 

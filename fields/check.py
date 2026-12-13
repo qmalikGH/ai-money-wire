@@ -4,7 +4,9 @@ Usage:
     python -m fields.check
 
 Prints one line per rule, ending in "ok", "FAILED" or "not checked". The exit
-code is 1 if any rule failed. Needs no network and no key.
+code is 1 if any rule failed. It reads the fields of the rows of the page, the
+logs and the answers from the database (spec 014), so it needs SUPABASE_URL,
+and no key for the model.
 
 Some rules are about the order of commits: the thresholds were approved
 before anything was measured, and the reference was committed before a model
@@ -33,10 +35,10 @@ from pathlib import Path
 
 from collector.check import seconds_within_runs
 from collector.files import read_rows
-from daily.check import as_before, csv_rows, log_holds_no_quote
+from daily.check import answers_as_before, as_before, csv_rows, log_holds_no_quote
+from database.store import StoreError, open_store
 from extraction.answer import READ_IN_PART
 from extraction.check import ending, exit_code
-from extraction.files import DATA_FOLDER as EXTRACTION_DATA_FOLDER
 from extraction.files import checksum
 from extraction.files import spent_in_month as labels_spent_in_month
 from extraction.names import NO_PERSON
@@ -48,9 +50,7 @@ from fields.files import (
     FOR_INSTRUCTIONS,
     FOR_TEST,
     INSTRUCTIONS_PATH,
-    NAME_CHECK_LOG_NAME,
     REFERENCE_PATH,
-    REQUEST_LOG_PATH,
     SETS_ANSWERS_NAME,
     SETS_PATH,
     spent_in_month,
@@ -77,6 +77,7 @@ from fresh_sample.check import (
     versions,
 )
 from source_check.check import repeated_addresses
+from source_check.sec_client import requests_of
 
 ROOT = Path(__file__).parent.parent
 SPEC = "specs/009-fields-and-their-quality.md"
@@ -93,8 +94,14 @@ SETS_ANSWERS = f"fields/data/{SETS_ANSWERS_NAME}"
 PARTY_SETS = f"fields/data/{party_measure.SETS_NAME}"
 PARTY_RESULTS = f"fields/data/{party_measure.RESULTS_NAME}"
 LABELS = f"fields/data/{second_reading.LABELS_NAME}"
+# The files of the filings and the answers until spec 014. Their history in
+# git says what a row was before
 FILINGS = "collector/data/filings-2026-12.csv"
 ANSWERS = "extraction/data/answers-2026-12.csv"
+# The programs whose requests stood in this package's request log until spec 014
+LOGGED_PROGRAMS = ("fields", "fields-fetch", "fields.answer", "fields.second_reading")
+# The name the lines give the fields of the rows of the page
+PAGE_FIELDS = "the table fields"
 
 TEST_ROWS = 71
 # The one filing whose answer may change in this package: it is too long
@@ -463,7 +470,9 @@ def labels_as_given(
 # Criterion 12
 
 
-def earlier_rows_untouched(root: Path) -> tuple[bool | None, str]:
+def earlier_rows_untouched(
+    root: Path, filings: list[dict], answers: list[dict]
+) -> tuple[bool | None, str]:
     """No filing and no answer of 2026-12-01 to 12-11 changed since the spec
     was approved, except the answer of the filing read in part."""
     if not history_is_here(root):
@@ -490,9 +499,9 @@ def earlier_rows_untouched(root: Path) -> tuple[bool | None, str]:
 
     answers_before = of_filings(csv_rows(git(root, "show", f"{before}:{ANSWERS}")))
     problems = []
-    if as_before(root, before, FILINGS, of_days) != filings_before:
+    if as_before(root, before, FILINGS, of_days, filings) != filings_before:
         problems.append("a filing of these days changed")
-    if of_filings(csv_rows((root / ANSWERS).read_text())) != answers_before:
+    if of_filings(answers_as_before(root, before, answers)) != answers_before:
         problems.append("an answer of these days changed")
     detail = (
         f"{len(filings_before)} filings and {len(answers_before)} answers of "
@@ -504,18 +513,16 @@ def earlier_rows_untouched(root: Path) -> tuple[bool | None, str]:
 # Criterion 13
 
 
-def package_within_budget(data_folder: Path = DATA_FOLDER) -> tuple[bool, str]:
-    dollars = report.package_cost(data_folder)
+def package_within_budget(store, data_folder: Path = DATA_FOLDER) -> tuple[bool, str]:
+    dollars = report.package_cost(store, data_folder)
     ok = dollars <= report.BUDGET_DOLLARS
     return ok, f"{dollars:.2f} of at most {report.BUDGET_DOLLARS:.0f} dollars"
 
 
-def month_within_budget(
-    data_folder: Path = DATA_FOLDER, extraction_folder: Path = EXTRACTION_DATA_FOLDER
-) -> tuple[bool, str]:
+def month_within_budget(store) -> tuple[bool, str]:
     """What the daily run counts for the month: the labels and the fields."""
-    labels = labels_spent_in_month(MONTH, extraction_folder)
-    fields = spent_in_month(MONTH, data_folder)
+    labels = labels_spent_in_month(MONTH, store)
+    fields = spent_in_month(MONTH, store)
     ok = labels + fields <= MONTHLY_BUDGET
     return ok, (
         f"{MONTH}: {labels:.2f} dollars for the labels and {fields:.2f} for the "
@@ -524,27 +531,35 @@ def month_within_budget(
 
 
 def main() -> int:
+    try:
+        results = checked(open_store())
+    except StoreError as problem:
+        print(problem, file=sys.stderr)
+        return 1
+    for name, (ok, detail) in results:
+        print(f"{name}: {detail} ... {ending(ok)}")
+    return exit_code(results)
+
+
+def checked(store) -> list[tuple[str, tuple[bool | None, str]]]:
     sets = read_rows(SETS_PATH)
     reference = read_rows(REFERENCE_PATH)
     test = {row["accession"] for row in sets if row["use"] == FOR_TEST}
     sets_answers = read_rows(DATA_FOLDER / SETS_ANSWERS_NAME)
-    page_files = {
-        path.name: read_rows(path) for path in sorted(DATA_FOLDER.glob("fields-*.csv"))
-    }
-    page_fields = [row for rows in page_files.values() for row in rows]
-    answers = {SETS_ANSWERS_NAME: sets_answers, **page_files}
-    check_log = DATA_FOLDER / NAME_CHECK_LOG_NAME
+    page_fields = store.rows("fields")
+    answers = {SETS_ANSWERS_NAME: sets_answers, PAGE_FIELDS: page_fields}
+    check_log = store.rows("field_name_checks")
     quotes = sorted({quote for row in page_fields for quote in quotes_of(row)})
     numbers = report.field_numbers()
     listed = read_rows(DATA_FOLDER / second_reading.LIST_NAME)
     second = read_rows(DATA_FOLDER / second_reading.ANSWERS_NAME)
     labels = read_rows(DATA_FOLDER / second_reading.LABELS_NAME)
-    said_no = first_request_said_no(
-        read_rows(ROOT / ANSWERS), read_rows(ROOT / FILINGS)
-    )
-    log = read_rows(REQUEST_LOG_PATH)
+    filings = store.rows("filings")
+    label_answers = store.rows("answers")
+    said_no = first_request_said_no(label_answers, filings)
+    log = requests_of(store, LOGGED_PROGRAMS)
 
-    results = [
+    return [
         ("1 the thresholds as approved", spec_unchanged(ROOT)),
         (
             "1 the definitions and the reference before the first request",
@@ -564,14 +579,9 @@ def main() -> int:
         ("3 a quote for every value", values_have_found_quotes(reference, answers)),
         (
             "4 the rows of the page passed the check for names",
-            page_fields_passed_the_check(page_fields, read_rows(check_log)),
+            page_fields_passed_the_check(page_fields, check_log),
         ),
-        (
-            "4 the log of the check",
-            log_holds_no_quote(
-                check_log.read_text() if check_log.exists() else "", quotes
-            ),
-        ),
+        ("4 the log of the check", log_holds_no_quote(check_log, quotes)),
         ("4 the quotes of the measurement", measurement_was_read(sets_answers)),
         (
             "5 the reference and its sets",
@@ -580,21 +590,21 @@ def main() -> int:
         (
             "6 the numbers file",
             numbers_are_the_report(
-                (ROOT / report.NUMBERS_PATH).read_text(), report.build_report()
+                (ROOT / report.NUMBERS_PATH).read_text(), report.build_report(store)
             ),
         ),
         ("7 the second reading", second_reading_complete(said_no, listed, second)),
         ("7 the labels of Q", labels_as_given(ROOT, second, labels)),
-        ("12 the rows of the earlier days", earlier_rows_untouched(ROOT)),
-        ("13 the cost of the package", package_within_budget()),
-        ("13 the budget of the daily run", month_within_budget()),
+        (
+            "12 the rows of the earlier days",
+            earlier_rows_untouched(ROOT, filings, label_answers),
+        ),
+        ("13 the cost of the package", package_within_budget(store)),
+        ("13 the budget of the daily run", month_within_budget(store)),
         ("14 one second between requests", seconds_within_runs(log)),
         ("14 no address fetched twice in a run", repeated_addresses(log)),
         ("14 the cache", cache_is_empty(CACHE_FOLDER)),
     ]
-    for name, (ok, detail) in results:
-        print(f"{name}: {detail} ... {ending(ok)}")
-    return exit_code(results)
 
 
 if __name__ == "__main__":

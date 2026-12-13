@@ -3,6 +3,7 @@
 from pathlib import Path
 
 import pytest
+from test_extraction import COPY, database
 from test_fields_answer import fields
 
 from collector.files import write_rows
@@ -12,7 +13,6 @@ from fields import party_measure, report, second_reading
 from fields.files import (
     ANSWER_COLUMNS,
     REFERENCE_COLUMNS,
-    RUN_LOG_NAME,
     SET_COLUMNS,
     SETS_ANSWERS_NAME,
 )
@@ -95,6 +95,7 @@ def store_answers(world: Path, rows: list[dict]) -> None:
 
 def built(world: Path) -> str:
     return report.build_report(
+        database(world),
         data_folder=world / "data",
         sets_path=world / "data" / "sets.csv",
         reference_path=world / "data" / "reference.csv",
@@ -298,7 +299,7 @@ def test_the_cost_adds_the_runs_and_the_names_of_t16(world):
         dict.fromkeys(RUN_COLUMNS, 0)
         | {"run": "r2", "filings": "second-reading", "model": "opus", "cost": 6.5},
     ]
-    write_rows(runs, world / "data" / RUN_LOG_NAME, RUN_COLUMNS)
+    database(world).add("field_runs", runs)
     text = built(world)
     assert "| second-reading | Claude Opus 5.5 | 0 | 0 | 0 | 0 | 6.5000 |" in text
     assert "In all 6.75 dollars, within the 13 dollars of this package" in text
@@ -326,7 +327,8 @@ def test_the_comparison_for_the_instructions_shows_each_version(world):
 
 
 def test_the_committed_numbers_file_is_what_the_program_writes():
-    assert report.NUMBERS_PATH.read_text() == report.build_report()
+    # The run log is the copy of the table field_runs in data/ (spec 014)
+    assert report.NUMBERS_PATH.read_text() == report.build_report(COPY)
 
 
 def test_the_rule_of_t13_waits_for_the_next_model_while_a_field_fails():

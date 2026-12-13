@@ -4,10 +4,11 @@ import csv
 from pathlib import Path
 
 import pytest
+from test_extraction import COPY, database
 
 from earlier import check as earlier_check
 from earlier import lists, merge, quotes, report, sample, write_checks
-from earlier.files import CHECKS_PATH, DEALS_PATH, NUMBERS_PATH, SOURCES_PATH
+from earlier.files import CHECKS_PATH, NUMBERS_PATH, SOURCES_PATH
 from page import build
 from page import check as page_check
 from page.earlier import earlier_page
@@ -215,7 +216,7 @@ def test_the_part_t17_is_read_from_its_heading_to_the_next():
 
 
 def test_the_committed_numbers_file_is_what_the_program_writes():
-    assert Path(NUMBERS_PATH).read_text() == report.numbers_text()
+    assert Path(NUMBERS_PATH).read_text() == report.numbers_text(COPY)
 
 
 # The page
@@ -223,13 +224,13 @@ def test_the_committed_numbers_file_is_what_the_program_writes():
 
 def test_the_committed_page_is_what_the_build_writes():
     """Criterion 6: the checks on every push fail when the page was not built again."""
-    assert build.EARLIER_PATH.read_text() == earlier_page()
+    assert build.EARLIER_PATH.read_text() == earlier_page(COPY)
 
 
 def test_the_page_passes_its_check_and_the_main_page_links_to_it():
-    page = page_check.Page(earlier_page())
+    page = page_check.Page(earlier_page(COPY))
     main_page = page_check.Page(build.PAGE_PATH.read_text())
-    for name, (ok, detail) in page_check.earlier_results(main_page):
+    for name, (ok, detail) in page_check.earlier_results(main_page, COPY):
         assert ok, (name, detail)
     assert page_check.nothing_fetched(page)[0]
 
@@ -248,18 +249,21 @@ def read_csv(path: Path) -> list[dict]:
 
 
 def test_the_check_of_the_page_finds_a_missing_deal():
-    deals = read_csv(DEALS_PATH)
+    deals = COPY.rows("earlier_deals")
     checks = read_csv(CHECKS_PATH)
-    page = page_check.Page(earlier_page())
-    ok, detail = page_check.earlier_deals_match(page, deals + [deals[0]], checks)
+    page = page_check.Page(earlier_page(COPY))
+    ok, detail = page_check.earlier_deals_match(page, deals + [deals[0]], checks, COPY)
     assert not ok and "rows on the page" in detail
 
 
 def test_the_page_escapes_every_value(tmp_path):
-    deals = read_csv(DEALS_PATH)
+    deals = COPY.rows("earlier_deals")
     deals[0]["provider"] = "<b>A&B</b>"
-    path = write_csv(tmp_path / "deals.csv", deals)
-    page = earlier_page(deals_path=path)
+    store = database(tmp_path)
+    for name in ("earlier_names", "companies"):
+        store.write(name, COPY.rows(name))
+    store.replace({"earlier_deals": deals})
+    page = earlier_page(store)
     assert "<b>A&B</b>" not in page
     assert "&lt;b&gt;A&amp;B&lt;/b&gt;" in page
 
@@ -270,13 +274,13 @@ def test_the_deals_are_not_shown_when_too_few_agree(tmp_path):
         if row["outcome"] == report.AGREES:
             row["outcome"], row["amount_agree"] = report.DIFFERS, "no"
     path = write_csv(tmp_path / "checks.csv", checks)
-    page = earlier_page(checks_path=path)
+    page = earlier_page(COPY, checks_path=path)
     assert "The deals are not shown" in page
     assert page_check.Page(page).table(page_check.EARLIER_HEADER) == []
 
 
 def test_the_page_names_each_list_and_its_licence():
-    page = page_check.Page(earlier_page())
+    page = page_check.Page(earlier_page(COPY))
     for source in read_csv(SOURCES_PATH):
         assert source["licence"] == "CC BY 4.0"
     assert page_check.LICENCE in page.links

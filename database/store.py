@@ -22,6 +22,7 @@ import json
 import os
 import urllib.error
 import urllib.request
+from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -65,6 +66,21 @@ def open_store() -> "SupabaseStore":
         os.environ.get("SUPABASE_URL", ""),
         os.environ.get("SUPABASE_SECRET_KEY", ""),
     )
+
+
+@contextmanager
+def holding_lock(store, program: str):
+    """Holds the lock while the program writes, and frees it afterwards.
+
+    Stops with a StoreError if another program holds it (spec 014, In scope 6).
+    """
+    holder = f"{program}-{datetime.now(UTC):%Y%m%dT%H%M%SZ}"
+    if not store.take_lock(holder):
+        raise StoreError("another program is writing to the database; nothing was done")
+    try:
+        yield holder
+    finally:
+        store.release_lock(holder)
 
 
 def checked_keys(spec: Table, rows: list[dict[str, str]]) -> None:

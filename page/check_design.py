@@ -1,19 +1,14 @@
 """The lines of page.check for spec 013: the tiles, the map, the newest and the
 largest deals, and the steps of an entry.
 
-Each number is counted here once more from the files, as the spec and its
-"Decisions needed" say it, and not with the code of page.map or
+Each number is counted here once more from the tables of the database, as the
+spec and its "Decisions needed" say it, and not with the code of page.map or
 page.overview. So a mistake in the build shows here.
 """
 
-import csv
 import re
 from decimal import Decimal
-from pathlib import Path
 
-ROOT = Path(__file__).parent.parent
-DEALS_DATA = ROOT / "deals" / "data"
-EARLIER_DEALS = ROOT / "earlier" / "data" / "deals.csv"
 PAGE_STARTS = "2026-12-01"
 
 # Spec 013, "Which deals the map shows" and "The colours of the kinds"
@@ -38,11 +33,6 @@ FINAL = {"definitive", "change to an earlier agreement", "binding", "confirmed"}
 # Spec 013, items 5 and 6 of "In scope"
 NEWEST = 7
 LARGEST = 8
-
-
-def rows_of(path: Path) -> list[dict]:
-    with open(path, newline="") as file:
-        return list(csv.DictReader(file))
 
 
 def result(problems: list[str], detail: str) -> tuple[bool, str]:
@@ -78,17 +68,17 @@ def amount_text(deal: dict) -> str:
     return f"{start}{deal['amount']:,} {deal['unit']}"
 
 
-# The deals, as the files give them
+# The deals, as the tables give them
 
 
-def filing_deals(stored: dict[str, dict], shown: dict[str, bool]) -> list[dict]:
+def filing_deals(stored: dict[str, dict], shown: dict[str, bool], store) -> list[dict]:
     """The deals in filings, each with the fields of its newest filing that has
     stored fields. A field the page does not show counts as not given."""
     filings: dict[str, list[dict]] = {}
-    for row in rows_of(DEALS_DATA / "deal-filings.csv"):
+    for row in store.rows("deal_filings"):
         filings.setdefault(row["deal"], []).append(row)
     deals = []
-    for deal in rows_of(DEALS_DATA / "deals.csv"):
+    for deal in store.rows("deals"):
         mine = sorted(filings[deal["deal"]], key=lambda r: (r["day"], r["accession"]))
         newest = [row for row in mine if row["accession"] in stored] or mine
         filing = newest[-1]
@@ -132,23 +122,23 @@ def filing_deals(stored: dict[str, dict], shown: dict[str, bool]) -> list[dict]:
     return deals
 
 
-def listed_deals() -> list[dict]:
+def listed_deals(store) -> list[dict]:
     """The earlier deals that are not superseded, each with who pays whom."""
     names = {}
-    for row in rows_of(DEALS_DATA / "earlier-names.csv"):
+    for row in store.rows("earlier_names"):
         names[row["value"]] = (
             []
             if row["names"] == "unnamed"
             else [n.strip() for n in row["names"].split(";")]
         )
-    key_of = {row["name"]: row["key"] for row in rows_of(DEALS_DATA / "companies.csv")}
+    key_of = {row["name"]: row["key"] for row in store.rows("companies")}
 
     def first(value: str) -> str | None:
         keys = [key_of[name] for name in names.get(value, []) if name in key_of]
         return keys[0] if keys else None
 
     deals = []
-    for deal in rows_of(EARLIER_DEALS):
+    for deal in store.rows("earlier_deals"):
         if deal["status"] == "superseded":
             continue
         payer, receiver = first(deal["buyer"]), first(deal["provider"])
@@ -249,10 +239,13 @@ def arrow_title(arrow: dict, names: dict[str, str]) -> str:
 
 
 def tiles_match(
-    page, deals: list[dict], filings_read: int, rows: int
+    page, deals: list[dict], filings_read: int, rows: int, companies: list[dict]
 ) -> tuple[bool, str]:
-    """Spec 013, item 3: the four tiles, each with its number from the files."""
-    keys = {row["key"] for row in rows_of(DEALS_DATA / "companies.csv")}
+    """Spec 013, item 3: the four tiles, each with its number from the tables.
+
+    "companies" are the rows of the table companies.
+    """
+    keys = {row["key"] for row in companies}
     with_dollars = [deal for deal in deals if deal["unit"] == "USD"]
     total = sum((deal["amount"] for deal in with_dollars), Decimal(0))
     parts = [
@@ -269,22 +262,23 @@ def tiles_match(
     )
 
 
-def map_matches(page, deals: list[dict]) -> tuple[bool, str]:
+def map_matches(page, deals: list[dict], companies: list[dict]) -> tuple[bool, str]:
     """Spec 013, criteria 2 and 3: the companies and every arrow of the map.
 
     Each arrow on the page has the link, the amount, the colours, the line and
-    the lightness that the rule gives it, and the title that the files give it:
-    who pays whom, the amount, the days and the number of deals.
+    the lightness that the rule gives it, and the title that the tables give
+    it: who pays whom, the amount, the days and the number of deals.
+    "companies" are the rows of the table companies.
     """
     names = {}
-    for row in rows_of(DEALS_DATA / "companies.csv"):
+    for row in companies:
         names.setdefault(row["key"], row["shown"])
-    for row in rows_of(DEALS_DATA / "companies.csv"):
+    for row in companies:
         if row["by"] == "Claude":
             names[row["key"]] = row["shown"]
-    companies, arrows = expected_map(deals)
+    boxes, arrows = expected_map(deals)
     problems = []
-    if sorted(page.boxes) != sorted(names[key] for key in companies):
+    if sorted(page.boxes) != sorted(names[key] for key in boxes):
         problems.append(f"the boxes are {sorted(page.boxes)}")
     wanted = {
         (
@@ -327,7 +321,7 @@ def map_matches(page, deals: list[dict]) -> tuple[bool, str]:
         problems.append(f"the page lacks {note!r}")
     return result(
         problems,
-        f"{len(companies)} companies, {len(arrows)} arrows for {count} deals, "
+        f"{len(boxes)} companies, {len(arrows)} arrows for {count} deals, "
         f"{from_filings} arrows with a deal from a filing",
     )
 
@@ -386,7 +380,7 @@ def largest_match(html: str, deals: list[dict]) -> tuple[bool, str]:
         (href, "final" in classes.split(), amount) for href, classes, amount in rows
     ]
     problems = (
-        [] if found == expected else [f"the page has {found}, the files {expected}"]
+        [] if found == expected else [f"the page has {found}, the tables {expected}"]
     )
     if not expected:
         return result(problems, "no bars")
@@ -437,12 +431,17 @@ def design_results(
     shown: dict[str, bool],
     filings_read: int,
     rows: int,
+    store,
     fields_model: str = "",
 ) -> list[tuple[str, tuple[bool, str]]]:
-    deals = filing_deals(stored, shown)
+    deals = filing_deals(stored, shown, store)
+    companies = store.rows("companies")
     return [
-        ("013-2 the tiles", tiles_match(page, deals, filings_read, rows)),
-        ("013-3 the map", map_matches(page, deals + listed_deals())),
+        ("013-2 the tiles", tiles_match(page, deals, filings_read, rows, companies)),
+        (
+            "013-3 the map",
+            map_matches(page, deals + listed_deals(store), companies),
+        ),
         ("013-2 the newest deals", newest_match(page, html, deals)),
         ("013-2 the largest deals", largest_match(html, deals)),
         (
