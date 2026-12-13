@@ -1,0 +1,16 @@
+order,deal,address,document_sha256,quote_found
+2,meta-coreweave-initial-2025-09,https://www.sec.gov/Archives/edgar/data/1769628/0001769628-25-000050.txt,356545fcbad37ecc166b6faba120a85982dab5a463d821ec21b00658bafe12a6,yes
+4,spacex-anthropic-colossus1-2026-05,https://www.sec.gov/Archives/edgar/data/2130357/000162828026074944/anthropicpbc-424b4.htm,fe810638f3157bb506c762e7c7a520719e3e799561d02047554af8e8cfa824aa,yes
+5,qualcomm-amazon-custom-silicon-2026-09,https://www.sec.gov/Archives/edgar/data/804328/0001104659-26-105718.txt,58c17c69d25f7ebfdaa5b896e6c10eb7362140b30cfc93db3f6bab956445c8bd,yes
+6,oracle-total-rpo-2026-09,https://www.sec.gov/Archives/edgar/data/1341439/0001193125-26-387905.txt,1171f24722b632862d56ee026123b5f167bde9860df8723f0667e53596c81355,yes
+7,apld-hyperscaler-lease-150mw-2026-11,https://www.sec.gov/Archives/edgar/data/1144879/0001493152-26-054002.txt,c0f8fd079100834e074db68a33c3f70bbe24372ff7cb82527a9dec8d7c41aec1,yes
+8,amazon-anthropic-investment-2024-11,https://www.sec.gov/Archives/edgar/data/1018724/000101872425000004/amzn-20241231.htm,c0b47b940bd226a958565ac96ef82a671c3d45806a42ae671a68609b848008ff,yes
+9,meta-coreweave-expansion-2026-04,https://www.sec.gov/Archives/edgar/data/1769628/0001769628-26-000154.txt,44361f234cef9fc7d60174f2818b6a0cde25e58e1d1ee246fd8158aac46ffcdf,yes
+10,dell-ai-backlog-fq3-fy2027,https://www.sec.gov/Archives/edgar/data/1571996/0001571996-26-000050.txt,132de553c1b0c863d32ef6c33066500ca7833c38cbda4bc6082e5cf08e449e2c,yes
+11,iren-nvidia-cloud-2026-05,https://www.sec.gov/Archives/edgar/data/1878848/0001878848-26-000025.txt,7cf9bb2a9232c6f5a2e7fa7721bb916a053d2d02cccd13f7358f092411f48f88,yes
+12,apld-contracted-backlog-fy2026,https://www.sec.gov/Archives/edgar/data/1144879/0001144879-26-000044.txt,13c69a7b61064a9b26a306fc6d0c2d1162f15e39fd292e64189f6091e77d69bb,yes
+13,anthropic-aws-commitment-2026-04,https://www.sec.gov/Archives/edgar/data/2130357/000162828026074944/anthropicpbc-424b4.htm,fe810638f3157bb506c762e7c7a520719e3e799561d02047554af8e8cfa824aa,yes
+15,anthropic-azure-commitment-2025-11,https://www.sec.gov/Archives/edgar/data/2130357/000162828026074944/anthropicpbc-424b4.htm,fe810638f3157bb506c762e7c7a520719e3e799561d02047554af8e8cfa824aa,yes
+17,sharonai-cloud-agreement-2026-08,https://www.sec.gov/Archives/edgar/data/2068385/0001493152-26-035925.txt,1126a68802549a519a6de1e1f0437fbc04c79c834729d61325c96ad732d8d997,yes
+18,msft-nvda-anthropic-investment-2025-11,https://www.sec.gov/Archives/edgar/data/1045810/000104581025000230/nvda-20251026.htm,481ecf4bd4a5fd2afc820edb34179ddde738f3c27efe3b46d74faa126de5698b,yes
+20,oracle-20b-atm,https://www.sec.gov/Archives/edgar/data/1341439/000119312526032654/d60756d424b5.htm,0ab0c0556190593b3e7fc848f4a7b1759a16e4d743a96117bfe5f28a2644d62a,yes

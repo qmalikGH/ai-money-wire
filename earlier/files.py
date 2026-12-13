@@ -12,7 +12,9 @@ In earlier/data/:
 - deals.csv: one row per earlier deal, written by earlier.merge
 - sample.csv: the 20 deals drawn for the check, written by earlier.sample
 - sample-checks.csv: Claude's check of each deal of the sample against a
-  filing at the SEC
+  filing at the SEC, written by earlier.write_checks
+- quote-checks.csv: for each quote of the check, the checksum of its filing
+  and whether the quote stands in it word for word, written by earlier.quotes
 - requests.csv: the log of every request to the SEC
 
 The cache, earlier/cache, holds the fetched filings. Git ignores it, and it is
@@ -32,6 +34,7 @@ MERGES_PATH = DATA_FOLDER / "merges.csv"
 DEALS_PATH = DATA_FOLDER / "deals.csv"
 SAMPLE_PATH = DATA_FOLDER / "sample.csv"
 CHECKS_PATH = DATA_FOLDER / "sample-checks.csv"
+QUOTES_PATH = DATA_FOLDER / "quote-checks.csv"
 REQUESTS_PATH = DATA_FOLDER / "requests.csv"
 
 SPEC = Path("specs/010-earlier-deals-from-public-lists.md")
