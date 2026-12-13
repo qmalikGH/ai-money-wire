@@ -116,6 +116,9 @@ def test_request_logs_of_the_project_are_the_requests_file_of_each_package(tmp_p
         (tmp_path / name).write_text("")
     (tmp_path / "collector" / "data" / "runs.csv").write_text("")
     (tmp_path / "requests.csv").write_text("")
+    # A log per month was the Collector's until spec 014: its rows are in
+    # the table sec_requests now, and a file of that kind is not read
+    (tmp_path / "collector" / "data" / "requests-2027-01.csv").write_text("")
     assert request_logs(tmp_path) == [
         tmp_path / "collector" / "data" / "requests.csv",
         tmp_path / "extraction" / "data" / "requests.csv",

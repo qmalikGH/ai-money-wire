@@ -23,10 +23,7 @@ from source_check.sec_client import SecClient
 from source_check.text import Document
 
 FOLDER = Path(__file__).parent
-DATA_FOLDER = FOLDER / "data"
 CACHE_FOLDER = FOLDER / "cache"
-
-RUN_LOG_NAME = "runs.csv"
 
 FILING_COLUMNS = [
     "day",

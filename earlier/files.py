@@ -20,8 +20,8 @@ In earlier/data/:
 - requests.csv: the log of every request to the SEC
 
 The earlier deals, one row per deal, are in the table earlier_deals of the
-database, written by earlier.merge (spec 014). Until then they were
-earlier/data/deals.csv.
+database, written by earlier.merge (spec 014). Until then they were a file
+of this folder.
 
 The cache, earlier/cache, holds the fetched filings. Git ignores it, and it is
 deleted when the package is done.

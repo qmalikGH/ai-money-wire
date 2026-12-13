@@ -23,7 +23,6 @@ from pathlib import Path
 from source_check.sec_client import SecClient
 
 PACKAGE_FOLDER = Path(__file__).parent
-DATA_FOLDER = PACKAGE_FOLDER / "data"
 CACHE_FOLDER = PACKAGE_FOLDER / "cache"
 
 SPEC = Path("specs/012-deals-and-company-names.md")

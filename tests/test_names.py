@@ -31,7 +31,6 @@ from extraction import names, names_measure, service
 from extraction.files import checksum, read_rows, write_rows
 from extraction.names import NAMES_A_PERSON, NO_CLEAR_ANSWER, NO_PERSON, NameCheck
 from extraction.service import Reply, ServiceFailed
-from source_check.sec_client import request_logs
 from source_check.text import Document
 
 DAY = "2026-12-01"
@@ -237,28 +236,6 @@ def test_the_wait_for_a_batch_can_have_a_limit():
     with pytest.raises(ServiceFailed, match="not ended after 2 minutes"):
         batches.results("msgbatch_1")
     assert sum(slept) == 120
-
-
-# The request logs
-
-
-def test_a_new_run_reads_the_two_newest_monthly_request_logs(tmp_path):
-    data = tmp_path / "collector" / "data"
-    data.mkdir(parents=True)
-    for name in (
-        "requests-2026-10.csv",
-        "requests-2026-11.csv",
-        "requests-2026-12.csv",
-    ):
-        (data / name).write_text("")
-    old = tmp_path / "source_check" / "data"
-    old.mkdir(parents=True)
-    (old / "requests.csv").write_text("")
-    assert request_logs(tmp_path) == [
-        data / "requests-2026-11.csv",
-        data / "requests-2026-12.csv",
-        old / "requests.csv",
-    ]
 
 
 # The two sets of T11, and the measurement

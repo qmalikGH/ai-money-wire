@@ -53,13 +53,12 @@ ROOT = PACKAGE_FOLDER.parent
 SEC_HOSTS = {"www.sec.gov", "data.sec.gov", "efts.sec.gov"}
 # The files a list may leave in earlier/data: its copy, and the files the
 # package writes. A copy of any other list would be a new file here. The
-# merged deals were deals.csv until spec 014 moved them into a table.
+# merged deals are in the table earlier_deals since spec 014.
 KNOWN_DATA_FILES = {
     "sources.csv",
     "ledger.csv",
     "tracker.csv",
     "merges.csv",
-    "deals.csv",
     "sample.csv",
     "sample-checks.csv",
     "quote-checks.csv",

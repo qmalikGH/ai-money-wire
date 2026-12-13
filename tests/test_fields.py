@@ -2,7 +2,8 @@
 
 from pathlib import Path
 
-from collector.files import DATA_FOLDER as COLLECTOR_DATA_FOLDER
+from test_extraction import COPY
+
 from collector.files import read_rows, store_cut
 from extraction.files import DATA_FOLDER, MEASUREMENT_SET_NAME
 from fields import reference, sets, values
@@ -83,8 +84,8 @@ def test_the_draw_is_the_same_every_time():
 
 def test_the_stored_sets_are_what_the_draw_gives_from_the_stored_answers():
     rows = sets.set_rows(
-        read_rows(DATA_FOLDER / "answers-2026-12.csv"),
-        read_rows(COLLECTOR_DATA_FOLDER / "filings-2026-12.csv"),
+        COPY.rows("answers"),
+        COPY.rows("filings"),
         read_rows(DATA_FOLDER / MEASUREMENT_SET_NAME),
         read_rows(sets.LABELLED_SET_PATH),
     )

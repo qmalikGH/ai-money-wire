@@ -150,9 +150,9 @@ def test_a_stored_value_that_the_document_does_not_allow_is_found():
 
 def test_a_failed_answer_holds_no_value():
     failed = failed_row(TEST[0], "haiku")
-    assert check.values_allowed([], {"fields-2026-12.csv": [failed]})[0]
+    assert check.values_allowed([], {"the table fields": [failed]})[0]
     failed["kind"] = "debt"
-    ok, detail = check.values_allowed([], {"fields-2026-12.csv": [failed]})
+    ok, detail = check.values_allowed([], {"the table fields": [failed]})
     assert not ok and "a failed answer with a value" in detail
 
 

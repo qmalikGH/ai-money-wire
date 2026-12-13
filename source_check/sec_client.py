@@ -134,14 +134,11 @@ def send_request(address: str, contact_string: str) -> tuple[int | None, bytes |
 def request_logs(project_folder: Path = PROJECT_FOLDER) -> list[Path]:
     """The request logs in files of the project that a new run has to know.
 
-    That is requests.csv in the data folder of a package, and of logs kept
-    per month the two newest of each folder. A refusal is remembered for 24
-    hours, so an older month cannot matter.
+    That is requests.csv in the data folder of a package. Until spec 014 the
+    Collector and the answers kept a log per month; those rows are in the
+    table sec_requests now.
     """
-    paths = set(Path(project_folder).glob("*/data/requests.csv"))
-    for folder in Path(project_folder).glob("*/data"):
-        paths.update(sorted(folder.glob("requests-*.csv"))[-2:])
-    return sorted(paths)
+    return sorted(Path(project_folder).glob("*/data/requests.csv"))
 
 
 def logged_requests(paths: list[Path]) -> list[tuple[datetime, str]]:

@@ -15,7 +15,9 @@ from urllib.parse import parse_qsl, urlsplit
 
 import pytest
 
+from collector import files as collector_files
 from collector.files import write_rows
+from daily import files as daily_files
 from database.export import export
 from database.load import file_rows, load
 from database.store import (
@@ -27,6 +29,12 @@ from database.store import (
     plan,
 )
 from database.tables import TABLES, TYPES, table, text_of
+from deals import files as deals_files
+from earlier import merge
+from extraction import files as extraction_files
+from extraction import names
+from fields import files as fields_files
+from source_check import sec_client
 
 REPOSITORY = Path(__file__).parent.parent
 MIGRATIONS = REPOSITORY / "database" / "migrations"
@@ -584,3 +592,92 @@ def test_the_copy_holds_every_table_as_the_files_did(tmp_path):
         filings
         == (tmp_path / "repository/collector/data/filings-2026-12.csv").read_bytes()
     )
+
+
+# The columns of the programs
+
+
+@pytest.mark.parametrize(
+    "name, columns",
+    [
+        ("filings", collector_files.FILING_COLUMNS),
+        ("collector_runs", collector_files.RUN_COLUMNS),
+        ("answers", extraction_files.ANSWER_COLUMNS),
+        ("answer_runs", extraction_files.RUN_COLUMNS),
+        ("field_runs", extraction_files.RUN_COLUMNS),
+        ("name_checks", names.LOG_COLUMNS),
+        ("field_name_checks", names.LOG_COLUMNS),
+        ("fields", fields_files.ANSWER_COLUMNS),
+        ("companies", deals_files.COMPANY_COLUMNS),
+        ("earlier_names", deals_files.EARLIER_NAME_COLUMNS),
+        ("deals", deals_files.DEAL_COLUMNS),
+        ("deal_filings", deals_files.DEAL_FILING_COLUMNS),
+        ("earlier_deals", merge.DEAL_COLUMNS),
+        ("daily_runs", daily_files.RUN_COLUMNS),
+        ("sec_requests", sec_client.LOG_COLUMNS),
+    ],
+)
+def test_a_table_has_the_columns_its_programs_write(name, columns):
+    assert table(name).columns == tuple(columns)
+
+
+# No program opens one of the 19 files (criterion 4)
+
+# The two programs that name the files on purpose: the tables say which files
+# they replace, and the load reads them once
+NAMING_THE_FILES = {"database/tables.py", "database/load.py"}
+# The closed measurements keep their request logs under this name. Only the
+# programs of the packages whose log moved must not name it
+KEPT_NAME = "requests.csv"
+
+
+def program_texts() -> dict[str, str]:
+    """The text of every program and workflow of the repository, by its path."""
+    paths = [
+        path
+        for folder in sorted(REPOSITORY.iterdir())
+        if folder.is_dir() and not folder.name.startswith(".")
+        if folder.name != "tests"
+        for path in sorted(folder.rglob("*.py"))
+    ]
+    paths += sorted((REPOSITORY / ".github" / "workflows").glob("*.yml"))
+    texts = {
+        path.relative_to(REPOSITORY).as_posix(): path.read_text() for path in paths
+    }
+    return {name: text for name, text in texts.items() if name not in NAMING_THE_FILES}
+
+
+def name_pattern(name: str) -> re.Pattern:
+    """A file's name as a program would write it: in quotes, or built per month."""
+    monthly = re.fullmatch(r"(.+)-\d{4}-\d{2}\.csv", name)
+    if monthly:
+        return re.compile(re.escape(monthly.group(1)) + r"-(\{|\*|\d{4})")
+    return re.compile("[\"']" + re.escape(name) + "[\"']")
+
+
+def test_no_program_names_one_of_the_moved_files():
+    moved = [path for spec in TABLES for path in spec.files]
+    assert len(moved) == 19
+    texts = program_texts()
+    assert "daily/run.py" in texts and ".github/workflows/daily.yml" in texts
+    found = []
+    for path in moved:
+        package, name = path.split("/")[0], path.split("/")[-1]
+        pattern = name_pattern(name)
+        for program, text in texts.items():
+            if path in text:
+                found.append(f"{program}: {path}")
+            elif pattern.search(text) and (
+                name != KEPT_NAME or program.startswith(f"{package}/")
+            ):
+                found.append(f"{program}: {name}")
+    assert found == []
+
+
+def test_the_search_finds_a_moved_file_as_a_program_would_name_it():
+    assert name_pattern("filings-2026-12.csv").search('f"filings-{month}.csv"')
+    assert name_pattern("filings-2026-12.csv").search('glob("filings-*.csv")')
+    assert not name_pattern("answers-2026-12.csv").search('"answers-sets.csv"')
+    assert name_pattern("runs.csv").search('DATA_FOLDER / "runs.csv"')
+    # The address of a public list that ends in the same name is no file here
+    assert not name_pattern("deals.csv").search('"https://example.com/deals.csv"')
