@@ -32,6 +32,7 @@ from fields.files import (
     FOR_TEST,
     INSTRUCTIONS_PATH,
     MODEL,
+    PAGE_RUN,
     PARTY_CHECK_PATH,
     REFERENCE_PATH,
     RUN_LOG_NAME,
@@ -522,9 +523,31 @@ def party_check_part(data_folder: Path, instructions_path: Path) -> list[str]:
     return lines
 
 
+def measurement_runs(data_folder: Path) -> list[dict]:
+    """The runs of this package. The fields of the rows of the page are not
+    among them: the daily run counts those in its own budget."""
+    runs = read_rows(Path(data_folder) / RUN_LOG_NAME)
+    return [row for row in runs if row["filings"] != PAGE_RUN]
+
+
+def party_check_cost(results: list[dict]) -> float:
+    """Dollars for the verdicts of T16. The names were asked one by one, not in a batch."""
+    return sum(
+        answer_cost("haiku", int(row["tokens_in"]), int(row["tokens_out"]), False)
+        for row in results
+    )
+
+
+def package_cost(data_folder: Path = DATA_FOLDER) -> float:
+    """Dollars this package cost: its measurement runs and the verdicts of T16."""
+    results = read_rows(Path(data_folder) / party_measure.RESULTS_NAME)
+    runs = measurement_runs(data_folder)
+    return sum(float(row["cost"]) for row in runs) + party_check_cost(results)
+
+
 def cost_part(data_folder: Path) -> list[str]:
     lines = ["## The cost", ""]
-    runs = read_rows(data_folder / RUN_LOG_NAME)
+    runs = measurement_runs(data_folder)
     results = read_rows(data_folder / party_measure.RESULTS_NAME)
     if not runs and not results:
         return [*lines, NOT_YET, ""]
@@ -532,9 +555,7 @@ def cost_part(data_folder: Path) -> list[str]:
         "| Run | Model | Answered | Failed | Tokens in | Tokens out | Dollars |",
         "|---|---|---|---|---|---|---|",
     ]
-    total = 0.0
     for row in runs:
-        total += float(row["cost"])
         lines.append(
             f"| {row['filings']} | {MODELS[row['model']][1]} | {row['answered']} "
             f"| {row['failed']} | {row['tokens_in']} | {row['tokens_out']} "
@@ -543,16 +564,12 @@ def cost_part(data_folder: Path) -> list[str]:
     if results:
         tokens_in = sum(int(row["tokens_in"]) for row in results)
         tokens_out = sum(int(row["tokens_out"]) for row in results)
-        # The names were asked one by one, not in a batch
-        dollars = sum(
-            answer_cost("haiku", int(row["tokens_in"]), int(row["tokens_out"]), False)
-            for row in results
-        )
-        total += dollars
+        dollars = party_check_cost(results)
         lines.append(
             f"| the sets of T16 | {MODELS['haiku'][1]} | {len(results)} | 0 "
             f"| {tokens_in} | {tokens_out} | {dollars:.4f} |"
         )
+    total = package_cost(data_folder)
     within = "within" if total <= BUDGET_DOLLARS else "ABOVE"
     lines += [
         "",
