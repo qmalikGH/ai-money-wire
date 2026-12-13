@@ -92,7 +92,7 @@ What package 009 found (details in `docs/fields-and-quality.md`):
 
 Next steps:
 
-1. Package 010, "Earlier deals from public lists": Q reads the draft `specs/010-earlier-deals-from-public-lists.md` and approves it, its decisions and the plan, or names what he wants otherwise. On 2026-12-13 Q decided that the model does not read the filings of earlier months for now: about 100 dollars for 15 months is too much for a hobby project.
+1. Claude builds package 010, "Earlier deals from public lists". Q approved its spec `specs/010-earlier-deals-from-public-lists.md`, its decisions and the plan on 2026-12-13 with one "yes". On 2026-12-13 Q decided that the model does not read the filings of earlier months for now: about 100 dollars for 15 months is too much for a hobby project.
 2. On 2026-12-15, the first run that finds a new filing day uses the key for the model on GitHub and starts the workflow "Page" for the first time. Claude reads its row in `daily/data/runs.csv` and compares the page on the web with the committed file. Until then the secret `ANTHROPIC_API_KEY` is not tested: a run with a key that is not valid does not fail on GitHub, only its row shows it.
 3. After 2026-12-19, Claude reads the log of the daily run and writes T12 into `docs/schedule.md`: on how many of the seven days from 2026-12-13 to 12-19 a run started by the schedule before 17:00 UTC. With 7 of 7, GitHub's schedule stays. With fewer, a small package builds the timer outside GitHub. Then the spec of package 008 is set to "done".
 4. Q revokes the key of package 004 in Anthropic's console, if not done yet. The credit of the account needs watching: the daily run fails at the model without it.
@@ -162,7 +162,7 @@ Decided on the same day: Claude enters the recommended choice for every decision
 | Package | Result |
 |---|---|
 | 009 Fields and their quality | Spec: `specs/009-fields-and-their-quality.md`, approved on 2026-12-12, measured on 2026-12-13 (`docs/fields-and-quality.md`). Who pays, who receives, kind of deal, amount, binding or not. Each field with its own quote. In the same package: the accuracy for each field, and the share of deals the run misses. Both are on the page, and both can be recomputed. Until 2026-12-12 two packages, "More fields" and "Quality per field" |
-| 010 Earlier deals from public lists | Spec: `specs/010-earlier-deals-from-public-lists.md`, a draft of 2026-12-13. The deals before December 2026 from public lists such as the ledger, on a page of their own, with a sample that Claude checks against the filings. No cost for the model. Decided by Q on 2026-12-13 in place of reading the filings of earlier months, which would cost about 100 dollars |
+| 010 Earlier deals from public lists | Spec: `specs/010-earlier-deals-from-public-lists.md`, approved by Q on 2026-12-13. The deals before December 2026 from public lists such as the ledger, on a page of their own, with a sample that Claude checks against the filings. No cost for the model. Decided by Q on 2026-12-13 in place of reading the filings of earlier months, which would cost about 100 dollars |
 | History and the ledger | Not planned for now. The same chain over the filings since January 2025. Then: how many of the ledger's deals the run found, and where the ledger gives the date, how many days earlier. It comes after the fields, so the history is paid for once. Until 2026-12-12 two packages, "History" and "Comparison with the ledger" |
 
 ### Phase 3: Widen the source
