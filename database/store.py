@@ -157,6 +157,11 @@ class SupabaseStore:
             raise StoreError(f"{name}: read {len(found)} of {total} rows")
         return sorted_rows(spec, [text_row(spec, row) for row in found])
 
+    def description(self) -> dict:
+        """What the REST interface says of the tables: their columns, types and keys."""
+        _, _, body = self._request("GET", "", [], accept="application/openapi+json")
+        return json.loads(body)
+
     # Writing
 
     def replace(self, tables: dict[str, list[dict]]) -> None:
@@ -234,11 +239,12 @@ class SupabaseStore:
         body=None,
         prefer: str = "",
         allow: tuple[int, ...] = (),
+        accept: str = "application/json",
     ) -> tuple[int, dict, bytes]:
         address = self._base + path
         if query:
             address += "?" + urlencode(query, quote_via=quote, safe=",()")
-        headers = {"apikey": self._key, "Accept": "application/json"}
+        headers = {"apikey": self._key, "Accept": accept}
         if body is not None:
             headers["Content-Type"] = "application/json"
         if prefer:

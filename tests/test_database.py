@@ -18,6 +18,7 @@ import pytest
 from collector import files as collector_files
 from collector.files import write_rows
 from daily import files as daily_files
+from database import check
 from database.export import export
 from database.load import file_rows, load
 from database.store import (
@@ -45,31 +46,8 @@ KEY = "test-key-not-a-real-one"
 # The tables against the migrations
 
 
-def migrated_tables() -> dict[str, dict]:
-    """Each table of the migrations: its columns with their types, and its keys."""
-    found = {}
-    sql = "\n".join(path.read_text() for path in sorted(MIGRATIONS.glob("*.sql")))
-    for name, body in re.findall(r"create table (\w+) \((.*?)\n\);", sql, re.DOTALL):
-        columns, primary = {}, ()
-        for line in body.strip().splitlines():
-            line = line.strip().rstrip(",")
-            composite = re.fullmatch(r"primary key \((.*)\)", line)
-            if composite:
-                primary = tuple(c.strip() for c in composite.group(1).split(","))
-                continue
-            column, kind = line.split()[:2]
-            column = column.strip('"')
-            columns[column] = kind
-            if "primary key" in line:
-                primary = (column,)
-        found[name] = {"columns": columns, "primary": primary}
-    found["rls"] = set(re.findall(r"alter table (\w+) enable row level security;", sql))
-    return found
-
-
 def test_tables_are_those_of_the_migrations():
-    migrated = migrated_tables()
-    rls = migrated.pop("rls")
+    migrated, rls = check.migrated_tables()
     assert set(migrated) == {spec.name for spec in TABLES}
     assert rls == set(migrated)
     for spec in TABLES:
@@ -456,18 +434,8 @@ def test_an_address_that_is_not_https_is_refused():
 
 
 def test_no_key_stands_in_the_repository():
-    # Supabase's secret keys start like this; the text is split so that this
-    # file does not match itself
-    pattern = re.compile("sb_" + r"secret_[A-Za-z0-9_\-]{10,}")
-    files = subprocess.run(
-        ["git", "ls-files"], cwd=REPOSITORY, capture_output=True, text=True, check=True
-    ).stdout.split("\n")
-    found = []
-    for name in filter(None, files):
-        path = REPOSITORY / name
-        if path.is_file() and pattern.search(path.read_text(errors="ignore")):
-            found.append(name)
-    assert found == []
+    ok, detail = check.no_secret_key()
+    assert ok, detail
 
 
 # Rows for the tests
@@ -681,3 +649,165 @@ def test_the_search_finds_a_moved_file_as_a_program_would_name_it():
     assert name_pattern("runs.csv").search('DATA_FOLDER / "runs.csv"')
     # The address of a public list that ends in the same name is no file here
     assert not name_pattern("deals.csv").search('"https://example.com/deals.csv"')
+
+
+# The check of the package
+
+
+def described(migrated: dict[str, dict]) -> dict:
+    """A description of these tables as the REST interface gives it."""
+    definitions = {}
+    for name, spec in migrated.items():
+        properties = {}
+        for column, kind in spec["columns"].items():
+            properties[column] = {"format": check.FORMATS[kind]}
+            notes = []
+            if column in spec["primary"]:
+                notes.append("This is a Primary Key.<pk/>")
+            if column in spec["foreign"]:
+                other = spec["foreign"][column]
+                notes.append(
+                    f"This is a Foreign Key to `{other}.{column}`."
+                    f"<fk table='{other}' column='{column}'/>"
+                )
+            if notes:
+                properties[column]["description"] = "Note:\n" + "\n".join(notes)
+        definitions[name] = {"properties": properties, "type": "object"}
+    return {"definitions": definitions}
+
+
+def test_the_check_compares_the_tables_of_the_database_with_the_migrations():
+    migrated, _ = check.migrated_tables()
+    assert migrated["answers"]["primary"] == ("accession", "model", "instructions")
+    assert migrated["deal_filings"]["foreign"] == {
+        "deal": "deals",
+        "accession": "filings",
+    }
+    description = described(migrated)
+    assert check.tables_match(check.described_tables(description), migrated)[0]
+
+    definitions = description["definitions"]
+    definitions["answers"]["properties"]["tokens_in"]["format"] = "text"
+    del definitions["deal_filings"]["properties"]["deal"]["description"]
+    del definitions["writer"]
+    ok, detail = check.tables_match(check.described_tables(description), migrated)
+    assert not ok
+    assert "answers: the columns or their types" in detail
+    assert "deal_filings: the foreign keys" in detail
+    assert "only in the migrations: writer" in detail
+
+
+def refusing_wrong_keys(rest):
+    """Supabase's answer to a key it does not know, where no network replaces it."""
+
+    def send(method, address, headers, data):
+        if headers["apikey"] == check.WRONG_KEY:
+            return 401, {}, b'{"message": "Invalid API key"}'
+        return rest(method, address, headers, data)
+
+    return send
+
+
+def test_the_publishable_key_is_tried_only_where_a_wrong_key_is_refused():
+    # A network that puts its own key into every request answers a wrong key
+    ok, detail = check.publishable_key_sees_nothing(URL, "sb_publishable_x", FakeRest())
+    assert ok is None and "its own key" in detail
+
+    send = refusing_wrong_keys(FakeRest())
+    ok, detail = check.publishable_key_sees_nothing(URL, "", send)
+    assert ok is None and "SUPABASE_PUBLISHABLE_KEY" in detail
+    # Row Level Security without a policy: the key gets no row
+    assert check.publishable_key_sees_nothing(URL, "sb_publishable_x", send)[0]
+
+    send = refusing_wrong_keys(FakeRest({"filings": [filing("a", "2026-12-01")]}))
+    ok, detail = check.publishable_key_sees_nothing(URL, "sb_publishable_x", send)
+    assert not ok and "filings: 1 rows" in detail
+
+
+def committed(root: Path, message: str) -> str:
+    """Commits everything in a repository of the test; returns the commit."""
+    if not (root / ".git").exists():
+        subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    subprocess.run(["git", "add", "-A"], cwd=root, check=True)
+    subprocess.run(
+        ["git", "-c", "user.name=Test", "-c", "user.email=test@example.com"]
+        + ["commit", "-q", "-m", message],
+        cwd=root,
+        check=True,
+    )
+    return check.git("rev-parse", "HEAD", root=root)
+
+
+def test_the_load_is_checked_at_the_last_commit_that_holds_the_files(tmp_path):
+    root = tmp_path / "repository"
+    files_at(root)
+    load(FolderStore(root / "data"), file_rows(root))
+    loaded = committed(root, "the load")
+    assert check.load_commit(root) == loaded
+    ok, detail = check.load_matches(loaded, root)
+    assert ok, detail
+    assert "the 4 rows of the 19 files and 1 notes of waiting batches" in detail
+
+    # The files leave, and a later run adds a row to the copy
+    for path in check.MOVED:
+        (root / path).unlink()
+    (root / "extraction/data/pending-haiku-2026-12-10.json").unlink()
+    FolderStore(root / "data").add("sec_requests", [request_row("daily-3")])
+    committed(root, "the files leave")
+    assert check.load_commit(root) == loaded
+    assert check.load_matches(check.load_commit(root), root)[0]
+
+
+def test_the_check_finds_a_copy_that_differs_from_the_files(tmp_path):
+    root = tmp_path / "repository"
+    files_at(root)
+    load(FolderStore(root / "data"), file_rows(root))
+    FolderStore(root / "data").write("filings", [filing("a", "2026-12-01")])
+    commit = committed(root, "a row missing")
+    ok, detail = check.load_matches(commit, root)
+    assert not ok and "filings: 1 rows in the copy, 2 in the files" in detail
+
+    other = tmp_path / "without-copy"
+    files_at(other)
+    ok, detail = check.load_matches(committed(other, "no copy"), other)
+    assert not ok and detail.endswith("missing: data/")
+
+
+def test_the_check_compares_the_copy_with_the_database(tmp_path):
+    store = FolderStore(tmp_path / "database")
+    store.replace({"filings": [filing("a", "2026-12-01")]})
+    export(store, tmp_path / "data")
+    tables = {spec.name: store.rows(spec.name) for spec in TABLES}
+    assert check.copy_matches(tables, tmp_path / "data")[0]
+    store.replace({"filings": [filing("a", "2026-12-01"), filing("b", "2026-12-02")]})
+    tables = {spec.name: store.rows(spec.name) for spec in TABLES}
+    ok, detail = check.copy_matches(tables, tmp_path / "data")
+    assert not ok and detail.endswith(". filings")
+
+
+def test_the_check_finds_a_secret_key_in_a_file(tmp_path):
+    root = tmp_path / "repository"
+    root.mkdir()
+    (root / "notes.txt").write_text("sb_" + "secret_" + "x" * 20)
+    subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+    ok, detail = check.no_secret_key(root)
+    assert not ok and detail.endswith(". notes.txt")
+
+
+def test_the_check_finds_a_contact_without_showing_it():
+    quoted = dict(answer("a"), quote="Write to ir@example.com for details")
+    ok, detail = check.no_contact({"answers": [quoted]}, "")
+    assert not ok and "found in answers.quote" in detail
+    assert "ir@example.com" not in detail and "SEC_USER_AGENT is not set" in detail
+
+    contact = "Some Agent at home"
+    ok, detail = check.no_contact({"daily_runs": [{"note": f"as {contact}"}]}, contact)
+    assert not ok and "found in daily_runs.note" in detail and contact not in detail
+    assert check.no_contact({"filings": [filing("a", "2026-12-01")]}, contact)[0]
+
+
+def test_the_check_without_a_database_ends_in_one_line(capsys):
+    assert check.main() == 1
+    out = capsys.readouterr().out
+    assert out.startswith("database: ") and out.endswith("... FAILED\n")
+    assert len(out.splitlines()) == 1
