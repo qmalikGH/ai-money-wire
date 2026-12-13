@@ -1,6 +1,6 @@
 # 015 Design, second round: the explorer
 
-Status: draft
+Status: approved by Q on 2026-12-13
 
 ## Goal
 
