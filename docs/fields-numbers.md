@@ -31,8 +31,21 @@ Not measured yet.
 
 ## T16: no person in a field
 
-Not measured yet.
+Before the name of the other party is stored, a program asks Claude Haiku 5.5 whether it is the name of a person. Asked on 2026-12-13 with the instructions of the checksum `0e675b295695ce59`, the same as `fields/name_check.md` now. An answer that is not a clear "no person" counts as a report.
+
+| Set | Names | Reported as a person |
+|---|---|---|
+| C: invented people as the other party | 30 | 30 |
+| D: the other parties of the reference, all companies | 75 | 0 |
+
+| | Band | What follows |
+|---|---|---|
+| T16 | All of set C, at most 3 of set D | The name of the other party is stored when the check passed it |
 
 ## The cost
 
-Not measured yet.
+| Run | Model | Answered | Failed | Tokens in | Tokens out | Dollars |
+|---|---|---|---|---|---|---|
+| the sets of T16 | Claude Haiku 5.5 | 105 | 0 | 92198 | 1504 | 0.0100 |
+
+In all 0.01 dollars, within the 13 dollars of this package. Counting tokens for the estimate of T15 cost nothing. The fields of the rows of the page are counted in the budget of the daily run.
