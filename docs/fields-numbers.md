@@ -46,6 +46,7 @@ Before the name of the other party is stored, a program asks Claude Haiku 5.5 wh
 
 | Run | Model | Answered | Failed | Tokens in | Tokens out | Dollars |
 |---|---|---|---|---|---|---|
+| sets-instructions | Claude Haiku 5.5 | 14 | 0 | 248080 | 21806 | 0.0179 |
 | the sets of T16 | Claude Haiku 5.5 | 105 | 0 | 92198 | 1504 | 0.0100 |
 
-In all 0.01 dollars, within the 13 dollars of this package. Counting tokens for the estimate of T15 cost nothing. The fields of the rows of the page are counted in the budget of the daily run.
+In all 0.03 dollars, within the 13 dollars of this package. Counting tokens for the estimate of T15 cost nothing. The fields of the rows of the page are counted in the budget of the daily run.
