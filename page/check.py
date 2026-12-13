@@ -1,10 +1,12 @@
-"""Tests the page against criteria 2 to 9 of spec 005, and criterion 8 of specs 007 and 009.
+"""Tests the page against criteria 2 to 9 of spec 005, criterion 8 of specs 007 and 009, and criterion 6 of spec 010.
 
 Usage:
     python -m page.check
 
 Reads page/site/index.html as it is committed and compares it with the data
-files, with docs/extraction-numbers.md and with docs/fields-numbers.md. What the page must hold is written
+files, with docs/extraction-numbers.md and with docs/fields-numbers.md. Reads
+page/site/earlier.html and compares it with the files in earlier/data
+(spec 010). What the page must hold is written
 here once more, as the spec says it, and not taken from page/build.py. So a
 mistake in the build shows here.
 
@@ -12,6 +14,7 @@ Prints one line per rule, ending in "ok" or "FAILED". The exit code is 1 if
 any rule failed. Needs no network and no key.
 """
 
+import csv
 import re
 import sys
 from collections import Counter
@@ -41,7 +44,20 @@ FILE_IN_REPOSITORY = REPOSITORY + "/blob/main/"
 # of the legal notice when it publishes the site, so it is not committed.
 SITE_FOLDER = PAGE_PATH.parent
 LEGAL_PAGE = "legal.html"
-SITE_PAGES = ["index.html", "privacy.html", LEGAL_PAGE]
+EARLIER_PAGE = "earlier.html"
+SITE_PAGES = ["index.html", "privacy.html", LEGAL_PAGE, EARLIER_PAGE]
+
+# The page "Earlier deals" of spec 010 and the data it shows
+EARLIER_PATH = SITE_FOLDER / EARLIER_PAGE
+EARLIER_DATA = ROOT / "earlier" / "data"
+EARLIER_HEADER = ["Announced", "Companies", "Amount", "Kind", "Status in the list"]
+SAMPLE_HEADER = ["Announced", "Companies", "Amount in the list", "Result"]
+# Where each list is published, as spec 010's copies in earlier/data name it
+LIST_PAGES = {
+    "ledger": "https://www.regardsofwallstreet.com/data/ai-deals",
+    "tracker": "https://carbonneutraldatacenter.com/tracker",
+}
+LICENCE = ("CC BY 4.0", "https://creativecommons.org/licenses/by/4.0/")
 
 # Item 2 of "In scope" in spec 005, part by part. The values (the model, the
 # time of the last run, the numbers) are checked by criteria 2 to 6. Spec 007
@@ -897,6 +913,115 @@ def fields_results(
     return lines
 
 
+# Criterion 6 of spec 010
+
+
+def read_csv(path: Path) -> list[dict]:
+    with path.open(newline="") as file:
+        return list(csv.DictReader(file))
+
+
+def earlier_deals_match(page: Page, deals: list[dict], checks: list[dict]):
+    """Every deal of deals.csv, in its order, with its date, its companies, the
+    list it comes from and, for a deal of the sample, the result and the filing."""
+    rows = page.table(EARLIER_HEADER)[1:]
+    problems = []
+    if len(rows) != len(deals):
+        problems.append(f"{len(rows)} rows on the page, {len(deals)} deals in the data")
+    by_deal = {check["deal"]: check for check in checks}
+    for number, (row, deal) in enumerate(zip(rows, deals, strict=False), start=1):
+        cells = [cell["text"] for cell in row]
+        names = [deal[c] for c in ("provider", "buyer", "financiers") if deal[c]]
+        check = by_deal.get(deal["deal"])
+        wrong = []
+        if cells[0] != deal["announced"]:
+            wrong.append("date")
+        if not all(name in cells[1] for name in names):
+            wrong.append("companies")
+        if row[5]["links"] != [LIST_PAGES[deal["list"]]]:
+            wrong.append("list")
+        if check is None and cells[6] != "not checked":
+            wrong.append("check")
+        if check is not None and (
+            not cells[6].startswith(check["outcome"])
+            or row[6]["links"] != ([check["address"]] if check["address"] else [])
+        ):
+            wrong.append("check")
+        if wrong:
+            problems.append(f"row {number}: " + ", ".join(wrong))
+    return result(problems, f"{len(rows)} deals")
+
+
+def earlier_sample_matches(page: Page, deals: list[dict], checks: list[dict]):
+    """The 20 deals of the sample, in their order, with result, quote and filing."""
+    rows = page.table(SAMPLE_HEADER)[1:]
+    sampled = [row["deal"] for row in read_csv(EARLIER_DATA / "sample.csv")]
+    problems = []
+    if [check["deal"] for check in checks] != sampled:
+        problems.append("sample-checks.csv does not follow sample.csv")
+    if len(rows) != len(checks):
+        problems.append(f"{len(rows)} rows on the page, {len(checks)} in the data")
+    announced = {deal["deal"]: deal["announced"] for deal in deals}
+    for number, (row, check) in enumerate(zip(rows, checks, strict=False), start=1):
+        cells = [cell["text"] for cell in row]
+        expected_links = [check["address"]] if check["address"] else []
+        if (
+            cells[0] != announced[check["deal"]]
+            or cells[3] != check["outcome"]
+            or cells[5] != check["quote"]
+            or row[6]["links"] != expected_links
+        ):
+            problems.append(f"row {number}")
+    return result(problems, f"{len(rows)} deals of the sample")
+
+
+def earlier_text_matches(page: Page, main_page: Page, checks: list[dict]):
+    """What the page says about its sources and the check, and the link to it."""
+    outcomes = [check["outcome"] for check in checks]
+    agreed = outcomes.count("agrees")
+    with_filing = agreed + outcomes.count("differs")
+    percent = round(100 * agreed / with_filing) if with_filing else 0
+    parts = [
+        "They come from two public lists, not from the filings",
+        "a row here has no quote from a filing",
+        "Only a sample of 20 deals, drawn at random, was checked",
+        (
+            f"Of the {with_filing} deals of the sample for which a filing was found, "
+            f"{agreed} agreed with it ({percent} %)"
+        ),
+        "Nothing on this page is investment advice.",
+    ]
+    problems = [f"missing: {part!r}" for part in parts if part not in page.text]
+    links = set(page.links)
+    for name, address in LIST_PAGES.items():
+        if not any(href == address for _, href in links):
+            problems.append(f"no link to the {name}")
+    if LICENCE not in links:
+        problems.append("no link to the licence")
+    if ("Earlier deals", EARLIER_PAGE) not in main_page.links:
+        problems.append("the main page does not link to it")
+    return result(problems, f"{len(parts)} parts, the lists, the licence, the link")
+
+
+def earlier_results(main_page: Page) -> list[tuple[str, tuple[bool, str]]]:
+    if not EARLIER_PATH.exists():
+        return [("010-6 the page Earlier deals", (False, "not written"))]
+    page = Page(EARLIER_PATH.read_text())
+    deals = read_csv(EARLIER_DATA / "deals.csv")
+    checks = read_csv(EARLIER_DATA / "sample-checks.csv")
+    return [
+        (
+            "010-6 every earlier deal with its list",
+            earlier_deals_match(page, deals, checks),
+        ),
+        (
+            "010-6 the sample with its result",
+            earlier_sample_matches(page, deals, checks),
+        ),
+        ("010-6 the text and the links", earlier_text_matches(page, main_page, checks)),
+    ]
+
+
 def main() -> int:
     page = Page(PAGE_PATH.read_text())
     measurement = read_measurement()
@@ -949,6 +1074,7 @@ def main() -> int:
             person_matches(page, person_sentences(labelled, answers)),
         ),
         *fields_results(page, page_rows, expected, answers, filings),
+        *earlier_results(page),
         ("9 no e-mail address or telephone number", no_contact_details(paths)),
         ("9 no key for the API", no_api_keys(paths)),
     ]

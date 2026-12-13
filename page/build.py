@@ -7,7 +7,8 @@ Reads the filings in collector/data, the answers in extraction/data, the
 labels of a person in fresh_sample/data (spec 007) and the fields of each row
 with their measurement in fields/data (spec 009), and writes
 page/site/index.html. Writes the privacy notice of page/privacy.py into
-page/site/privacy.html. It sends no request and needs no key. The pages hold no
+page/site/privacy.html, and the page "Earlier deals" of page/earlier.py into
+page/site/earlier.html (spec 010). It sends no request and needs no key. The pages hold no
 time of writing, so building again without new data changes nothing
 (criterion 1).
 
@@ -27,6 +28,7 @@ from collector.files import DATA_FOLDER as COLLECTOR_DATA_FOLDER
 from collector.files import read_rows
 from daily.files import BY_SCHEDULE, PASSED
 from daily.files import RUN_LOG_PATH as DAILY_RUN_LOG_PATH
+from earlier.files import PAGE_STARTS
 from extraction.answer import READ_IN_PART
 from extraction.files import DATA_FOLDER as EXTRACTION_DATA_FOLDER
 from extraction.files import INSTRUCTIONS_PATH, MODELS, RUN_LOG_NAME, read_prices
@@ -44,7 +46,9 @@ from fields.sets import FIRST_DAY, LAST_DAY
 from fields.values import AMOUNT_NONE, FIELDS, NOT_STATED
 from fresh_sample.files import LABELS_Q_PATH, ROW, SAMPLE_PATH
 from labelled_set.files import LABELS_CLAUDE_PATH, SET_PATH
+from page.earlier import earlier_page
 from page.frame import (
+    EARLIER_PAGE,
     FIELDS_MEANING,
     FIELDS_NUMBERS,
     FIELDS_RESULTS,
@@ -66,6 +70,7 @@ from source_check.report import percent
 FOLDER = Path(__file__).parent
 PAGE_PATH = FOLDER / "site" / "index.html"
 PRIVACY_PATH = FOLDER / "site" / "privacy.html"
+EARLIER_PATH = FOLDER / "site" / EARLIER_PAGE
 
 # The answers the table shows, in this order within a filing day (spec 005)
 SHOWN_LABELS = ("yes", "borderline")
@@ -420,6 +425,17 @@ def intro_part(model_name: str, check: dict) -> list[str]:
     ]
 
 
+def earlier_part() -> list[str]:
+    """The link to the deals from before the page starts (spec 010)."""
+    return [
+        (
+            f"<p>Deals announced before {escape(PAGE_STARTS)} come from public "
+            f"lists, not from the filings: see {link(EARLIER_PAGE, 'Earlier deals')}. "
+            "Only a sample of them was checked against the filings.</p>"
+        )
+    ]
+
+
 def how_runs_start(daily_runs: list[dict]) -> str:
     """One sentence on who starts the runs, from the log of the daily run.
 
@@ -743,6 +759,7 @@ def render(
         "</header>",
         "<main>",
         *intro_part(model_name, check),
+        *earlier_part(),
         *run_part(run_time, [count["day"] for count in counts], starts),
         *rows_part(rows, with_fields=field_numbers is not None),
         *counts_part(counts),
@@ -800,7 +817,12 @@ def build_page(
 
 def main() -> int:
     PAGE_PATH.parent.mkdir(parents=True, exist_ok=True)
-    for path, page in [(PAGE_PATH, build_page()), (PRIVACY_PATH, privacy_page())]:
+    pages = [
+        (PAGE_PATH, build_page()),
+        (PRIVACY_PATH, privacy_page()),
+        (EARLIER_PATH, earlier_page()),
+    ]
+    for path, page in pages:
         path.write_text(page)
         print(f"written: {path.relative_to(FOLDER.parent)}")
     return 0
