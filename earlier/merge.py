@@ -3,10 +3,11 @@
 Usage:
     python -m earlier.merge
 
-Reads earlier/data/ledger.csv, tracker.csv and merges.csv, and writes
-earlier/data/deals.csv: one row per deal announced before the page starts
-(2026-12-01). A deal that both lists name, as merges.csv says, is one row
-with the ledger's values, and the column also_in names the tracker.
+Reads earlier/data/ledger.csv, tracker.csv and merges.csv, and writes the
+table earlier_deals of the database (spec 014): one row per deal announced
+before the page starts (2026-12-01). A deal that both lists name, as
+merges.csv says, is one row with the ledger's values, and the column also_in
+names the tracker. It needs SUPABASE_URL.
 
 The columns say who is on which side, in the words of each list:
 
@@ -14,15 +15,15 @@ The columns say who is on which side, in the words of each list:
 - buyer: the ledger's buyers. The tracker has none
 - financiers: the ledger's financiers, or the tracker's investors
 
-Safe to run twice: it writes the same file from the same copies.
+Safe to run twice: it writes the same rows from the same copies.
 """
 
 import csv
 import sys
 from pathlib import Path
 
+from database.store import StoreError, holding_lock, open_store
 from earlier.files import (
-    DEALS_PATH,
     LEDGER_PATH,
     MERGES_PATH,
     PAGE_STARTS,
@@ -101,19 +102,18 @@ def earlier_deals(
     return sorted(kept, key=lambda d: (d["announced"], d["deal"]), reverse=True)
 
 
-def write_deals(deals: list[dict], path: Path = DEALS_PATH) -> None:
-    with path.open("w", newline="") as file:
-        writer = csv.DictWriter(file, DEAL_COLUMNS, lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(deals)
-
-
 def main() -> int:
     deals = earlier_deals(
         read_copy(LEDGER_PATH), read_copy(TRACKER_PATH), read_merges()
     )
-    write_deals(deals)
-    print(f"{len(deals)} earlier deals written to earlier/data/deals.csv")
+    try:
+        store = open_store()
+        with holding_lock(store, "earlier.merge"):
+            store.replace({"earlier_deals": deals})
+    except StoreError as problem:
+        print(problem, file=sys.stderr)
+        return 1
+    print(f"{len(deals)} earlier deals written to the table earlier_deals")
     return 0
 
 

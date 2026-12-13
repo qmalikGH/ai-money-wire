@@ -14,7 +14,7 @@ Spec: `specs/011-more-sources.md`. The numbers: `docs/sources-numbers.md`, writt
 
 - `sources/filter.py`: the filter. A paragraph is kept if it holds a word of an agreement and an amount or an AI word, at most 60,000 characters, the paragraphs with an AI word first.
 - The Collector (`collector/collect.py`) lists the 6-K and the 10-Q with their amendments. A 10-Q, and since Q's decision a 6-K longer than 60,000 characters, keeps what the filter keeps. A filing of which the filter keeps nothing is stored as "nothing kept" and is not fetched again.
-- The daily run's log gives the cost of each form (`daily/data/runs.csv`, columns `cost_8k`, `cost_6k`, `cost_10q`).
+- The daily run's log gives the cost of each form (the table `daily_runs`, columns `cost_8k`, `cost_6k`, `cost_10q`).
 - The page shows the rows of all forms in one table, each with its form, names the forms and counts them, and says that the accuracy was measured on 8-Ks.
 - `sources/t18.py`, `sources/november.py`, `sources/backfill.py`, `sources/reading.py`, `sources/recut.py`, `sources/report.py` and `sources/check.py`: the measurements, the back-fill, the reading list, the re-cut of the long 6-Ks, the numbers file and the check.
 

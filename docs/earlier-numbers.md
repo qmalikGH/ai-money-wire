@@ -1,6 +1,6 @@
 # The numbers of the earlier deals
 
-Written by `python -m earlier.report` from the files in `earlier/data/`. Do not edit it by hand. Spec: `specs/010-earlier-deals-from-public-lists.md`. What the numbers mean: `docs/earlier.md`.
+Written by `python -m earlier.report` from the files in `earlier/data/` and the table `earlier_deals`. Do not edit it by hand. Spec: `specs/010-earlier-deals-from-public-lists.md`. What the numbers mean: `docs/earlier.md`.
 
 ## The lists
 
@@ -15,7 +15,7 @@ Each list that joined, as copied. The copy and the address it was read from are 
 
 No deal of one list is the same deal as a deal of the other. Claude compared the rows by hand.
 
-So `earlier/data/deals.csv` holds 78 deals: one row for each deal announced before 2026-12-01, less 0 merges.
+So the table `earlier_deals` holds 78 deals: one row for each deal announced before 2026-12-01, less 0 merges.
 
 ## T17: does the sample agree with the filings
 

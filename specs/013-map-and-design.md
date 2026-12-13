@@ -1,6 +1,6 @@
 # 013 Map and design
 
-Status: approved by Q on 2026-12-13
+Status: done, criterion 6 not checked: Q's look at the published page on his computer and his phone
 
 ## Goal
 

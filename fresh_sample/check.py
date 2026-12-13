@@ -4,7 +4,9 @@ Usage:
     python -m fresh_sample.check
 
 Prints one line per rule, ending in "ok", "FAILED" or "not checked". The exit
-code is 1 if any rule failed. Needs no network and no key.
+code is 1 if any rule failed. Reads the answers and the filings from the
+database (spec 014), so it needs SUPABASE_URL, and the key of the database
+where no proxy puts it in.
 
 Criteria 1, 4 and 5 are about the order of commits: the spec was approved
 before the list existed, every first label was stored before anything was
@@ -21,6 +23,7 @@ import sys
 from pathlib import Path
 
 from collector.check import seconds_within_runs
+from database.store import StoreError, open_store
 from extraction.check import ending, exit_code
 from fresh_sample import draw, report
 from fresh_sample.files import (
@@ -242,8 +245,8 @@ def second_look_complete(
 # Criteria 6 and 11
 
 
-def numbers_are_the_report(numbers: str) -> tuple[bool, str]:
-    same = numbers == report.build_report()
+def numbers_are_the_report(numbers: str, answers: dict[str, dict]) -> tuple[bool, str]:
+    same = numbers == report.build_report(answers)
     return same, "docs/fresh-sample-numbers.md compared with what the report writes"
 
 
@@ -259,14 +262,15 @@ def cache_is_empty(cache_folder: Path = CACHE_FOLDER) -> tuple[bool, str]:
     return True, "no fetched file is kept"
 
 
-def main() -> int:
+def checked(store) -> list[tuple[str, tuple[bool | None, str]]]:
     sample = read_rows(SAMPLE_PATH)
     cut = read_rows(CUT_PATH)
     labels = read_rows(LABELS_Q_PATH)
     log = read_rows(REQUEST_LOG_PATH)
-    _, _, december, filings = draw.december_answers()
-    answers = model_answers()
-    results = [
+    _, _, december, filings = draw.december_answers(store)
+    answers = model_answers(store)
+    numbers = (ROOT / NUMBERS).read_text()
+    return [
         ("1 the spec as approved", spec_unchanged(ROOT)),
         ("2 the sample", sample_is_the_draw(sample, cut, december, filings)),
         (
@@ -276,12 +280,20 @@ def main() -> int:
         ("4 labels before any comparison", labels_before_comparison(ROOT, len(sample))),
         ("5 no label changed", no_label_changed(ROOT)),
         ("5 the second look", second_look_complete(sample, labels, answers)),
-        ("6 the numbers file", numbers_are_the_report((ROOT / NUMBERS).read_text())),
+        ("6 the numbers file", numbers_are_the_report(numbers, answers)),
         ("11 requests of the draw", requests_within_limit(log)),
         ("11 one second between requests", seconds_within_runs(log)),
         ("11 no address fetched twice in a run", repeated_addresses(log)),
         ("11 the cache", cache_is_empty()),
     ]
+
+
+def main() -> int:
+    try:
+        results = checked(open_store())
+    except StoreError as problem:
+        print(f"database: {problem} ... FAILED")
+        return 1
     for name, (ok, detail) in results:
         print(f"{name}: {detail} ... {ending(ok)}")
     return exit_code(results)

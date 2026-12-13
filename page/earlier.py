@@ -6,21 +6,19 @@ comes from, and the sample that Claude checked against the filings at the
 SEC. Unlike the rows of the main page, these rows have no quote from a filing:
 spec 010 decided this exception, and CLAUDE.md records it.
 
-Every value comes from the files in earlier/data/, read through earlier.report.
+Every value comes from the files in earlier/data/, read through earlier.report,
+and from the tables earlier_deals, earlier_names and companies of a store
+(spec 014).
 """
 
 from collections.abc import Callable
 from html import escape
 from pathlib import Path
 
-from collector.files import read_rows
 from deals.companies import earlier_names, shown_of_names, value_text
-from deals.files import COMPANIES_NAME, EARLIER_NAMES_NAME
-from deals.files import DATA_FOLDER as DEALS_DATA_FOLDER
 from earlier import report
 from earlier.files import (
     CHECKS_PATH,
-    DEALS_PATH,
     LICENCE_ADDRESS,
     LISTS,
     PAGE_STARTS,
@@ -41,14 +39,14 @@ EARLIER_METHOD = f"{REPOSITORY}/blob/main/docs/earlier.md"
 NOT_CHECKED = "not checked"
 
 
-def read_names(folder: Path = DEALS_DATA_FOLDER) -> Callable[[dict], str]:
+def read_names(store) -> Callable[[dict], str]:
     """Who is on which side of an earlier deal, the companies by their one name.
 
-    The names come from deals/data (spec 012). A value that names no company
+    The names come from the tables of spec 012. A value that names no company
     stays in the words of its list.
     """
-    earlier = earlier_names(read_rows(Path(folder) / EARLIER_NAMES_NAME))
-    shown = shown_of_names(read_rows(Path(folder) / COMPANIES_NAME))
+    earlier = earlier_names(store.rows("earlier_names"))
+    shown = shown_of_names(store.rows("companies"))
 
     def companies_text(deal: dict) -> str:
         parts = []
@@ -194,16 +192,15 @@ def sample_part(
 
 
 def earlier_page(
+    store,
     sources_path: Path = SOURCES_PATH,
-    deals_path: Path = DEALS_PATH,
     checks_path: Path = CHECKS_PATH,
-    deals_folder: Path = DEALS_DATA_FOLDER,
 ) -> str:
     sources = report.read_csv(sources_path)
-    deals = report.read_csv(deals_path)
+    deals = store.rows("earlier_deals")
     checks = report.read_csv(checks_path)
     result = report.t17(checks)
-    companies_text = read_names(deals_folder)
+    companies_text = read_names(store)
     body = [
         *back_part(),
         "<main>",

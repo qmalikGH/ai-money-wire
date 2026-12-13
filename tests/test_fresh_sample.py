@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 from conftest import CONTACT_STRING, FakeClock
-from test_extraction import TableSec, submission
+from test_extraction import COPY, TableSec, submission
 from test_page_history import commit, git, new_repository
 
 from fresh_sample import check, draw, label, report, second_look
@@ -481,7 +481,8 @@ def test_the_bands_of_t9_and_t10_are_those_of_the_spec():
 
 def test_the_numbers_file_of_package_007_matches_the_data_files():
     # Fails if a label changed and the report was not run again (criterion 6).
-    assert report.NUMBERS_PATH.read_text() == report.build_report()
+    answers = second_look.model_answers(COPY)
+    assert report.NUMBERS_PATH.read_text() == report.build_report(answers)
 
 
 def test_the_thresholds_in_the_numbers_file_are_the_counts_of_the_label_file():
@@ -526,7 +527,7 @@ NUMBERS_IN_THE_WALKTHROUGH = [
         "docs/fresh-sample-numbers.md",
         "| The same label as the model | 4 of 19 | 17 of 19 |",
     ),
-    ("216 filings listed, 216 fetched", "collector/data/runs.csv", ",216,216,0,"),
+    ("216 filings listed, 216 fetched", "data/collector_runs.csv", ",216,216,0,"),
 ]
 
 
@@ -685,9 +686,11 @@ def test_fetched_files_that_are_still_there_fail_the_check(tmp_path):
     assert not ok and "1 fetched files are still in cache/" in detail
 
 
-def test_the_committed_files_pass_every_check(capsys):
+def test_the_committed_files_pass_every_check(capsys, monkeypatch):
     # The lines on the order of the commits end in "not checked" where the
     # history is not there, as on the machine that runs the checks at GitHub.
+    # The check reads the database. Here it reads the copy of its tables
+    monkeypatch.setattr(check, "open_store", lambda: COPY)
     assert check.main() == 0
     lines = capsys.readouterr().out.splitlines()
     assert len(lines) == 11

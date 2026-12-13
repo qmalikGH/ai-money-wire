@@ -23,6 +23,7 @@ import sys
 from collector.files import CACHE_FOLDER as COLLECTOR_CACHE
 from collector.files import cached_cut
 from daily.run import MODEL
+from database.store import StoreError, open_store
 from extraction.files import INSTRUCTIONS_PATH, checksum
 from labelled_set.fetch import holds_ai_word
 from page.build import read_answers, read_filings
@@ -82,10 +83,16 @@ def cut_has_ai_word(accession: str) -> bool:
 
 
 def main() -> int:
-    filings = read_filings()
-    answers = new_answers(
-        read_answers(MODEL, checksum(INSTRUCTIONS_PATH.read_text())), filings
-    )
+    try:
+        store = open_store()
+        filings = read_filings(store)
+        answers = new_answers(
+            read_answers(store, MODEL, checksum(INSTRUCTIONS_PATH.read_text())),
+            filings,
+        )
+    except StoreError as problem:
+        print(f"{problem}. Nothing was written.", file=sys.stderr)
+        return 1
     rows = reading_list(answers, filings, cut_has_ai_word)
     with READING_PATH.open("w", newline="") as file:
         writer = csv.DictWriter(file, fieldnames=COLUMNS, lineterminator="\n")

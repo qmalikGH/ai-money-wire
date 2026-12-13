@@ -24,6 +24,9 @@ request, to Claude Opus 5.5. If the estimate for it is above 8 dollars,
 Claude Sonnet 5.5 reads. If that is above 8 dollars too, nothing is sent and
 Q decides. The answers go to fields/data/second-reading.csv. It needs the
 key, and the cuts that "list" left in fields/cache.
+
+The answers "no" and their filings, the request log and the run log are in
+the database, so every form needs SUPABASE_URL (spec 014).
 """
 
 import json
@@ -32,13 +35,12 @@ from pathlib import Path
 
 import anthropic
 
-from collector.files import DATA_FOLDER as COLLECTOR_DATA_FOLDER
-from collector.files import append_row, cached_cut, read_rows, write_rows
+from collector.files import cached_cut, read_rows, write_rows
+from database.store import StoreError, holding_lock, open_store
 from extraction.answer import answer_row, cut_of
 from extraction.files import ANSWER_COLUMNS as LABEL_COLUMNS
-from extraction.files import DATA_FOLDER as EXTRACTION_DATA_FOLDER
 from extraction.files import INSTRUCTIONS_PATH as LABEL_INSTRUCTIONS_PATH
-from extraction.files import MODELS, RUN_COLUMNS, answer_cost, checksum, read_prices
+from extraction.files import MODELS, answer_cost, checksum, read_prices
 from extraction.service import (
     BatchService,
     KeyMissing,
@@ -48,7 +50,7 @@ from extraction.service import (
     filing_text,
     request_params,
 )
-from fields.files import CACHE_FOLDER, DATA_FOLDER, RUN_LOG_NAME, sec_client
+from fields.files import CACHE_FOLDER, DATA_FOLDER, sec_client
 from fields.sets import FIRST_DAY, LAST_DAY, MEASURED_FORMS
 from labelled_set.fetch import holds_ai_word
 from source_check.sec_client import (
@@ -114,18 +116,14 @@ def answers_no(
 
 def list_run(
     client: SecClient,
+    store,
     data_folder: Path = DATA_FOLDER,
-    extraction_folder: Path = EXTRACTION_DATA_FOLDER,
-    collector_folder: Path = COLLECTOR_DATA_FOLDER,
     label_instructions_path: Path = LABEL_INSTRUCTIONS_PATH,
-    month: str = "2026-12",
 ) -> list[dict]:
     """Fetches the cut of each "no" and notes whether it holds an AI word."""
     label_instructions = checksum(Path(label_instructions_path).read_text())
     listed = answers_no(
-        read_rows(Path(extraction_folder) / f"answers-{month}.csv"),
-        read_rows(Path(collector_folder) / f"filings-{month}.csv"),
-        label_instructions,
+        store.rows("answers"), store.rows("filings"), label_instructions
     )
     path = Path(data_folder) / LIST_NAME
     rows = {row["accession"]: row for row in read_rows(path)}
@@ -225,6 +223,7 @@ def reader(estimates: list[dict]) -> str:
 def ask_run(
     service: BatchService,
     run: str,
+    store,
     data_folder: Path = DATA_FOLDER,
     cache_folder: Path = CACHE_FOLDER,
     label_instructions_path: Path = LABEL_INSTRUCTIONS_PATH,
@@ -300,7 +299,7 @@ def ask_run(
         ),
         "note": note,
     }
-    append_row(row, Path(data_folder) / RUN_LOG_NAME, RUN_COLUMNS)
+    store.add("field_runs", [row])
     return row
 
 
@@ -316,10 +315,20 @@ def main(argv: list[str] | None = None) -> int:
     except (KeyMissing, ContactStringMissing) as problem:
         print(problem, file=sys.stderr)
         return 2
-    client = sec_client("fields.second_reading", contact_string)
+    try:
+        store = open_store()
+        with holding_lock(store, "fields.second_reading"):
+            return run_of(args, store, contact_string)
+    except StoreError as problem:
+        print(problem, file=sys.stderr)
+        return 1
 
+
+def run_of(args: list[str], store, contact_string: str) -> int:
+    """The form of the program that args name, with the store held."""
+    client = sec_client("fields.second_reading", contact_string, store)
     if args == ["list"]:
-        rows = list_run(client)
+        rows = list_run(client, store)
         counts = {
             word: sum(row["ai_word"] == word for row in rows) for word in ("yes", "no")
         }
@@ -336,7 +345,7 @@ def main(argv: list[str] | None = None) -> int:
                 f"in, about {row['dollars']} dollars"
             )
         return 0
-    row = ask_run(BatchService(), client.run)
+    row = ask_run(BatchService(), client.run, store)
     if row is None:
         print(
             f"Every estimate is above {AT_MOST_DOLLARS:.0f} dollars. Nothing was sent. "

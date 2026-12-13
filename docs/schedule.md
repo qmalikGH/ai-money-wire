@@ -10,14 +10,16 @@ The workflow `.github/workflows/daily.yml` starts the program `python -m daily.r
 
 A run does this:
 
+0. It takes the lock of the database (spec 014). If another program holds it, the run changes nothing, adds no row to its log, and ends as "busy". A lock older than six hours is left over from a run that stopped, and is taken. A run that cannot reach the database, or that the database refuses, sends no request to the SEC and none to the model, and shows as failed on GitHub.
 1. It reads the answers of each batch that an earlier run sent, also when its day is older than seven days, and also when the month has cost its budget: the batch is paid for. A batch that has not ended stays noted, and the next run reads it.
 2. It takes the last seven days that are over, the oldest first, and none before 2026-12-05. For each day it runs the Collector, if a filing of the day is not stored as fetched. Then it runs the answer program, if a fetched filing has no answer, or one that failed for a reason that can go away by itself (see "How a run can end"). The answer program reads the filings the Collector fetched, so each filing is requested from the SEC once. A filing that was fetched after its day's batch was sent goes into a batch of its own.
 3. Before a quote is stored, the model is asked whether it names a person. A quote that does, or for which no clear answer came, is not stored.
 4. It asks for the fields of every row of the page that has none: one request per filing, answered at once. Each quote of a field and the name of the other party are checked for the name of a person, as in step 3. Not if the run stopped early, or if the month has cost its budget. A row whose fields failed is shown without fields, and the next run asks again. Added by package 009, see `docs/fields-and-quality.md`.
-5. It writes one row into `daily/data/runs.csv`: when it started, who started it, which days, how many filings and answers were new, what it cost, how it ended.
-6. It rebuilds the numbers file and the page. Then it runs the tests and three check programs: `extraction.check`, `page.check` and `fresh_sample.check`. One of the tests runs `fields.check` on the stored fields.
+5. It writes one row into the table `daily_runs`: when it started, who started it, which days, how many filings and answers were new, what it cost, how it ended.
+6. It rebuilds the numbers file and the page from the database, and writes the copy of every table into `data/`. Then it runs the tests and three check programs: `extraction.check`, `page.check` and `fresh_sample.check`. One of the tests runs `fields.check` on the stored fields.
+7. It frees the lock and writes the copy once more, so that `data/` matches the database also after a check failed.
 
-A day that is complete costs no request. A run that finds nothing new sends one request to the SEC, for the list of the daily index files, and changes nothing but the logs.
+A day that is complete costs no request. A run that finds nothing new sends one request to the SEC, for the list of the daily index files, and changes nothing but the logs and their copy.
 
 The workflow then commits what the run wrote and pushes it to `main`. If the page changed, it starts the workflow "Page", which publishes it. It commits only after a run that reached its end. A run that GitHub stopped half way, for example at the limit of 240 minutes, leaves files that nobody checked, and none of them is committed.
 
@@ -25,13 +27,13 @@ If `main` moved while the run worked, the push is refused. The workflow then put
 
 ## What a run may commit
 
-The program `python -m daily.commit` makes the commit. It allows changes in `collector/data/`, `extraction/data/`, `fields/data/`, `daily/data/` and `page/site/`, and in the file `docs/extraction-numbers.md`. If any other file changed, it commits nothing and the run fails. The commit carries the name of GitHub's account for workflows, and its message starts with "run:".
+The program `python -m daily.commit` makes the commit. It allows changes in `data/` and `page/site/`, and in the file `docs/extraction-numbers.md`. Until spec 014 it allowed the data folders of the Collector, the answers, the fields and the daily run instead. If any other file changed, it commits nothing and the run fails. The commit carries the name of GitHub's account for workflows, and its message starts with "run:".
 
 This is the one place where something reaches `main` without a pull request.
 
 ## How a run can end
 
-The column `outcome` of `daily/data/runs.csv` holds one of these.
+The column `outcome` of the table `daily_runs` holds one of these. A run that ends as "busy" adds no row; it shows only on GitHub.
 
 | Outcome | What happened | What follows |
 |---|---|---|
@@ -40,9 +42,10 @@ The column `outcome` of `daily/data/runs.csv` holds one of these.
 | no filing day | Nothing new, and the newest filing day the run knows is more than five days before the day of the run (package 009) | The run on GitHub shows as failed, so that a person looks. The schedule does not rest: the next run works as usual. Without a fault the gap is at most four days, over a weekend with a holiday, and five when the index of a day comes late |
 | waiting | A batch had not ended after 120 minutes | Its note is committed. The next run reads its answers and sends no second batch |
 | stopped: budget | The month has cost 15 dollars or more | No day is collected and no batch is sent until the next month. A batch that an earlier run sent is still read. The run on GitHub shows as failed |
-| failed check | The tests or a check program failed on what the run wrote | The filings, the answers, the numbers file and the page are put back as they were. The logs are kept, and the note of every batch the run read. So the next run reads those answers again and pays nothing for them |
+| failed check | The tests or a check program failed on what the run wrote | The tables the run changed, the numbers file and the page are put back as they were. The logs are kept, and the note of every batch the run read. So the next run reads those answers again and pays nothing for them |
 | broke off | The program met an error it does not handle | The same as after a failed check. The log keeps the kind of error, not its text |
 | resting | The run before ended as "failed check" or "broke off", and the schedule started this one | It does nothing. A run started by hand works again |
+| busy | Another program held the lock of the database (spec 014) | The run changed nothing and shows as failed on GitHub. The schedule does not rest: the next run works as usual |
 
 When the SEC or the model gives no answer, the run does not fail. The filing or the answer is stored as failed, and the next run asks again. After a refusal by the SEC (status 403 or 429) the run goes to no further day. The next run goes on, at half speed for 24 hours. The run also goes to no further day when the service takes no batch, for example because the key is not valid: the filings of that day are stored as failed, and the run fetches no filings it could not send.
 
@@ -122,7 +125,7 @@ The public log of the run holds no e-mail address and no key. Where a secret sta
 
 What this run did not show:
 
-- **Whether the key for the model on GitHub works.** The run asked the model nothing, so the secret `ANTHROPIC_API_KEY` was not used. The first run that finds a new filing day uses it. That is the run of 2026-12-15, for the filings of Monday 2026-12-14. With a key that is not valid, the batch is not sent: each filing of the day is stored as failed with that reason, the run goes to no further day, and the next run asks again. Such a run does not fail on GitHub. Its row in `daily/data/runs.csv` shows it, in the column `failed` and in the note.
+- **Whether the key for the model on GitHub works.** The run asked the model nothing, so the secret `ANTHROPIC_API_KEY` was not used. The first run that finds a new filing day uses it. That is the run of 2026-12-15, for the filings of Monday 2026-12-14. With a key that is not valid, the batch is not sent: each filing of the day is stored as failed with that reason, the run goes to no further day, and the next run asks again. Such a run does not fail on GitHub. Its row in the table `daily_runs` shows it, in the column `failed` and in the note.
 - **Whether the start of "Page" works.** The page did not change, so the run did not start "Page". The same run of 2026-12-15 shows it.
 
 ## GitHub's schedule (T12)

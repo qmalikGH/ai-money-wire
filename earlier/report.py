@@ -4,9 +4,10 @@ Usage:
     python -m earlier.report
 
 Writes the file from files in earlier/data/: the lists that joined
-(sources.csv), the merged deals (deals.csv), the merges (merges.csv), the
-sample and its check (sample.csv, sample-checks.csv, quote-checks.csv) and
-the log of the requests to the SEC (requests.csv). It reads nothing else and
+(sources.csv), the merges (merges.csv), the sample and its check (sample.csv,
+sample-checks.csv, quote-checks.csv) and the log of the requests to the SEC
+(requests.csv); and from the merged deals, the table earlier_deals of the
+database (spec 014), so it needs SUPABASE_URL. It reads nothing else and
 sends nothing. Safe to run twice: it writes the same file from the same data.
 """
 
@@ -15,9 +16,9 @@ import sys
 from collections import Counter
 from pathlib import Path
 
+from database.store import StoreError, open_store
 from earlier.files import (
     CHECKS_PATH,
-    DEALS_PATH,
     LICENCE_ADDRESS,
     LISTS,
     MERGES_PATH,
@@ -183,7 +184,7 @@ def merges_part(merges: list[dict], deals: list[dict]) -> list[str]:
     lines += [
         "",
         (
-            f"So `earlier/data/deals.csv` holds {len(deals)} deals: one row for "
+            f"So the table `earlier_deals` holds {len(deals)} deals: one row for "
             f"each deal announced before {PAGE_STARTS}, less {len(merges)} merges."
         ),
         "",
@@ -315,15 +316,15 @@ def requests_part(requests: list[dict]) -> list[str]:
 
 
 def numbers_text(
+    store,
     sources_path: Path = SOURCES_PATH,
-    deals_path: Path = DEALS_PATH,
     merges_path: Path = MERGES_PATH,
     sample_path: Path = SAMPLE_PATH,
     checks_path: Path = CHECKS_PATH,
     quotes_path: Path = QUOTES_PATH,
     requests_path: Path = REQUESTS_PATH,
 ) -> str:
-    deals = read_csv(deals_path)
+    deals = store.rows("earlier_deals")
     checks = read_csv(checks_path)
     sampled = [row["deal"] for row in read_csv(sample_path)]
     if [check["deal"] for check in checks] != sampled:
@@ -334,7 +335,8 @@ def numbers_text(
         "# The numbers of the earlier deals",
         "",
         (
-            "Written by `python -m earlier.report` from the files in `earlier/data/`. "
+            "Written by `python -m earlier.report` from the files in `earlier/data/` "
+            "and the table `earlier_deals`. "
             "Do not edit it by hand. Spec: `specs/010-earlier-deals-from-public-lists.md`. "
             "What the numbers mean: `docs/earlier.md`."
         ),
@@ -350,7 +352,12 @@ def numbers_text(
 
 
 def main() -> int:
-    NUMBERS_PATH.write_text(numbers_text())
+    try:
+        text = numbers_text(open_store())
+    except StoreError as problem:
+        print(f"{problem}. Nothing was written.", file=sys.stderr)
+        return 1
+    NUMBERS_PATH.write_text(text)
     print(f"written: {NUMBERS_PATH}")
     return 0
 

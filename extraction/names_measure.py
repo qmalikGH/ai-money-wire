@@ -19,13 +19,18 @@ The sets are in extraction/data/name-check-sets.csv:
   describe nothing that happened.
 - Set B: the 68 quotes stored before package 008 whose quote check says
   "found". The file names each by its accession number. The text comes from
-  the answers files.
+  the answers of the measurement set, or, for the source "2026-12", from the
+  table answers, which holds the answers of the filing days. Until package
+  014 these stood in the file of December.
+
+Both commands read the database, so they need SUPABASE_URL (spec 014).
 """
 
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
+from database.store import StoreError, open_store
 from extraction.files import DATA_FOLDER, answers_path, checksum, read_rows, write_rows
 from extraction.names import (
     INSTRUCTIONS_PATH,
@@ -60,13 +65,15 @@ SET_B_SIZE = 68
 SET_B_AT_MOST = 3
 
 
-def set_texts(data_folder: Path = DATA_FOLDER) -> list[dict]:
+def set_texts(store, data_folder: Path = DATA_FOLDER) -> list[dict]:
     """The rows of the two sets, each with its text."""
+    answers = {
+        "measurement-set": read_rows(answers_path("measurement-set", data_folder)),
+        "2026-12": store.rows("answers"),
+    }
     quotes = {}
-    for source in ("measurement-set", "2026-12"):
-        # A name of a month is no day, but it leads to the file of that month
-        path = answers_path(source, data_folder)
-        for row in read_rows(path):
+    for source, rows in answers.items():
+        for row in rows:
             if row["quote_check"] == "found":
                 quotes[(source, row["accession"])] = row["quote"]
     rows = []
@@ -78,6 +85,7 @@ def set_texts(data_folder: Path = DATA_FOLDER) -> list[dict]:
 
 def ask(
     service: NameService,
+    store,
     data_folder: Path = DATA_FOLDER,
     instructions_path: Path = INSTRUCTIONS_PATH,
     today: str | None = None,
@@ -93,7 +101,7 @@ def ask(
         )
     asked_on = today or f"{datetime.now(UTC):%Y-%m-%d}"
     results = []
-    for row in set_texts(data_folder):
+    for row in set_texts(store, data_folder):
         reply = service.ask(instructions, row["text"])
         results.append(
             {
@@ -124,10 +132,10 @@ def band(held_back_a: int, false_reports_b: int) -> str:
 
 
 def build_report(
-    data_folder: Path = DATA_FOLDER, instructions_path: Path = INSTRUCTIONS_PATH
+    store, data_folder: Path = DATA_FOLDER, instructions_path: Path = INSTRUCTIONS_PATH
 ) -> str:
     """The text of docs/name-check-numbers.md."""
-    sets = set_texts(data_folder)
+    sets = set_texts(store, data_folder)
     results = read_rows(Path(data_folder) / RESULTS_NAME)
     lines = [
         "# The check for names: numbers",
@@ -229,16 +237,20 @@ def build_report(
 
 def main(argv: list[str] | None = None) -> int:
     args = sys.argv[1:] if argv is None else argv
-    if args == ["report"]:
-        NUMBERS_PATH.write_text(build_report())
-        print(f"{NUMBERS_PATH.name} written")
-        return 0
-    if args != ["ask"]:
+    if args not in (["ask"], ["report"]):
         print("Usage: python -m extraction.names_measure ask|report", file=sys.stderr)
         return 2
     try:
+        store = open_store()
+        if args == ["report"]:
+            NUMBERS_PATH.write_text(build_report(store))
+            print(f"{NUMBERS_PATH.name} written")
+            return 0
         check_key()
-        results = ask(NameService())
+        results = ask(NameService(), store)
+    except StoreError as problem:
+        print(f"{problem}. Nothing was written.", file=sys.stderr)
+        return 1
     except (KeyMissing, ValueError) as problem:
         print(problem, file=sys.stderr)
         return 2

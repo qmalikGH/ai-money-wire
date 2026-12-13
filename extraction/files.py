@@ -1,18 +1,17 @@
-"""Where the extraction keeps its files, and the models with their prices (spec 004).
+"""Where the extraction keeps its data, and the models with their prices (spec 004).
 
-Everything it stores stays in extraction/data:
+Since spec 014 it stores in the database (database/store.py):
 
-- answers-measurement-set.csv: the answers for the measurement set, one row
-  per filing and model
-- answers-YYYY-MM.csv: the answers for the filings of the Collector, one
-  file per month
-- runs.csv: the run log, one row per run
-- requests-YYYY-MM.csv: the request log, one row per request to the SEC,
-  one file per month since spec 008
-- name-checks.csv: one row per quote that was checked for names (spec 008)
-- pending-MODEL-FILINGS.json: a batch that was sent and not answered yet.
-  The next run reads its answers and deletes the file
+- the table answers: the answers for the filings of the Collector
+- the table answer_runs: the run log, one row per run
+- the table name_checks: one row per quote that was checked for names
+  (spec 008)
+- the table pending_batches: a batch that was sent and not answered yet.
+  The next run reads its answers and deletes the row
+- the table sec_requests: one row per request to the SEC
 
+The answers for the measurement set stay in the file
+extraction/data/answers-measurement-set.csv, one row per filing and model.
 The fetched filings go to extraction/cache, which git ignores. So do the
 answers of the trial, which spec 004 does not keep.
 """
@@ -21,13 +20,7 @@ import csv
 import hashlib
 from pathlib import Path
 
-from collector.files import (
-    append_row,
-    read_rows,
-    request_log_path,
-    request_log_rows,
-    write_rows,
-)
+from collector.files import append_row, read_rows, write_rows
 from source_check.sec_client import SecClient
 
 FOLDER = Path(__file__).parent
@@ -36,11 +29,9 @@ CACHE_FOLDER = FOLDER / "cache"
 INSTRUCTIONS_PATH = FOLDER / "instructions.md"
 PRICES_PATH = FOLDER.parent / "source_check" / "data" / "prices.csv"
 
-RUN_LOG_NAME = "runs.csv"
 # Spec 008: once a month has cost this many dollars, the daily run sends
 # nothing more to the model
 MONTHLY_BUDGET = 15
-NAME_CHECK_LOG_NAME = "name-checks.csv"
 MEASUREMENT_SET_NAME = "answers-measurement-set.csv"
 TRIAL_NAME = "answers-trial.csv"
 
@@ -89,28 +80,24 @@ MODELS = {
     "opus": ("claude-opus-5-5", "Claude Opus 5.5"),
 }
 
-__all__ = ["append_row", "read_rows", "request_log_rows", "write_rows"]
+__all__ = ["append_row", "read_rows", "write_rows"]
 
 
-def sec_client(program: str, contact_string: str) -> SecClient:
-    """A client that logs to the extraction's request log and caches in its cache."""
-    return SecClient(
-        program,
-        contact_string,
-        log_path=request_log_path(DATA_FOLDER),
-        cache_folder=CACHE_FOLDER,
-    )
+def sec_client(program: str, contact_string: str, store) -> SecClient:
+    """A client that logs into the store's table sec_requests and caches in the extraction's cache."""
+    return SecClient(program, contact_string, cache_folder=CACHE_FOLDER, store=store)
 
 
 def answers_path(
     filings: str, data_folder: Path = DATA_FOLDER, cache_folder: Path = CACHE_FOLDER
 ) -> Path:
-    """The file that holds the answers for "measurement-set", "trial" or a filing day."""
+    """The file that holds the answers for "measurement-set" or "trial".
+
+    The answers for a filing day are in the table answers.
+    """
     if filings == "measurement-set":
         return Path(data_folder) / MEASUREMENT_SET_NAME
-    if filings == "trial":
-        return Path(cache_folder) / TRIAL_NAME
-    return Path(data_folder) / f"answers-{filings[:7]}.csv"
+    return Path(cache_folder) / TRIAL_NAME
 
 
 def run_month(run: str) -> str:
@@ -119,10 +106,9 @@ def run_month(run: str) -> str:
     return f"{stamp[:4]}-{stamp[4:6]}"
 
 
-def spent_in_month(month: str, data_folder: Path = DATA_FOLDER) -> float:
+def spent_in_month(month: str, store) -> float:
     """Dollars the runs of a month cost: the answers and the checks for names."""
-    rows = read_rows(Path(data_folder) / RUN_LOG_NAME)
-    rows += read_rows(Path(data_folder) / NAME_CHECK_LOG_NAME)
+    rows = store.rows("answer_runs") + store.rows("name_checks")
     return sum(float(row["cost"]) for row in rows if run_month(row["run"]) == month)
 
 

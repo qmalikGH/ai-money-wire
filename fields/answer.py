@@ -16,7 +16,10 @@ answers is shown on the page.
 filing that the first request labelled "yes" or "borderline". The model is
 the one fields.files.MODEL names. Each filing is one request that is
 answered at once, so the daily run does not wait for a second batch. The
-fields are stored in fields/data/fields-YYYY-MM.csv.
+fields are stored in the table fields.
+
+Every form writes its run log and its request log into the database, so it
+needs SUPABASE_URL (spec 014).
 
 The model gets the label of the filing and its cut: the main document and
 the press releases, as in the first request. It answers the five fields and
@@ -48,12 +51,11 @@ from pathlib import Path
 import anthropic
 
 from collector.files import CACHE_FOLDER as COLLECTOR_CACHE_FOLDER
-from collector.files import DATA_FOLDER as COLLECTOR_DATA_FOLDER
-from collector.files import append_row, read_rows, write_rows
+from collector.files import read_rows, write_rows
+from database.store import StoreError, holding_lock, open_store
 from extraction.answer import READ_IN_PART, cut_of, part_of
-from extraction.files import DATA_FOLDER as EXTRACTION_DATA_FOLDER
 from extraction.files import INSTRUCTIONS_PATH as LABEL_INSTRUCTIONS_PATH
-from extraction.files import MODELS, RUN_COLUMNS, answer_cost, checksum
+from extraction.files import MODELS, answer_cost, checksum
 from extraction.names import NameCheck, NameService
 from extraction.service import (
     TOO_LONG,
@@ -75,10 +77,8 @@ from fields.files import (
     MODEL,
     PAGE_RUN,
     PARTY_CHECK_PATH,
-    RUN_LOG_NAME,
     SETS_ANSWERS_NAME,
     SETS_PATH,
-    fields_path,
     sec_client,
 )
 from fields.sets import is_row
@@ -322,9 +322,9 @@ def log_run(
     sec_requests: int,
     batch: bool,
     note: str,
-    data_folder: Path,
+    store,
 ) -> dict:
-    """Adds the row of a run to the run log and returns it."""
+    """Adds the row of a run to the run log, the table field_runs, and returns it."""
     row = {
         "run": run,
         "filings": filings,
@@ -344,7 +344,7 @@ def log_run(
         ),
         "note": note,
     }
-    append_row(row, Path(data_folder) / RUN_LOG_NAME, RUN_COLUMNS)
+    store.add("field_runs", [row])
     return row
 
 
@@ -372,6 +372,7 @@ def sets_run(
     use: str,
     client: SecClient,
     service: BatchService,
+    store,
     data_folder: Path = DATA_FOLDER,
     sets_path: Path = SETS_PATH,
     instructions_path: Path = INSTRUCTIONS_PATH,
@@ -457,7 +458,7 @@ def sets_run(
         client.requests_sent - requests_before,
         True,
         note,
-        data_folder,
+        store,
     )
 
 
@@ -489,19 +490,13 @@ class SingleService:
         )
 
 
-def rows_of_the_page(
-    extraction_folder: Path, label_instructions: str
-) -> dict[str, list[dict]]:
-    """For each month, the answers of the first request that the page can show."""
-    months = {}
-    for path in sorted(Path(extraction_folder).glob("answers-????-??.csv")):
-        month = path.stem.removeprefix("answers-")
-        months[month] = [
-            row
-            for row in read_rows(path)
-            if is_row(row) and row["instructions"] == label_instructions
-        ]
-    return months
+def rows_of_the_page(store, label_instructions: str) -> list[dict]:
+    """The answers of the first request that the page can show."""
+    return [
+        row
+        for row in store.rows("answers")
+        if is_row(row) and row["instructions"] == label_instructions
+    ]
 
 
 def asked_row(
@@ -532,10 +527,8 @@ def page_run(
     service: SingleService,
     quote_check,
     party_check,
+    store,
     model: str = MODEL,
-    data_folder: Path = DATA_FOLDER,
-    extraction_folder: Path = EXTRACTION_DATA_FOLDER,
-    collector_folder: Path = COLLECTOR_DATA_FOLDER,
     collector_cache: Path | None = COLLECTOR_CACHE_FOLDER,
     instructions_path: Path = INSTRUCTIONS_PATH,
     label_instructions_path: Path = LABEL_INSTRUCTIONS_PATH,
@@ -553,56 +546,49 @@ def page_run(
     label_instructions = checksum(Path(label_instructions_path).read_text())
     requests_before = client.requests_sent
 
+    stored = store.rows("fields")
+    have = {row["accession"] for row in stored if row["state"] == ANSWERED}
+    to_ask = [
+        row
+        for row in rows_of_the_page(store, label_instructions)
+        if row["accession"] not in have
+    ]
+    if not to_ask:
+        return None
+    filings = {row["accession"]: row for row in store.rows("filings")}
+
     listed = 0
-    new_rows = []
+    fresh = {}
     note = ""
-    for month, answers in rows_of_the_page(
-        extraction_folder, label_instructions
-    ).items():
-        path = fields_path(month, data_folder)
-        stored = read_rows(path)
-        have = {row["accession"] for row in stored if row["state"] == ANSWERED}
-        to_ask = [row for row in answers if row["accession"] not in have]
-        if not to_ask or note:
-            continue
-        filings = {
-            row["accession"]: row
-            for row in read_rows(Path(collector_folder) / f"filings-{month}.csv")
-        }
-        fresh = {}
-        for answer in to_ask:
-            accession = answer["accession"]
-            listed += 1
-            docs, reason = fetched_cut(client, filings[accession], collector_cache)
-            if reason:
-                row = failed_without_request(
-                    accession, model, instructions_checksum, reason
+    for answer in to_ask:
+        accession = answer["accession"]
+        listed += 1
+        docs, reason = fetched_cut(client, filings[accession], collector_cache)
+        if reason:
+            row = failed_without_request(
+                accession, model, instructions_checksum, reason
+            )
+        else:
+            try:
+                row = asked_row(
+                    filings[accession],
+                    answer["label"],
+                    model,
+                    instructions,
+                    instructions_checksum,
+                    docs,
+                    service,
                 )
-            else:
-                try:
-                    row = asked_row(
-                        filings[accession],
-                        answer["label"],
-                        model,
-                        instructions,
-                        instructions_checksum,
-                        docs,
-                        service,
-                    )
-                except ServiceFailed as problem:
-                    note = f"no answer from the service: {problem}"
-                    break
-                row = checked_for_names(row, quote_check, party_check)
-            fresh[accession] = row
-        new_rows += fresh.values()
+            except ServiceFailed as problem:
+                note = f"no answer from the service: {problem}"
+                break
+            row = checked_for_names(row, quote_check, party_check)
+        fresh[accession] = row
+    new_rows = [*fresh.values()]
+    if fresh:
         # A new answer takes the place of a failed one
         kept = [row for row in stored if row["accession"] not in fresh]
-        merged = sorted(kept + [*fresh.values()], key=lambda row: row["accession"])
-        if fresh:
-            write_rows(merged, path, ANSWER_COLUMNS)
-
-    if not listed:
-        return None
+        store.replace({"fields": kept + new_rows})
     return log_run(
         client.run,
         PAGE_RUN,
@@ -612,21 +598,25 @@ def page_run(
         client.requests_sent - requests_before,
         False,
         note,
-        data_folder,
+        store,
     )
 
 
 def name_checks(
     run: str,
-    data_folder: Path = DATA_FOLDER,
+    store,
     service=None,
     party_check_path: Path = PARTY_CHECK_PATH,
 ):
-    """The two checks for names of a run: for a quote, and for the other party's name."""
+    """The two checks for names of a run: for a quote, and for the other party's name.
+
+    Both log into the table field_name_checks.
+    """
     service = service or NameService()
-    quote_check = NameCheck(service, run, data_folder)
+    table = "field_name_checks"
+    quote_check = NameCheck(service, run, store, table=table)
     party_check = NameCheck(
-        service, run, data_folder, instructions_path=party_check_path
+        service, run, store, table=table, instructions_path=party_check_path
     )
     return quote_check, party_check
 
@@ -645,15 +635,21 @@ def main(argv: list[str] | None = None) -> int:
         print(problem, file=sys.stderr)
         return 2
 
-    client = sec_client("fields.answer", contact_string)
-    if for_sets:
-        row = sets_run(argv[0], argv[1], client, BatchService())
-    else:
-        quote_check, party_check = name_checks(client.run)
-        row = page_run(client, SingleService(), quote_check, party_check)
-        if row is None:
-            print("Every row of the page has its fields. Nothing was sent.")
-            return 0
+    try:
+        store = open_store()
+        with holding_lock(store, "fields.answer"):
+            client = sec_client("fields.answer", contact_string, store)
+            if for_sets:
+                row = sets_run(argv[0], argv[1], client, BatchService(), store)
+            else:
+                quote_check, party_check = name_checks(client.run, store)
+                row = page_run(client, SingleService(), quote_check, party_check, store)
+    except StoreError as problem:
+        print(problem, file=sys.stderr)
+        return 1
+    if row is None:
+        print("Every row of the page has its fields. Nothing was sent.")
+        return 0
     print(
         f"{row['filings']}, {row['model']}: {row['listed']} listed, "
         f"{row['answered']} answered, {row['failed']} failed, "

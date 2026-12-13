@@ -12,12 +12,14 @@ from types import SimpleNamespace
 
 import pytest
 from test_extraction import (
+    COPY,
     QUOTE_A,
     TEXT_A,
     YES_A,
     A,
     B,
     FakeService,
+    database,
     reply,
     run_answer,  # noqa: F401, a fixture
     stored,
@@ -26,10 +28,9 @@ from test_extraction import (
 
 from collector.files import store_cut
 from extraction import names, names_measure, service
-from extraction.files import DATA_FOLDER, checksum, read_rows, write_rows
+from extraction.files import checksum, read_rows, write_rows
 from extraction.names import NAMES_A_PERSON, NO_CLEAR_ANSWER, NO_PERSON, NameCheck
 from extraction.service import Reply, ServiceFailed
-from source_check.sec_client import request_logs
 from source_check.text import Document
 
 DAY = "2026-12-01"
@@ -67,7 +68,7 @@ def name_check(world):
         return NameCheck(
             fake,
             "answer-test",
-            data_folder=world / "data",
+            database(world),
             instructions_path=world / "name_check.md",
         )
 
@@ -132,8 +133,8 @@ def test_every_check_is_logged_without_the_quote(name_check, world):
     assert not check.passes(A, "Jane Doe signed the lease.")
     assert name_check(FakeNames()).passes(B, "The Company signed the lease.")
 
-    log = world / "data" / names.LOG_NAME
-    rows = read_rows(log)
+    log = database(world).path("name_checks")
+    rows = database(world).rows("name_checks")
     assert [(r["accession"], r["verdict"]) for r in rows] == [
         (A, NAMES_A_PERSON),
         (B, NO_PERSON),
@@ -147,7 +148,7 @@ def test_a_check_without_an_answer_is_not_logged(name_check, world):
     check = name_check(FakeNames(fail="APIConnectionError"))
     with pytest.raises(ServiceFailed):
         check.passes(A, "a quote")
-    assert not (world / "data" / names.LOG_NAME).exists()
+    assert database(world).rows("name_checks") == []
 
 
 # The answer program
@@ -237,33 +238,11 @@ def test_the_wait_for_a_batch_can_have_a_limit():
     assert sum(slept) == 120
 
 
-# The request logs
-
-
-def test_a_new_run_reads_the_two_newest_monthly_request_logs(tmp_path):
-    data = tmp_path / "collector" / "data"
-    data.mkdir(parents=True)
-    for name in (
-        "requests-2026-10.csv",
-        "requests-2026-11.csv",
-        "requests-2026-12.csv",
-    ):
-        (data / name).write_text("")
-    old = tmp_path / "source_check" / "data"
-    old.mkdir(parents=True)
-    (old / "requests.csv").write_text("")
-    assert request_logs(tmp_path) == [
-        data / "requests-2026-11.csv",
-        data / "requests-2026-12.csv",
-        old / "requests.csv",
-    ]
-
-
 # The two sets of T11, and the measurement
 
 
 def test_set_a_holds_30_short_sentences_and_set_b_68_stored_quotes():
-    rows = names_measure.set_texts()
+    rows = names_measure.set_texts(COPY)
     of_a = [row for row in rows if row["set"] == "A"]
     of_b = [row for row in rows if row["set"] == "B"]
     assert len(of_a) == names_measure.SET_A_SIZE
@@ -280,12 +259,16 @@ def test_set_a_holds_30_short_sentences_and_set_b_68_stored_quotes():
 def measured(tmp_path):
     """A small world for the measurement: two sentences in set A, one quote in set B."""
     data = tmp_path / "data"
-    write_rows(
-        [
-            {"accession": A, "quote": "The lease was signed.", "quote_check": "found"},
-        ],
-        data / "answers-2026-12.csv",
-        ["accession", "quote", "quote_check"],
+    database(tmp_path).replace(
+        {
+            "answers": [
+                {
+                    "accession": A,
+                    "quote": "The lease was signed.",
+                    "quote_check": "found",
+                }
+            ]
+        }
     )
     sets = [
         {"set": "A", "number": "1", "expected": NAMES_A_PERSON, "text": "Jane Doe."},
@@ -317,7 +300,9 @@ class ByText:
 def test_the_measurement_asks_every_text_once_and_refuses_a_second_time(measured):
     data, instructions = measured / "data", measured / "name_check.md"
     fake = ByText({"Jane Doe.", "Mr. Roe."})
-    results = names_measure.ask(fake, data, instructions, today="2026-12-12")
+    results = names_measure.ask(
+        fake, database(measured), data, instructions, today="2026-12-12"
+    )
     assert [row["verdict"] for row in results] == [
         NAMES_A_PERSON,
         NAMES_A_PERSON,
@@ -326,21 +311,22 @@ def test_the_measurement_asks_every_text_once_and_refuses_a_second_time(measured
     assert read_rows(data / names_measure.RESULTS_NAME)[0]["asked_on"] == "2026-12-12"
 
     with pytest.raises(ValueError, match="holds a measurement"):
-        names_measure.ask(fake, data, instructions)
+        names_measure.ask(fake, database(measured), data, instructions)
 
     # With other instructions, the measurement is made again in full
     instructions.write_text("Other instructions.")
-    assert len(names_measure.ask(fake, data, instructions)) == 3
+    assert len(names_measure.ask(fake, database(measured), data, instructions)) == 3
 
 
 def test_the_report_names_what_was_missed_and_says_when_instructions_changed(measured):
     data, instructions = measured / "data", measured / "name_check.md"
-    assert "Not measured yet." in names_measure.build_report(data, instructions)
+    store = database(measured)
+    assert "Not measured yet." in names_measure.build_report(store, data, instructions)
 
     names_measure.ask(
-        ByText({"Jane Doe.", "The lease was signed."}), data, instructions
+        ByText({"Jane Doe.", "The lease was signed."}), store, data, instructions
     )
-    text = names_measure.build_report(data, instructions)
+    text = names_measure.build_report(store, data, instructions)
     assert "Set A, name missed in number: 2." in text
     assert f'- {A}: "The lease was signed."' in text
     assert "Held back in set A: 1 of 2." in text
@@ -348,7 +334,7 @@ def test_the_report_names_what_was_missed_and_says_when_instructions_changed(mea
 
     instructions.write_text("Other instructions.")
     assert "The measurement has to be repeated in full." in names_measure.build_report(
-        data, instructions
+        store, data, instructions
     )
 
 
@@ -362,16 +348,10 @@ def test_the_bands_of_t11():
 def test_the_committed_numbers_file_is_what_the_report_writes():
     if not names_measure.NUMBERS_PATH.exists():
         pytest.skip("the numbers file is written with the measurement")
-    assert names_measure.NUMBERS_PATH.read_text() == names_measure.build_report()
+    assert names_measure.NUMBERS_PATH.read_text() == names_measure.build_report(COPY)
 
 
 def test_the_log_of_the_checks_holds_no_quote():
-    quotes = {
-        row["quote"]
-        for path in DATA_FOLDER.glob("answers-*.csv")
-        for row in read_rows(path)
-        if row["quote"]
-    }
-    log = DATA_FOLDER / names.LOG_NAME
-    text = log.read_text() if log.exists() else ""
+    quotes = {row["quote"] for row in COPY.rows("answers") if row["quote"]}
+    text = COPY.path("name_checks").read_text()
     assert not [quote for quote in quotes if quote in text]

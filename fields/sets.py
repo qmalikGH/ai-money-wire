@@ -19,15 +19,17 @@ Claude may look at these while writing the instructions for the fields. The
 other 71 filings are the test set: the accuracy of a field is counted on
 them, and the instructions are written without looking at them.
 
-The program sends no request. Run twice, it writes the same file.
+The program sends no request to the SEC. It reads the answers and the
+filings of the filing days from the database (spec 014). Run twice, it
+writes the same file.
 """
 
 import random
 import sys
 from pathlib import Path
 
-from collector.files import DATA_FOLDER as COLLECTOR_DATA_FOLDER
 from collector.files import read_rows, write_rows
+from database.store import StoreError, open_store
 from extraction.files import DATA_FOLDER as EXTRACTION_DATA_FOLDER
 from extraction.files import MEASUREMENT_SET_NAME
 from fields.files import FOR_INSTRUCTIONS, FOR_TEST, SEED, SET_COLUMNS, SETS_PATH
@@ -124,12 +126,17 @@ def set_rows(
 
 
 def main() -> int:
-    rows = set_rows(
-        read_rows(EXTRACTION_DATA_FOLDER / "answers-2026-12.csv"),
-        read_rows(COLLECTOR_DATA_FOLDER / "filings-2026-12.csv"),
-        read_rows(EXTRACTION_DATA_FOLDER / MEASUREMENT_SET_NAME),
-        read_rows(LABELLED_SET_PATH),
-    )
+    try:
+        store = open_store()
+        rows = set_rows(
+            store.rows("answers"),
+            store.rows("filings"),
+            read_rows(EXTRACTION_DATA_FOLDER / MEASUREMENT_SET_NAME),
+            read_rows(LABELLED_SET_PATH),
+        )
+    except StoreError as problem:
+        print(f"{problem}. Nothing was written.", file=sys.stderr)
+        return 1
     write_rows(rows, SETS_PATH, SET_COLUMNS)
     test = sum(row["use"] == FOR_TEST for row in rows)
     print(

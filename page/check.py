@@ -3,16 +3,17 @@
 Usage:
     python -m page.check
 
-Reads page/site/index.html as it is committed and compares it with the data
-files, with docs/extraction-numbers.md and with docs/fields-numbers.md. Reads
-page/site/earlier.html and compares it with the files in earlier/data
-(spec 010). The tiles, the map, the newest and the largest deals of spec 013
+Reads page/site/index.html as it is committed and compares it with the tables
+of the database (spec 014), with docs/extraction-numbers.md and with
+docs/fields-numbers.md. Reads page/site/earlier.html and compares it with the
+table earlier_deals and the files of the sample in earlier/data (spec 010). The tiles, the map, the newest and the largest deals of spec 013
 are checked in page.check_design. What the page must hold is written
 here once more, as the spec says it, and not taken from page/build.py. So a
 mistake in the build shows here.
 
 Prints one line per rule, ending in "ok" or "FAILED". The exit code is 1 if
-any rule failed. Needs no network and no key.
+any rule failed. Needs SUPABASE_URL, and the key of the database where no
+proxy puts it in, as page.build does.
 """
 
 import csv
@@ -22,11 +23,12 @@ from collections import Counter
 from html.parser import HTMLParser
 from pathlib import Path
 
+from database.store import StoreError, open_store
 from extraction.check import no_api_keys, no_contact_details, repository_files
-from extraction.files import DATA_FOLDER, MODELS, RUN_LOG_NAME, read_prices, read_rows
+from extraction.files import MODELS, read_prices, read_rows
 from extraction.report import chosen_model, model_results, read_measurement
 from fresh_sample.files import LABELS_Q_PATH, SAMPLE_PATH
-from page.build import DAILY_RUN_LOG_PATH, PAGE_PATH, read_answers, read_filings
+from page.build import PAGE_PATH, read_answers, read_filings
 from page.check_design import design_results
 from page.earlier import read_names
 
@@ -53,7 +55,6 @@ SITE_PAGES = ["index.html", "privacy.html", LEGAL_PAGE, EARLIER_PAGE]
 # The page "Earlier deals" of spec 010 and the data it shows
 EARLIER_PATH = SITE_FOLDER / EARLIER_PAGE
 EARLIER_DATA = ROOT / "earlier" / "data"
-DEALS_DATA = ROOT / "deals" / "data"
 EARLIER_HEADER = ["Announced", "Companies", "Amount", "Kind", "Status in the list"]
 SAMPLE_HEADER = ["Announced", "Companies", "Amount in the list", "Result"]
 # Where each list is published, as spec 010's copies in earlier/data name it
@@ -849,14 +850,13 @@ def field_accuracy_matches(
     return result(problems, f"{shown} of {len(in_numbers)} fields are shown")
 
 
-def stored_fields(data_folder: Path = FIELDS_DATA_FOLDER) -> dict[str, dict]:
+def stored_fields(store) -> dict[str, dict]:
     """The fields of the rows as they are stored, without the answers that failed."""
-    stored = {}
-    for path in sorted(Path(data_folder).glob("fields-????-??.csv")):
-        for row in read_rows(path):
-            if row["state"] == "answered":
-                stored[row["accession"]] = row
-    return stored
+    return {
+        row["accession"]: row
+        for row in store.rows("fields")
+        if row["state"] == "answered"
+    }
 
 
 def expected_deal(
@@ -1048,6 +1048,7 @@ def fields_results(
     expected: list[dict],
     answers: list[dict],
     filings: dict[str, dict],
+    store,
 ) -> list[tuple[str, tuple[bool, str]]]:
     """The lines of the check for spec 009.
 
@@ -1068,7 +1069,7 @@ def fields_results(
                 result(problems, "not measured yet, and the page shows none"),
             )
         ]
-    stored = stored_fields()
+    stored = stored_fields(store)
     shown = [field["shown"] for field in in_numbers]
     lines = [
         ("009-8 the model of the fields", model_line),
@@ -1128,12 +1129,13 @@ def read_csv(path: Path) -> list[dict]:
         return list(csv.DictReader(file))
 
 
-def earlier_deals_match(page: Page, deals: list[dict], checks: list[dict]):
-    """Every deal of deals.csv, in its order, with its date, its companies, the
-    list it comes from and, for a deal of the sample, the result and the filing."""
+def earlier_deals_match(page: Page, deals: list[dict], checks: list[dict], store):
+    """Every deal of the table earlier_deals, in its order, with its date, its
+    companies, the list it comes from and, for a deal of the sample, the result
+    and the filing."""
     rows = page.table(EARLIER_HEADER)[1:]
     # The companies by their one name (spec 012), the rest in the list's words
-    companies_text = read_names(DEALS_DATA)
+    companies_text = read_names(store)
     problems = []
     if len(rows) != len(deals):
         problems.append(f"{len(rows)} rows on the page, {len(deals)} deals in the data")
@@ -1211,16 +1213,16 @@ def earlier_text_matches(page: Page, main_page: Page, checks: list[dict]):
     return result(problems, f"{len(parts)} parts, the lists, the licence, the link")
 
 
-def earlier_results(main_page: Page) -> list[tuple[str, tuple[bool, str]]]:
+def earlier_results(main_page: Page, store) -> list[tuple[str, tuple[bool, str]]]:
     if not EARLIER_PATH.exists():
         return [("010-6 the page Earlier deals", (False, "not written"))]
     page = Page(EARLIER_PATH.read_text())
-    deals = read_csv(EARLIER_DATA / "deals.csv")
+    deals = store.rows("earlier_deals")
     checks = read_csv(EARLIER_DATA / "sample-checks.csv")
     return [
         (
             "010-6 every earlier deal with its list",
-            earlier_deals_match(page, deals, checks),
+            earlier_deals_match(page, deals, checks, store),
         ),
         (
             "010-6 the sample with its result",
@@ -1230,31 +1232,31 @@ def earlier_results(main_page: Page) -> list[tuple[str, tuple[bool, str]]]:
     ]
 
 
-def main() -> int:
+def checked(store) -> list[tuple[str, tuple[bool, str]]]:
+    """Every line of the check, with the page as it is committed."""
     page = Page(PAGE_PATH.read_text())
     measurement = read_measurement()
     model = chosen_model(model_results(measurement, read_prices()))
     if model is None:
-        print("No model is chosen (spec 004), so there is no page to check ... FAILED")
-        return 1
+        return [
+            (
+                "a model is chosen (spec 004), so there is a page to check",
+                (False, "no model is chosen"),
+            )
+        ]
     model_name = MODELS[model][1]
-    answers = read_answers(model, measurement["instructions"])
-    filings = read_filings()
+    answers = read_answers(store, model, measurement["instructions"])
+    filings = read_filings(store)
     numbers = NUMBERS_PATH.read_text()
     labelled = person_labels(read_rows(SAMPLE_PATH), read_rows(LABELS_Q_PATH))
     person = {name: entry["final"] for name, entry in labelled.items()}
-    deal_of = {
-        row["accession"]: row["deal"]
-        for row in read_rows(DEALS_DATA / "deal-filings.csv")
-    }
-    names = {
-        row["deal"]: row["companies"] for row in read_rows(DEALS_DATA / "deals.csv")
-    }
+    deal_of = {row["accession"]: row["deal"] for row in store.rows("deal_filings")}
+    names = {row["deal"]: row["companies"] for row in store.rows("deals")}
     expected = in_deal_order(expected_rows(answers, filings, person), deal_of)
     table = page.table(FILINGS_HEADER)[1:]
     # A row of one cell names a deal, the rows under it are its filings (spec 012)
     page_rows = filing_rows(table)
-    runs = read_rows(DATA_FOLDER / RUN_LOG_NAME)
+    runs = store.rows("answer_runs")
     paths = repository_files()
     # Criterion 7 for every page of the site that is here
     site = {
@@ -1287,7 +1289,7 @@ def main() -> int:
             "6 the last run and the filing days",
             run_matches(
                 page,
-                run_sentence(runs, answers, filings, read_rows(DAILY_RUN_LOG_PATH)),
+                run_sentence(runs, answers, filings, store.rows("daily_runs")),
             ),
         ),
         *fetched,
@@ -1297,21 +1299,31 @@ def main() -> int:
             "007-8 what a person found",
             person_matches(page, person_sentences(labelled, answers)),
         ),
-        *fields_results(page, page_rows, expected, answers, filings),
-        *earlier_results(page),
+        *fields_results(page, page_rows, expected, answers, filings, store),
+        *earlier_results(page, store),
         ("011-8 the count per form", forms_line_matches(page, answers, filings)),
         *design_results(
             page,
             PAGE_PATH.read_text(),
-            stored_fields(),
+            stored_fields(store),
             shown_fields(),
             len(answers),
             len(expected),
+            store,
             shown_fields_model(),
         ),
         ("9 no e-mail address or telephone number", no_contact_details(paths)),
         ("9 no key for the API", no_api_keys(paths)),
     ]
+    return results
+
+
+def main() -> int:
+    try:
+        results = checked(open_store())
+    except StoreError as problem:
+        print(f"database: {problem} ... FAILED")
+        return 1
     for name, (ok, detail) in results:
         print(f"{name}: {detail} ... {'ok' if ok else 'FAILED'}")
     return 0 if all(ok for _, (ok, _) in results) else 1

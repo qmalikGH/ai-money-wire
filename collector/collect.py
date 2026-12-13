@@ -14,7 +14,7 @@ What a run does:
 3. It reads the daily index of the day and lists every filing of the forms
    in FORMS once, with the CIK and the company name of the first filer
    listed: the 8-K, and since spec 011 the 6-K and the 10-Q, each with its
-   amendment (/A). It notes in listed-days.csv that the day was listed with
+   amendment (/A). It notes in the table listed_days that the day was listed with
    these forms. A day listed before spec 011 holds only 8-Ks, so it counts
    as not complete and is listed again.
    The SEC writes the daily index in several orders. The Collector reads the
@@ -28,8 +28,8 @@ What a run does:
    its main document that the filter of spec 011 keeps (sources/filter.py),
    and deletes the complete submission, which is much larger. A filing that fails is stored as failed, with the reason,
    and the next run for the day fetches it again.
-5. It writes the rows of the day into the file of the month and adds one row
-   to the run log.
+5. It writes the rows of the day into the table filings and adds one row to
+   the run log, the table collector_runs (spec 014).
 
 The accession number is the key: a filing stored as fetched is not fetched again.
 """
@@ -38,28 +38,20 @@ import json
 import re
 import sys
 from datetime import UTC, date, datetime
-from pathlib import Path
 
 from collector.files import (
-    DATA_FOLDER,
-    FILING_COLUMNS,
     FILTERED_FORMS,
     FORMS,
     LONG_FORMS,
     NO_PARAGRAPH,
     NOTHING_KEPT,
-    RUN_COLUMNS,
-    RUN_LOG_NAME,
-    append_row,
     listed_forms,
-    month_path,
     note_listed,
-    read_rows,
     sec_client,
     store_cut,
     text_folder,
-    write_rows,
 )
+from database.store import StoreError, holding_lock, open_store
 from source_check.filings import readable_text, submission_address
 from source_check.sec_client import (
     ContactStringMissing,
@@ -262,9 +254,9 @@ def check_submission(
     return docs, "", whole
 
 
-def is_complete(day: str, stored_of_day: list[dict], data_folder: Path) -> bool:
+def is_complete(day: str, stored_of_day: list[dict], store) -> bool:
     """True if the day was listed with the forms of FORMS and each filing is fetched."""
-    if listed_forms(day, data_folder) != " ".join(FORMS):
+    if listed_forms(day, store) != " ".join(FORMS):
         return False
     return bool(stored_of_day) and all(r["status"] in DONE for r in stored_of_day)
 
@@ -327,7 +319,7 @@ def fetch_filing(client: SecClient, filing: dict) -> dict:
 def log_run(
     client: SecClient,
     day: str,
-    data_folder: Path,
+    store,
     note: str,
     listed: int = 0,
     fetched: int = 0,
@@ -343,7 +335,7 @@ def log_run(
         "requests": client.requests_sent,
         "note": note,
     }
-    append_row(row, Path(data_folder) / RUN_LOG_NAME, RUN_COLUMNS)
+    store.add("collector_runs", [row])
     return row
 
 
@@ -351,28 +343,27 @@ def collect_day(
     day: str,
     client: SecClient,
     today: date,
-    data_folder: Path = DATA_FOLDER,
+    store,
     keep_listing: bool = False,
 ) -> dict:
     """Collects one day. Returns the row it added to the run log."""
     check_day(day, today)
-    path = month_path(day, data_folder)
-    stored = read_rows(path)
+    stored = store.rows("filings")
     stored_of_day = [row for row in stored if row["day"] == day]
 
-    if is_complete(day, stored_of_day, data_folder):
+    if is_complete(day, stored_of_day, store):
         return log_run(
             client,
             day,
-            data_folder,
+            store,
             "day complete, nothing to fetch",
             len(stored_of_day),
         )
 
     listed, problem = list_day(client, day, keep_listing)
     if problem:
-        return log_run(client, day, data_folder, problem)
-    note_listed(day, data_folder)
+        return log_run(client, day, store, problem)
+    note_listed(day, store)
 
     fetched_before = {
         row["accession"]: row for row in stored_of_day if row["status"] in DONE
@@ -389,8 +380,7 @@ def collect_day(
             rows.append(failed_row(filing, f"not fetched: {stop}"))
 
     other_days = [row for row in stored if row["day"] != day]
-    all_rows = sorted(other_days + rows, key=lambda row: (row["day"], row["accession"]))
-    write_rows(all_rows, path, FILING_COLUMNS)
+    store.replace({"filings": other_days + rows})
 
     fetched = sum(
         row["status"] == "fetched" and row["accession"] not in fetched_before
@@ -398,7 +388,7 @@ def collect_day(
     )
     failed = sum(row["status"] == "failed" for row in rows)
     note = "all fetched" if not failed else "the next run fetches the failed ones again"
-    return log_run(client, day, data_folder, note, len(listed), fetched, failed)
+    return log_run(client, day, store, note, len(listed), fetched, failed)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -415,7 +405,14 @@ def main(argv: list[str] | None = None) -> int:
         print(problem, file=sys.stderr)
         return 2
 
-    run = collect_day(day, sec_client("collect", contact_string), today)
+    try:
+        store = open_store()
+        with holding_lock(store, "collect"):
+            client = sec_client("collect", contact_string, store)
+            run = collect_day(day, client, today, store)
+    except StoreError as problem:
+        print(problem, file=sys.stderr)
+        return 1
     print(
         f"Run {run['run']}: {day}, {run['listed']} listed, {run['fetched']} newly "
         f"fetched, {run['failed']} failed, {run['requests']} requests. {run['note']}"

@@ -2,16 +2,16 @@
 
 A company is written in many ways: "Applied Digital Corp." in the SEC's
 index, "Applied Digital Corporation" in a filing, "Applied Digital" in a
-public list. The file deals/data/companies.csv holds one row per way of
-writing, with the key of the company and the name the page shows for it.
+public list. The table companies holds one row per way of writing, with the
+key of the company and the name the page shows for it (spec 014).
 
 Where a key comes from, in this order:
 
-1. A row of the file. Claude puts a name under its group by hand, for
+1. A row of the table. Claude puts a name under its group by hand, for
    example "Amazon Web Services, Inc." under Amazon, and such rows win.
 2. The SEC's number of the company (CIK), where the daily index gives it for
    the company that files.
-3. A name already in the file that differs only in case, punctuation or a
+3. A name already in the table that differs only in case, punctuation or a
    legal ending such as "Inc." or "Corp.".
 4. The SEC's list of companies with a ticker, where exactly one company of it
    has this name in the same sense.
@@ -25,15 +25,12 @@ the page can name.
 import json
 import re
 from collections.abc import Callable
-from pathlib import Path
 
-from collector.files import read_rows, write_rows
 from deals.files import (
     BY_CLAUDE,
     BY_INDEX,
     BY_NAME,
     BY_SEC_LIST,
-    COMPANY_COLUMNS,
     UNNAMED,
 )
 
@@ -104,14 +101,6 @@ def sec_list(body: bytes) -> dict[str, str]:
     return {name: keys.pop() for name, keys in found.items() if len(keys) == 1}
 
 
-def read_companies(path: Path) -> list[dict]:
-    return read_rows(path)
-
-
-def write_companies(rows: list[dict], path: Path) -> None:
-    write_rows(rows, path, COMPANY_COLUMNS)
-
-
 def shown_names(rows: list[dict]) -> dict[str, str]:
     """The one name the page shows for each key.
 
@@ -131,7 +120,7 @@ def add_names(
     names: list[tuple[str, str]],
     load_sec_list: Callable[[], dict[str, str]],
 ) -> list[dict]:
-    """The rows of the file with a row for each name it does not hold yet.
+    """The rows of the table with a row for each name it does not hold yet.
 
     "names" holds each name with the CIK the daily index gives for it, or "".
     The SEC's list is loaded only if a name needs it. Every row of a key gets
@@ -190,7 +179,7 @@ def earlier_names(rows: list[dict]) -> dict[str, list[str]]:
 
 
 def shown_of_names(rows: list[dict]) -> dict[str, str]:
-    """For each name of the file, the name the page shows for its company."""
+    """For each name of the table, the name the page shows for its company."""
     return {row["name"]: row["shown"] for row in rows}
 
 

@@ -9,9 +9,9 @@ from pathlib import Path
 
 import pytest
 from conftest import CONTACT_STRING, FakeClock
-from test_extraction import FakeService, TableSec, filing_row, submission
+from test_extraction import FakeService, TableSec, database, filing_row, submission
 
-from collector.files import FILING_COLUMNS, read_rows, store_cut, write_rows
+from collector.files import read_rows, store_cut, write_rows
 from extraction.files import ANSWER_COLUMNS as LABEL_COLUMNS
 from extraction.files import answer_cost, checksum
 from extraction.service import TOO_LONG, Reply, ServiceFailed
@@ -21,10 +21,8 @@ from fields.files import (
     INSTRUCTIONS_PATH,
     MODEL,
     REFERENCE_COLUMNS,
-    RUN_LOG_NAME,
     SET_COLUMNS,
     SETS_ANSWERS_NAME,
-    fields_path,
 )
 from source_check.filings import submission_address
 from source_check.sec_client import SecClient
@@ -295,11 +293,11 @@ def sec_client(world, sec, run_number=0):
     return SecClient(
         "fields.answer",
         CONTACT_STRING,
-        log_path=world / "requests.csv",
         cache_folder=world / "cache",
         send=sec,
         clock=clock,
         project_folder=world,
+        store=database(world),
     )
 
 
@@ -333,6 +331,7 @@ def run_sets(world, service, use="test", run_number=0, model="haiku"):
         use,
         sec_client(world, sec, run_number),
         service,
+        database(world),
         data_folder=world / "data",
         sets_path=world / "sets.csv",
         instructions_path=world / "instructions.md",
@@ -354,7 +353,7 @@ def test_a_run_for_the_test_set_asks_for_its_filings_in_one_batch(world):
     assert stored[0]["instructions"] == checksum(INSTRUCTIONS)
     assert stored[0]["other_party"] == "Beta Cloud Inc."
     assert (row["filings"], row["listed"], row["answered"]) == ("sets-test", 1, 1)
-    assert read_rows(world / "data" / RUN_LOG_NAME) == [
+    assert database(world).rows("field_runs") == [
         {key: str(value) for key, value in row.items()}
     ]
     assert not answer.pending_path(world / "data", "haiku", "test").exists()
@@ -429,15 +428,15 @@ def label_row(accession, label, status="answered"):
 @pytest.fixture
 def page_world(world):
     """Three filings of a day: a "yes", a "borderline" and a "no"."""
-    write_rows(
-        [filing_row(A, "1"), filing_row(B, "2"), filing_row(C, "3")],
-        world / "collector" / "filings-2026-12.csv",
-        FILING_COLUMNS,
-    )
-    write_rows(
-        [label_row(A, "yes"), label_row(B, "borderline"), label_row(C, "no")],
-        world / "extraction" / "answers-2026-12.csv",
-        LABEL_COLUMNS,
+    database(world).replace(
+        {
+            "filings": [filing_row(A, "1"), filing_row(B, "2"), filing_row(C, "3")],
+            "answers": [
+                label_row(A, "yes"),
+                label_row(B, "borderline"),
+                label_row(C, "no"),
+            ],
+        }
     )
     for accession in (A, B, C):
         store_cut(world / "collector-cache", accession, DOCS)
@@ -451,9 +450,7 @@ def run_page(world, service, run_number=0, quotes=None, party=None, answers=None
         service,
         quotes or FakeNameCheck(),
         party or FakeNameCheck(),
-        data_folder=world / "data",
-        extraction_folder=world / "extraction",
-        collector_folder=world / "collector",
+        database(world),
         collector_cache=world / "collector-cache",
         instructions_path=world / "instructions.md",
         label_instructions_path=world / "label-instructions.md",
@@ -462,8 +459,7 @@ def run_page(world, service, run_number=0, quotes=None, party=None, answers=None
 
 
 def page_fields(world):
-    rows = read_rows(fields_path("2026-12", world / "data"))
-    return {row["accession"]: row for row in rows}
+    return {row["accession"]: row for row in database(world).rows("fields")}
 
 
 def test_a_run_asks_for_the_fields_of_each_row_and_of_no_other_filing(page_world):
@@ -489,7 +485,7 @@ def test_a_second_run_right_after_it_asks_nothing(page_world):
     row, _ = run_page(page_world, service, run_number=1)
     assert row is None
     assert service.asked == []
-    assert len(read_rows(page_world / "data" / RUN_LOG_NAME)) == 1
+    assert len(database(page_world).rows("field_runs")) == 1
 
 
 def test_a_row_whose_fields_failed_is_asked_again_by_the_next_run(page_world):
@@ -648,16 +644,12 @@ WITH_AI = "The Company bought servers for artificial intelligence workloads."
 def reading_world(world):
     """Four filings of 2026-12-01: three "no" and a "yes". One "no" is of a later day."""
     late = "0000000004-26-000004"
-    write_rows(
-        [
-            filing_row(A, "1"),
-            filing_row(B, "2"),
-            filing_row(C, "3"),
-            filing_row(late, "4", day="2026-12-12"),
-        ],
-        world / "collector" / "filings-2026-12.csv",
-        FILING_COLUMNS,
-    )
+    filings = [
+        filing_row(A, "1"),
+        filing_row(B, "2"),
+        filing_row(C, "3"),
+        filing_row(late, "4", day="2026-12-12"),
+    ]
     labels = [
         label_row(A, "no"),
         label_row(B, "no"),
@@ -666,7 +658,7 @@ def reading_world(world):
     ]
     for row in labels:
         row["tokens_in"] = "1000"
-    write_rows(labels, world / "extraction" / "answers-2026-12.csv", LABEL_COLUMNS)
+    database(world).replace({"filings": filings, "answers": labels})
     return world
 
 
@@ -678,9 +670,8 @@ def run_list(world, run_number=0, answers=None):
     sec = TableSec(table if answers is None else answers)
     rows = second_reading.list_run(
         sec_client(world, sec, run_number),
+        database(world),
         data_folder=world / "data",
-        extraction_folder=world / "extraction",
-        collector_folder=world / "collector",
         label_instructions_path=world / "label-instructions.md",
     )
     return rows, sec.requests
@@ -769,6 +760,7 @@ def ask_second(world, service, run="run-1"):
     return second_reading.ask_run(
         service,
         run,
+        database(world),
         data_folder=world / "data",
         cache_folder=world / "cache",
         label_instructions_path=world / "label-instructions.md",

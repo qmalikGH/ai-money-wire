@@ -1,6 +1,6 @@
 # The numbers of the 6-K and the 10-Q
 
-Written by `python -m sources.report` from files in this repository. Do not edit it by hand. Spec: `specs/011-more-sources.md`. What the numbers mean: `docs/sources.md`.
+Written by `python -m sources.report` from the tables of the database and files in this repository. Do not edit it by hand. Spec: `specs/011-more-sources.md`. What the numbers mean: `docs/sources.md`.
 
 ## T18: does the filter keep the deals
 
@@ -38,7 +38,7 @@ Every filing of the forms below from 2026-12-01 to 2026-12-12, as the Collector 
 
 ## T19: the running cost
 
-The cost of each form in the back-fill, labels and fields together, from the rows of the back-fill in `daily/data/runs.csv`, per filing with an answer. Times the filings of the form in November 2026, the busiest month known, from the SEC's daily indexes (`sources/data/november.csv`). The checks for names are not split by form and are not in it.
+The cost of each form in the back-fill, labels and fields together, from the rows of the back-fill in the table `daily_runs`, per filing with an answer. Times the filings of the form in November 2026, the busiest month known, from the SEC's daily indexes (`sources/data/november.csv`). The checks for names are not split by form and are not in it.
 
 | Form | Answered in the back-fill | Dollars in the back-fill | Dollars per filing | Filings in November 2026 | Dollars for such a month |
 |---|---|---|---|---|---|
@@ -120,4 +120,4 @@ Claude gives the model's label to 19 of 20.
 
 ## The requests to the SEC
 
-T18 and the count of November: 25 requests, status 200: 25, logged in `sources/data/requests.csv`. The back-fill: 1219 requests, logged in `collector/data` and `extraction/data`. In all 1244 of the 4,000 the spec allows.
+T18 and the count of November: 25 requests, status 200: 25, logged in `sources/data/requests.csv`. The back-fill: 1219 requests, logged in the table `sec_requests`. In all 1244 of the 4,000 the spec allows.

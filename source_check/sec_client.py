@@ -17,10 +17,12 @@ Every request goes through SecClient, which keeps the rules under
   through the request logs: a run that starts in that time keeps the rest of
   the pause, goes at half speed and ends at its first refusal (spec 006).
 
-Every request gets one row in a request log. Each package has its own in its
-data folder: the file requests.csv, or one file per month, for example
-requests-2026-12.csv, where the log keeps growing (spec 008). Without another
-path, the log is source_check/data/requests.csv.
+Every request gets one row in a request log. A program that works with the
+database writes it into the table sec_requests (spec 014), and the gap and
+the memory of a refusal come from that table too, over the last 24 hours.
+The closed measurements of packages 001 to 013 keep their own file in their
+data folder, requests.csv; without another path the log is
+source_check/data/requests.csv. A client reads these files as well.
 """
 
 import csv
@@ -31,7 +33,7 @@ import time
 import urllib.error
 import urllib.request
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -130,16 +132,13 @@ def send_request(address: str, contact_string: str) -> tuple[int | None, bytes |
 
 
 def request_logs(project_folder: Path = PROJECT_FOLDER) -> list[Path]:
-    """The request logs of the project that a new run has to know.
+    """The request logs in files of the project that a new run has to know.
 
-    That is requests.csv in the data folder of a package, and of the logs kept
-    per month the two newest of each folder. A refusal is remembered for 24
-    hours, so an older month cannot matter.
+    That is requests.csv in the data folder of a package. Until spec 014 the
+    Collector and the answers kept a log per month; those rows are in the
+    table sec_requests now.
     """
-    paths = set(Path(project_folder).glob("*/data/requests.csv"))
-    for folder in Path(project_folder).glob("*/data"):
-        paths.update(sorted(folder.glob("requests-*.csv"))[-2:])
-    return sorted(paths)
+    return sorted(Path(project_folder).glob("*/data/requests.csv"))
 
 
 def logged_requests(paths: list[Path]) -> list[tuple[datetime, str]]:
@@ -152,6 +151,28 @@ def logged_requests(paths: list[Path]) -> list[tuple[datetime, str]]:
             for row in csv.DictReader(file):
                 requests.append((datetime.fromisoformat(row["sent_at"]), row["status"]))
     return requests
+
+
+def stored_requests(store, now: datetime) -> list[tuple[datetime, str]]:
+    """The requests of the table sec_requests of the last 24 hours, as logged_requests."""
+    since = (now - timedelta(seconds=REMEMBER_REFUSAL_SECONDS)).astimezone(UTC)
+    rows = store.rows(
+        "sec_requests", at_least={"sent_at": since.isoformat(timespec="milliseconds")}
+    )
+    return [(datetime.fromisoformat(row["sent_at"]), row["status"]) for row in rows]
+
+
+def requests_of(store, programs: tuple[str, ...]) -> list[dict]:
+    """The rows of the table sec_requests that runs of these programs sent.
+
+    A run is named after its program and its start, for example
+    "answer-20261213T072301Z". Until spec 014 each package kept its own
+    request log, and a check reads the rows of the programs that wrote to it.
+    """
+    prefixes = tuple(f"{program}-" for program in programs)
+    return [
+        row for row in store.rows("sec_requests") if row["run"].startswith(prefixes)
+    ]
 
 
 class SystemClock:
@@ -180,9 +201,13 @@ class SecClient:
         send=send_request,
         clock=None,
         project_folder: Path = PROJECT_FOLDER,
+        store=None,
     ):
         self.contact_string = contact_string
         self.log_path = Path(log_path)
+        # With a store (database/store.py), the log is its table sec_requests
+        # and log_path is not written
+        self.store = store
         # Where the request logs of the other packages are looked for
         self.project_folder = Path(project_folder)
         self.cache_folder = Path(cache_folder)
@@ -203,7 +228,8 @@ class SecClient:
     def _remember_earlier_runs(self) -> None:
         """Sets the start of this run by what the request logs say about earlier runs.
 
-        The logs are this run's own and every request log of the project.
+        The logs are this run's own, every request log of the project in a
+        file, and with a store the rows of the last 24 hours of its table.
 
         - The first request comes at least one gap after the last request in
           any of them.
@@ -213,9 +239,11 @@ class SecClient:
         """
         paths = {self.log_path, *request_logs(self.project_folder)}
         requests = logged_requests(sorted(paths))
+        now = self.clock.utc_now()
+        if self.store is not None:
+            requests += stored_requests(self.store, now)
         if not requests:
             return
-        now = self.clock.utc_now()
         seconds_left = 0.0
 
         # The log holds a status as text, for example "403"
@@ -265,7 +293,7 @@ class SecClient:
         self.asked_for.add(address)
 
         if status == 200:
-            self._store(cache_path, body)
+            self._keep_in_cache(cache_path, body)
         self._log(sent_at, address, status, body)
 
         if status in REFUSAL_STATUSES:
@@ -283,7 +311,7 @@ class SecClient:
         if seconds_left > 0:
             self.clock.sleep(seconds_left)
 
-    def _store(self, cache_path: Path, body: bytes) -> None:
+    def _keep_in_cache(self, cache_path: Path, body: bytes) -> None:
         # Write to a side file first, so an interrupted run leaves no half file.
         self.cache_folder.mkdir(parents=True, exist_ok=True)
         part_path = cache_path.with_suffix(".part")
@@ -291,20 +319,22 @@ class SecClient:
         part_path.replace(cache_path)
 
     def _log(self, sent_at: datetime, address: str, status, body) -> None:
+        row = [
+            self.run,
+            sent_at.isoformat(timespec="milliseconds"),
+            urlsplit(address).hostname,
+            address,
+            "no answer" if status is None else status,
+            "" if body is None else len(body),
+            "" if body is None else hashlib.sha256(body).hexdigest(),
+        ]
+        if self.store is not None:
+            self.store.add("sec_requests", [dict(zip(LOG_COLUMNS, row, strict=True))])
+            return
         is_new_file = not self.log_path.exists()
         self.log_path.parent.mkdir(parents=True, exist_ok=True)
         with self.log_path.open("a", newline="") as file:
             writer = csv.writer(file, lineterminator="\n")
             if is_new_file:
                 writer.writerow(LOG_COLUMNS)
-            writer.writerow(
-                [
-                    self.run,
-                    sent_at.isoformat(timespec="milliseconds"),
-                    urlsplit(address).hostname,
-                    address,
-                    "no answer" if status is None else status,
-                    "" if body is None else len(body),
-                    "" if body is None else hashlib.sha256(body).hexdigest(),
-                ]
-            )
+            writer.writerow(row)

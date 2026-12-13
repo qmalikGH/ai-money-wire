@@ -25,44 +25,25 @@ to, or into a deal of its own. The number of a deal is the accession number
 of its first filing, so it stays when a filing joins.
 
 First the program gives every company of the rows and of the earlier deals
-its key (deals.companies). Only a name the file of names does not hold yet
+its key (deals.companies). Only a name the table of names does not hold yet
 may need the SEC's list of companies, one request at most. The program prints
 counts, no quote and no text of a filing.
+
+It reads and writes the tables of the database (spec 014), so it needs
+SUPABASE_URL.
 """
 
 import sys
 from collections.abc import Callable
-from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
 
-from collector.files import DATA_FOLDER as COLLECTOR_DATA_FOLDER
-from collector.files import read_rows, write_rows
-from deals.companies import (
-    add_names,
-    earlier_names,
-    is_unnamed,
-    sec_list,
-    write_companies,
-)
-from deals.files import (
-    AMOUNT_TOLERANCE,
-    COMPANIES_NAME,
-    DATA_FOLDER,
-    DEAL_COLUMNS,
-    DEAL_FILING_COLUMNS,
-    DEAL_FILINGS_NAME,
-    DEALS_NAME,
-    EARLIER_NAMES_NAME,
-    MAX_DAYS_APART,
-    SEC_LIST_ADDRESS,
-)
-from earlier.files import DEALS_PATH as EARLIER_DEALS_PATH
-from extraction.files import DATA_FOLDER as EXTRACTION_DATA_FOLDER
+from database.store import StoreError, holding_lock, open_store
+from deals.companies import add_names, earlier_names, is_unnamed, sec_list
+from deals.files import AMOUNT_TOLERANCE, MAX_DAYS_APART, SEC_LIST_ADDRESS
 from extraction.files import INSTRUCTIONS_PATH, checksum
 from fields.answer import ANSWERED
-from fields.files import DATA_FOLDER as FIELDS_DATA_FOLDER
 from fields.sets import is_row
 from source_check.sec_client import (
     ContactStringMissing,
@@ -76,64 +57,44 @@ EARLIER_COLUMNS = ("provider", "buyer", "financiers")
 NOT_NAMED = "a party not named"
 
 
-@dataclass
-class Folders:
-    """Where the program reads and writes. The tests put temporary folders here."""
-
-    deals: Path = DATA_FOLDER
-    collector: Path = COLLECTOR_DATA_FOLDER
-    extraction: Path = EXTRACTION_DATA_FOLDER
-    fields: Path = FIELDS_DATA_FOLDER
-    instructions: Path = INSTRUCTIONS_PATH
-    earlier_deals: Path = EARLIER_DEALS_PATH
-
-
 # Reading
 
 
-def page_rows(folders: Folders) -> list[dict]:
+def page_rows(store, instructions_path: Path = INSTRUCTIONS_PATH) -> list[dict]:
     """The rows of the page: the answers "yes" and "borderline" with a quote found."""
-    instructions = checksum(Path(folders.instructions).read_text())
-    filings = {}
-    for path in sorted(Path(folders.collector).glob("filings-*.csv")):
-        filings.update({row["accession"]: row for row in read_rows(path)})
+    instructions = checksum(Path(instructions_path).read_text())
+    filings = {row["accession"]: row for row in store.rows("filings")}
     rows = []
-    for path in sorted(Path(folders.extraction).glob("answers-????-??.csv")):
-        for answer in read_rows(path):
-            if not is_row(answer) or answer["instructions"] != instructions:
-                continue
-            if answer["quote_check"] != "found":
-                continue
-            filing = filings[answer["accession"]]
-            rows.append(
-                {
-                    "accession": answer["accession"],
-                    "day": filing["day"],
-                    "cik": filing["cik"],
-                    "company": filing["company"],
-                }
-            )
+    for answer in store.rows("answers"):
+        if not is_row(answer) or answer["instructions"] != instructions:
+            continue
+        if answer["quote_check"] != "found":
+            continue
+        filing = filings[answer["accession"]]
+        rows.append(
+            {
+                "accession": answer["accession"],
+                "day": filing["day"],
+                "cik": filing["cik"],
+                "company": filing["company"],
+            }
+        )
     return sorted(rows, key=lambda row: (row["day"], row["accession"]))
 
 
-def stored_fields(folder: Path) -> dict[str, dict]:
+def stored_fields(store) -> dict[str, dict]:
     """The fields of the rows, without the answers that failed."""
-    fields = {}
-    for path in sorted(Path(folder).glob("fields-????-??.csv")):
-        fields.update(
-            {
-                row["accession"]: row
-                for row in read_rows(path)
-                if row["state"] == ANSWERED
-            }
-        )
-    return fields
+    return {
+        row["accession"]: row
+        for row in store.rows("fields")
+        if row["state"] == ANSWERED
+    }
 
 
-def earlier_values(path: Path) -> list[str]:
+def earlier_values(earlier_deals: list[dict]) -> list[str]:
     """Every value of the earlier deals that may name companies, once each."""
     values = []
-    for deal in read_rows(path):
+    for deal in earlier_deals:
         for column in EARLIER_COLUMNS:
             if deal[column] and deal[column] not in values:
                 values.append(deal[column])
@@ -259,51 +220,48 @@ def described(filings: list[dict]) -> str:
 
 
 def update(
-    folders: Folders, load_sec_list: Callable[[], dict[str, str]]
+    store,
+    load_sec_list: Callable[[], dict[str, str]],
+    instructions_path: Path = INSTRUCTIONS_PATH,
 ) -> dict[str, int]:
     """Gives every company its key and puts every row into its deal.
 
-    Returns how many deals are new and how many deals got a new filing.
+    Writes the tables companies, deals and deal_filings in one go. Returns
+    how many deals are new and how many deals got a new filing.
     """
-    companies_path = Path(folders.deals) / COMPANIES_NAME
-    rows = page_rows(folders)
-    fields = stored_fields(folders.fields)
+    rows = page_rows(store, instructions_path)
+    fields = stored_fields(store)
     names = [(row["company"], row["cik"]) for row in rows]
     names += [
         (fields[r["accession"]]["other_party"], "")
         for r in rows
         if r["accession"] in fields
     ]
-    earlier = earlier_names(read_rows(Path(folders.deals) / EARLIER_NAMES_NAME))
-    for value in earlier_values(folders.earlier_deals):
+    earlier = earlier_names(store.rows("earlier_names"))
+    for value in earlier_values(store.rows("earlier_deals")):
         names += [(name, "") for name in earlier.get(value, [])]
-    companies = add_names(read_rows(companies_path), names, load_sec_list)
-    write_companies(companies, companies_path)
+    companies = add_names(store.rows("companies"), names, load_sec_list)
 
     keys = {row["name"]: row["key"] for row in companies}
     shown = {row["key"]: row["shown"] for row in companies}
     all_facts = [facts(row, fields.get(row["accession"]), keys) for row in rows]
-    filings_path = Path(folders.deals) / DEAL_FILINGS_NAME
-    before = {row["accession"]: row["deal"] for row in read_rows(filings_path)}
+    before = {row["accession"]: row["deal"] for row in store.rows("deal_filings")}
     deals = assign(all_facts, before)
-    write_rows(
-        [
-            {
-                "deal": deals[fact["accession"]],
-                "accession": fact["accession"],
-                "day": fact["day"],
-                "filer": fact["filer"],
-                "other_party": fact["other"] or "",
-            }
-            for fact in all_facts
-        ],
-        filings_path,
-        DEAL_FILING_COLUMNS,
-    )
-    write_rows(
-        deal_rows(all_facts, deals, shown),
-        Path(folders.deals) / DEALS_NAME,
-        DEAL_COLUMNS,
+    store.replace(
+        {
+            "companies": companies,
+            "deals": deal_rows(all_facts, deals, shown),
+            "deal_filings": [
+                {
+                    "deal": deals[fact["accession"]],
+                    "accession": fact["accession"],
+                    "day": fact["day"],
+                    "filer": fact["filer"],
+                    "other_party": fact["other"] or "",
+                }
+                for fact in all_facts
+            ],
+        }
     )
     old_deals = set(before.values())
     new = {deals[a] for a in deals if a not in before}
@@ -333,10 +291,17 @@ def main() -> int:
     except ContactStringMissing as problem:
         print(problem, file=sys.stderr)
         return 2
-    done = update(
-        Folders(), lambda: fetch_sec_list(sec_client("deals", contact_string))
-    )
-    deals = read_rows(DATA_FOLDER / DEALS_NAME)
+    try:
+        store = open_store()
+        with holding_lock(store, "deals"):
+            done = update(
+                store,
+                lambda: fetch_sec_list(sec_client("deals", contact_string, store)),
+            )
+        deals = store.rows("deals")
+    except (StoreError, ListMissing) as problem:
+        print(f"{problem}. Nothing was written.", file=sys.stderr)
+        return 1
     several = sum(int(deal["filings"]) > 1 for deal in deals)
     print(
         f"{len(deals)} deals, {several} of them with more than one filing. "

@@ -21,14 +21,14 @@ fresh_sample/data/labels_q.csv
 
 ## 2. Collect
 
-Once per filing day, the Collector asks the SEC for the index of that day: a list of every filing. It keeps the lines with the form 8-K or 8-K/A, fetches each of these filings, checks that it arrived whole, and writes one line per filing. The line holds facts about the filing, not its text. A day that is complete is not fetched again, so running the Collector twice changes nothing.
+Once per filing day, the Collector asks the SEC for the index of that day: a list of every filing. It keeps the lines with the form 8-K or 8-K/A, fetches each of these filings, checks that it arrived whole, and writes one row per filing into the database (spec 014). The row holds facts about the filing, not its text. A day that is complete is not fetched again, so running the Collector twice changes nothing.
 
 ```
-collector/data/filings-2026-12.csv
-2026-12-01,0001104659-26-133026,8-K,1964789,Hut 8 Corp.,fetched,,8-K EX-99.1,17978
+data/filings.csv
+2026-12-01,0001104659-26-133026,8-K,1964789,Hut 8 Corp.,fetched,,8-K EX-99.1,17978,
 ```
 
-From left to right: the day, the accession number, the form, the company's number at the SEC, the company, the status, an empty field for what went wrong, the documents that will be read (the main document and one press release), and the length of their text in characters.
+From left to right: the day, the accession number, the form, the company's number at the SEC, the company, the status, an empty field for what went wrong, the documents that will be read (the main document and one press release), the length of their text in characters, and an empty field (spec 011).
 
 **Where:** `collector/collect.py`, function `collect_day`
 
@@ -36,14 +36,14 @@ From left to right: the day, the accession number, the form, the company's numbe
 
 ## 3. Talking to the SEC
 
-Every request to the SEC goes through one class, `SecClient`. Its function `fetch` first looks into the cache. Only if the file is not there does it send a request: with a contact string that says who is asking, and at least one second after the last request of any of our programs. It writes every request into a log. If the SEC refuses a request (status 403 or 429), it waits ten minutes and goes on at half speed. After a second refusal it ends the run.
+Every request to the SEC goes through one class, `SecClient`. Its function `fetch` first looks into the cache. Only if the file is not there does it send a request: with a contact string that says who is asking, and at least one second after the last request of any of our programs. It writes every request into the table `sec_requests`. If the SEC refuses a request (status 403 or 429), it waits ten minutes and goes on at half speed. After a second refusal it ends the run.
 
 ```
-collector/data/requests-2026-12.csv
+data/sec_requests.csv
 collect-20261206T161852Z,2026-12-06T16:19:31.485+00:00,www.sec.gov,https://www.sec.gov/Archives/edgar/data/1964789/0001104659-26-133026.txt,200,235832
 ```
 
-The run, the time, the host, the address, the status (200 means the file came) and the size. The contact string is in no log and in no file.
+The run, the time, the host, the address, the status (200 means the file came) and the size. The contact string is stored nowhere.
 
 **Where:** `source_check/sec_client.py`, function `fetch`
 
@@ -56,7 +56,7 @@ For each collected filing, the answer program puts the main document and the pre
 The function `read_answer` trusts nothing in that answer. Is it in the fixed form? Does a "yes" have a quote? Is the named document one that was sent? Does the quote stand word for word in it? Only then is the quote check "found":
 
 ```
-extraction/data/answers-2026-12.csv
+data/answers.csv
 0001104659-26-133026,haiku,3322049ecfccade7,answered,,yes,"Under the Transaction, Hut 8 will execute its first in-house AI data center build-out, leveraging existing energized, interconnected utility capacity.",tm2630922d1_ex99-1.htm,found,10322,420
 ```
 
@@ -94,7 +94,7 @@ page/site/index.html
 
 **Where:** `page/build.py`, function `table_rows`
 
-**Question:** Someone changes one label in the answers file by hand and commits only that. What happens at GitHub?
+**Question:** Someone changes one label in `data/answers.csv` by hand and commits only that. What happens at GitHub?
 
 ## 7. A change
 
@@ -103,7 +103,7 @@ Every change takes the same path. A spec says what must be true at the end and h
 Each run leaves one line as well. This one collected the day of Hut 8's filing: 216 filings listed, 216 fetched, none failed.
 
 ```
-collector/data/runs.csv
+data/collector_runs.csv
 collect-20261206T161852Z,2026-12-01,216,216,0,218,all fetched
 ```
 

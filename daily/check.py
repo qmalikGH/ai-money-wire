@@ -4,7 +4,8 @@ Usage:
     python -m daily.check
 
 Prints one line per rule, ending in "ok", "FAILED" or "not checked". The exit
-code is 1 if any rule failed. Needs no network and no key.
+code is 1 if any rule failed. It reads the data from the database (spec 014),
+so it needs SUPABASE_URL, and no key for the model.
 
 Some rules read the history of git: whether the thresholds of the spec are as
 approved, whether the days of the sample of package 007 are untouched, and
@@ -17,21 +18,22 @@ The criteria that are not here: 3, 5, 8, 9 and 13 are checked by the tests,
 
 import csv
 import io
+import subprocess
 import sys
 from datetime import date, datetime
 from itertools import pairwise
 from pathlib import Path
 
-from collector.files import DATA_FOLDER as COLLECTOR_DATA_FOLDER
-from collector.files import read_rows, request_log_rows
+from collector.files import read_rows
 from daily.commit import may_be_committed
-from daily.files import RUN_LOG_PATH
 from daily.run import FIRST_DAY, MODEL, WINDOW_DAYS
+from database.store import StoreError, open_store
+from database.tables import table
 from extraction import names_measure
 from extraction.check import ending, exit_code
 from extraction.files import DATA_FOLDER as EXTRACTION_DATA_FOLDER
-from extraction.files import RUN_LOG_NAME
-from extraction.names import LOG_COLUMNS, LOG_NAME, NO_PERSON
+from extraction.files import MEASUREMENT_SET_NAME
+from extraction.names import NO_PERSON
 from extraction.report import run_day
 from fresh_sample.check import (
     git,
@@ -43,6 +45,7 @@ from fresh_sample.check import (
 )
 from fresh_sample.files import SAMPLE_DAYS
 from source_check.check import repeated_addresses
+from source_check.sec_client import requests_of
 
 ROOT = Path(__file__).parent.parent
 SPEC = "specs/008-schedule.md"
@@ -53,8 +56,13 @@ FIXED_PARTS = (
 )
 SETS = f"extraction/data/{names_measure.SETS_NAME}"
 MEASUREMENT = f"extraction/data/{names_measure.RESULTS_NAME}"
-FILINGS = "collector/data/filings-2026-12.csv"
-ANSWERS = "extraction/data/answers-2026-12.csv"
+# The files of the filings and the answers until spec 014, as the tables that
+# replaced them name them. Their history in git says what a row was before
+(FILINGS,) = table("filings").files
+(ANSWERS,) = table("answers").files
+# The programs whose requests stood in the request logs of the Collector and
+# of the answers, which this check read until spec 014
+LOGGED_PROGRAMS = ("collect", "check", "answer")
 # The newest commit of main before this package, the end of package 007
 BEFORE_PACKAGE = "c9a5c04408f708921e54d2d2951dd168c0f832de"
 # A run whose name holds this day or a later one belongs to this package
@@ -63,11 +71,31 @@ PACKAGE_START = "20261212"
 REHEARSAL_DAYS = [f"2026-12-{day:02}" for day in range(7, 12)]
 REHEARSAL_UNTIL = "20261212"
 NO_REPLY = "@users.noreply.github.com"
+# What a commit of the daily run could change while the data lay in the
+# folders of the packages, before spec 014 put them into the database. A
+# commit whose tree holds no copy of the tables is from that time
+FOLDERS_BEFORE_014 = (
+    "collector/data/",
+    "extraction/data/",
+    "fields/data/",
+    "deals/data/",
+    "daily/data/",
+)
+COPY_OF_THE_LOG = "data/daily_runs.csv"
 
 
 def csv_rows(text: str) -> list[list[str]]:
     """The lines of a CSV text, each as it stands. Enough to compare two versions."""
     return [line for line in text.splitlines()[1:] if line]
+
+
+def csv_lines(rows: list[dict], columns: list[str]) -> list[str]:
+    """Rows as the lines of a CSV file with these columns, without the header."""
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    for row in rows:
+        writer.writerow([row[column] for column in columns])
+    return out.getvalue().splitlines()
 
 
 # Criterion 1
@@ -117,26 +145,33 @@ def sets_before_numbers(root: Path) -> tuple[bool | None, str]:
 # Criterion 2
 
 
-def as_before(root: Path, commit: str, path: str, of_days) -> list[str]:
-    """The rows of the days as they stand now, with the columns the file had at
-    the commit, and only the filings it held then.
+def as_before(
+    root: Path, commit: str, path: str, of_days, filings: list[dict]
+) -> list[str]:
+    """The filings of the days as they stand now, with the columns the file
+    had at the commit, and only the filings it held then.
 
     Spec 011 added a column to the files of filings, and the 6-Ks and 10-Qs of
-    these days. Neither changes a row that was there.
+    these days. Neither changes a row that was there. The rows now are those
+    of the table filings (spec 014).
     """
     old = git(root, "show", f"{commit}:{path}").splitlines()
     header = old[0].split(",")
     held = {line.split(",")[1] for line in of_days(old[1:])}
-    with (root / path).open(newline="") as file:
-        rows = [row for row in csv.DictReader(file) if row["accession"] in held]
-    out = io.StringIO()
-    writer = csv.writer(out, lineterminator="\n")
-    for row in rows:
-        writer.writerow([row[column] for column in header])
-    return of_days(out.getvalue().splitlines())
+    rows = [row for row in filings if row["accession"] in held]
+    return of_days(csv_lines(rows, header))
 
 
-def sample_days_untouched(root: Path) -> tuple[bool | None, str]:
+def answers_as_before(root: Path, commit: str, answers: list[dict]) -> list[str]:
+    """The answers as they stand now, as lines with the columns their file had
+    at the commit."""
+    header = git(root, "show", f"{commit}:{ANSWERS}").splitlines()[0].split(",")
+    return csv_lines(answers, header)
+
+
+def sample_days_untouched(
+    root: Path, filings: list[dict], answers: list[dict]
+) -> tuple[bool | None, str]:
     """No row of the four days of the sample changed in the filings or the answers."""
     if not history_is_here(root):
         return None, "the history of git is not here"
@@ -156,10 +191,11 @@ def sample_days_untouched(root: Path) -> tuple[bool | None, str]:
         BEFORE_PACKAGE,
         FILINGS,
         lambda lines: [line for line in lines if line.startswith(SAMPLE_DAYS)],
+        filings,
     )
     if filings_now != of_sample:
         problems.append("a filing of these days changed")
-    answers_now = csv_rows((root / ANSWERS).read_text())
+    answers_now = answers_as_before(root, BEFORE_PACKAGE, answers)
     if [
         line for line in answers_now if line.startswith(accessions)
     ] != answers_of_sample:
@@ -243,30 +279,42 @@ def quotes_passed_the_check(
     return result(problems, detail)
 
 
-def log_holds_no_quote(log_text: str, quotes: list[str]) -> tuple[bool, str]:
-    """The log of the check has its columns and holds none of the stored quotes."""
-    problems = []
-    if log_text and log_text.splitlines()[0].split(",") != LOG_COLUMNS:
-        problems.append("the columns are not the ones of the check")
-    held = sum(quote in log_text for quote in quotes)
-    if held:
-        problems.append(f"{held} stored quotes stand in the log")
+def log_holds_no_quote(log: list[dict], quotes: list[str]) -> tuple[bool, str]:
+    """The log of the check holds none of the stored quotes.
+
+    The log is a table, so its columns are those of the migration, and a
+    test compares them with the check's (spec 014).
+    """
+    values = [value for row in log for value in row.values() if value]
+    held = sum(any(quote in value for value in values) for quote in quotes)
+    problems = [f"{held} stored quotes stand in the log"] if held else []
     return result(problems, f"{len(quotes)} stored quotes looked for")
 
 
 # Criterion 7
 
 
-def numbers_are_the_report(root: Path) -> tuple[bool, str]:
-    """docs/name-check-numbers.md is what the program writes from the files."""
+def numbers_are_the_report(store) -> tuple[bool, str]:
+    """docs/name-check-numbers.md is what the program writes from the data."""
     path = names_measure.NUMBERS_PATH
     if not path.exists():
         return False, f"{path.name} does not exist yet"
-    same = path.read_text() == names_measure.build_report()
+    same = path.read_text() == names_measure.build_report(store)
     return same, "as the program writes it" if same else "differs from the program"
 
 
 # Criterion 10
+
+
+def holds(root: Path, commit: str, path: str) -> bool:
+    """True if the tree of the commit holds the file."""
+    found = subprocess.run(
+        ["git", "cat-file", "-e", f"{commit}:{path}"],
+        cwd=root,
+        capture_output=True,
+        check=False,
+    )
+    return found.returncode == 0
 
 
 def run_commits(root: Path) -> tuple[bool | None, str]:
@@ -280,7 +328,14 @@ def run_commits(root: Path) -> tuple[bool | None, str]:
             continue
         count += 1
         changed = git(root, "show", "--name-only", "--format=", commit).split("\n")
-        other = [path for path in changed if path and not may_be_committed(path)]
+        before_014 = not holds(root, commit, COPY_OF_THE_LOG)
+        other = [
+            path
+            for path in changed
+            if path
+            and not may_be_committed(path)
+            and not (before_014 and path.startswith(FOLDERS_BEFORE_014))
+        ]
         if other:
             problems.append(f"{commit[:7]} changed {', '.join(other)}")
         if not (author.endswith(NO_REPLY) and committer.endswith(NO_REPLY)):
@@ -292,7 +347,7 @@ def run_commits(root: Path) -> tuple[bool | None, str]:
 
 
 def rehearsal_complete(
-    filings: list[dict], answers: list[dict], pending: list[Path]
+    filings: list[dict], answers: list[dict], pending: list[dict]
 ) -> tuple[bool, str]:
     """Every filing of the days of the rehearsal is fetched and has an answer.
 
@@ -357,21 +412,37 @@ def seconds_between_requests(request_log: list[dict]) -> tuple[bool, str]:
 
 
 def main() -> int:
-    filings = read_rows(ROOT / FILINGS)
-    answers = read_rows(ROOT / ANSWERS)
-    answer_runs = read_rows(EXTRACTION_DATA_FOLDER / RUN_LOG_NAME)
-    request_log = request_log_rows(COLLECTOR_DATA_FOLDER)
-    request_log += request_log_rows(EXTRACTION_DATA_FOLDER)
-    check_log = EXTRACTION_DATA_FOLDER / LOG_NAME
-    measurement_set = read_rows(EXTRACTION_DATA_FOLDER / "answers-measurement-set.csv")
-    quotes = [row["quote"] for row in answers + measurement_set if row["quote"]]
-    pending = sorted(EXTRACTION_DATA_FOLDER.glob("pending-*.json"))
+    try:
+        results = checked(open_store())
+    except StoreError as problem:
+        print(f"database: {problem} ... FAILED")
+        return 1
+    for name, (ok, detail) in results:
+        print(f"{name}: {detail} ... {ending(ok)}")
+    return exit_code(results)
 
-    results = [
+
+def checked(store) -> list[tuple[str, tuple[bool | None, str]]]:
+    filings = store.rows("filings")
+    answers = store.rows("answers")
+    answer_runs = store.rows("answer_runs")
+    request_log = requests_of(store, LOGGED_PROGRAMS)
+    check_log = store.rows("name_checks")
+    measurement_set = read_rows(EXTRACTION_DATA_FOLDER / MEASUREMENT_SET_NAME)
+    quotes = [row["quote"] for row in answers + measurement_set if row["quote"]]
+    pending = store.rows("pending_batches")
+
+    return [
         ("1 the thresholds as approved", spec_unchanged(ROOT)),
         ("1 the test sets before the first number", sets_before_numbers(ROOT)),
-        ("2 the days of the sample of package 007", sample_days_untouched(ROOT)),
-        ("2 the days each run looked at", windows_as_decided(read_rows(RUN_LOG_PATH))),
+        (
+            "2 the days of the sample of package 007",
+            sample_days_untouched(ROOT, filings, answers),
+        ),
+        (
+            "2 the days each run looked at",
+            windows_as_decided(store.rows("daily_runs")),
+        ),
         ("4 no address twice in a run", repeated_addresses(request_log)),
         (
             "4 the answer program in the rehearsal",
@@ -379,22 +450,14 @@ def main() -> int:
         ),
         (
             "6 every stored quote passed the check for names",
-            quotes_passed_the_check(answers, later_days(filings), read_rows(check_log)),
+            quotes_passed_the_check(answers, later_days(filings), check_log),
         ),
-        (
-            "6 the log of the check",
-            log_holds_no_quote(
-                check_log.read_text() if check_log.exists() else "", quotes
-            ),
-        ),
-        ("7 the numbers of T11", numbers_are_the_report(ROOT)),
+        ("6 the log of the check", log_holds_no_quote(check_log, quotes)),
+        ("7 the numbers of T11", numbers_are_the_report(store)),
         ("10 the commits of the daily run", run_commits(ROOT)),
         ("14 the rehearsal", rehearsal_complete(filings, answers, pending)),
         ("14 one second between requests", seconds_between_requests(request_log)),
     ]
-    for name, (ok, detail) in results:
-        print(f"{name}: {detail} ... {ending(ok)}")
-    return exit_code(results)
 
 
 if __name__ == "__main__":

@@ -1,6 +1,6 @@
 # 011 More sources
 
-Status: approved by Q on 2026-12-13
+Status: done, criterion 10 not met: the package cost 4.58 of its 4 dollars, mostly for the fields of two very long 6-Ks
 
 ## Goal
 

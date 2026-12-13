@@ -3,7 +3,7 @@
 import json
 from decimal import Decimal
 
-from collector.files import read_rows, write_rows
+from database.store import FolderStore
 from deals import check
 from deals.companies import (
     add_names,
@@ -13,7 +13,7 @@ from deals.companies import (
     sec_list,
 )
 from deals.files import BY_CLAUDE, BY_INDEX, BY_NAME, BY_SEC_LIST
-from deals.group import Folders, assign, same_deal, update
+from deals.group import assign, same_deal, update
 from extraction.files import checksum
 
 
@@ -203,19 +203,29 @@ def test_a_deal_keeps_its_number_and_a_row_keeps_its_deal():
     assert assign([first, second], {"1": "1", "2": "2"}) == {"1": "1", "2": "2"}
 
 
-# A run on files
+# A run on tables
 
 
-def write_folders(tmp_path):
-    folders = Folders(
-        deals=tmp_path / "deals",
-        collector=tmp_path / "collector",
-        extraction=tmp_path / "extraction",
-        fields=tmp_path / "fields",
-        instructions=tmp_path / "instructions.md",
-        earlier_deals=tmp_path / "earlier.csv",
-    )
-    folders.instructions.write_text("the rule")
+class World:
+    """The tables of a test as a folder of CSV files, and the instructions."""
+
+    def __init__(self, tmp_path):
+        self.store = FolderStore(tmp_path / "database")
+        self.instructions = tmp_path / "instructions.md"
+
+    def update(self, load_sec_list):
+        return update(self.store, load_sec_list, self.instructions)
+
+    def rows(self, name):
+        return self.store.rows(name)
+
+    def change(self, name, rows):
+        self.store.replace({name: rows})
+
+
+def write_world(tmp_path):
+    world = World(tmp_path)
+    world.instructions.write_text("the rule")
     instructions = checksum("the rule")
     filings = [
         ("a1", "2026-12-07", "11", "Filer One Inc."),
@@ -223,11 +233,9 @@ def write_folders(tmp_path):
         ("a3", "2026-12-08", "22", "Filer Two Corp"),
         ("a4", "2026-12-09", "22", "Filer Two Corp"),
     ]
-    write_rows(
-        [{"day": d, "accession": a, "cik": c, "company": n} for a, d, c, n in filings],
-        folders.collector / "filings-2026-12.csv",
-        ["day", "accession", "cik", "company"],
-    )
+    filing_rows = [
+        {"day": d, "accession": a, "cik": c, "company": n} for a, d, c, n in filings
+    ]
     answers = [
         {
             "accession": a,
@@ -240,102 +248,96 @@ def write_folders(tmp_path):
         }
         for a, *_ in filings
     ]
-    write_rows(
-        answers,
-        folders.extraction / "answers-2026-12.csv",
-        list(answers[0]),
-    )
     fields = [
         ("a1", "Partner Ltd", "exact", "1000"),
         ("a2", "Partner Limited", "", ""),
         ("a3", "a customer", "exact", "5"),
     ]
-    write_rows(
-        [
-            {
-                "accession": a,
-                "state": "answered",
-                "other_party": p,
-                "amount_stated": s,
-                "amount": m,
-                "amount_unit": "USD" if m else "",
-            }
-            for a, p, s, m in fields
-        ],
-        folders.fields / "fields-2026-12.csv",
-        ["accession", "state", "other_party", "amount_stated", "amount", "amount_unit"],
+    world.store.replace(
+        {
+            "filings": filing_rows,
+            "answers": answers,
+            "fields": [
+                {
+                    "accession": a,
+                    "state": "answered",
+                    "other_party": p,
+                    "amount_stated": s,
+                    "amount": m,
+                    "amount_unit": "USD" if m else "",
+                }
+                for a, p, s, m in fields
+            ],
+            "earlier_deals": [
+                {
+                    "deal": "e1",
+                    "provider": "Partner Ltd",
+                    "buyer": "Various",
+                    "financiers": "",
+                }
+            ],
+            "earlier_names": [
+                {"value": "Partner Ltd", "names": "Partner Ltd"},
+                {"value": "Various", "names": "unnamed"},
+            ],
+        }
     )
-    write_rows(
-        [{"provider": "Partner Ltd", "buyer": "Various", "financiers": ""}],
-        folders.earlier_deals,
-        ["provider", "buyer", "financiers"],
-    )
-    write_rows(
-        [
-            {"value": "Partner Ltd", "names": "Partner Ltd"},
-            {"value": "Various", "names": "unnamed"},
-        ],
-        folders.deals / "earlier-names.csv",
-        ["value", "names"],
-    )
-    return folders
+    return world
+
+
+def a4_found(world):
+    """a4's quote is found now, so it is a row of the page."""
+    answers = world.rows("answers")
+    answers[3]["quote_check"] = "found"
+    world.change("answers", answers)
 
 
 def test_a_run_puts_the_rows_into_deals_and_a_second_run_changes_nothing(tmp_path):
-    folders = write_folders(tmp_path)
-    done = update(folders, empty_list)
+    world = write_world(tmp_path)
+    done = world.update(empty_list)
     assert done == {"new_deals": 2, "joined_deals": 0}
-    filings = read_rows(folders.deals / "deal-filings.csv")
+    filings = world.rows("deal_filings")
     assert [(row["accession"], row["deal"]) for row in filings] == [
         ("a1", "a1"),
         ("a2", "a1"),
         ("a3", "a3"),
     ]
-    deals = read_rows(folders.deals / "deals.csv")
+    deals = world.rows("deals")
     assert [(d["deal"], d["companies"], d["filings"]) for d in deals] == [
         ("a1", "Filer One Inc. and Partner Ltd", "2"),
         ("a3", "Filer Two Corp and a customer", "1"),
     ]
-    files = {path.name: path.read_bytes() for path in sorted(folders.deals.iterdir())}
-    assert update(folders, no_list) == {"new_deals": 0, "joined_deals": 0}
-    assert {
-        path.name: path.read_bytes() for path in sorted(folders.deals.iterdir())
-    } == files
+    folder = tmp_path / "database"
+    files = {path.name: path.read_bytes() for path in sorted(folder.iterdir())}
+    assert world.update(no_list) == {"new_deals": 0, "joined_deals": 0}
+    assert {path.name: path.read_bytes() for path in sorted(folder.iterdir())} == files
 
 
 def test_a_new_filing_joins_its_deal_and_the_run_counts_it(tmp_path):
-    folders = write_folders(tmp_path)
-    update(folders, empty_list)
-    fields_path = folders.fields / "fields-2026-12.csv"
-    fields = read_rows(fields_path)
-    fields.append(fields[2] | {"accession": "a4"})
-    write_rows(fields, fields_path, list(fields[0]))
-    path = folders.extraction / "answers-2026-12.csv"
-    answers = read_rows(path)
-    answers[3]["quote_check"] = "found"
-    write_rows(answers, path, list(answers[0]))
+    world = write_world(tmp_path)
+    world.update(empty_list)
+    fields = world.rows("fields")
+    world.change("fields", [*fields, fields[2] | {"accession": "a4"}])
+    a4_found(world)
     # The same filer, a party not named and the same amount: the deal of a3
-    assert update(folders, no_list) == {"new_deals": 0, "joined_deals": 1}
-    filings = read_rows(folders.deals / "deal-filings.csv")
+    assert world.update(no_list) == {"new_deals": 0, "joined_deals": 1}
+    filings = world.rows("deal_filings")
     assert filings[-1]["deal"] == "a3"
 
 
 def test_a_filing_without_fields_stays_a_deal_of_its_own(tmp_path):
-    folders = write_folders(tmp_path)
-    update(folders, empty_list)
-    path = folders.extraction / "answers-2026-12.csv"
-    answers = read_rows(path)
-    answers[3]["quote_check"] = "found"
-    write_rows(answers, path, list(answers[0]))
-    assert update(folders, no_list) == {"new_deals": 1, "joined_deals": 0}
+    world = write_world(tmp_path)
+    world.update(empty_list)
+    a4_found(world)
+    assert world.update(no_list) == {"new_deals": 1, "joined_deals": 0}
 
 
 # The check of the package (deals.check)
 
 
-def test_the_check_passes_on_the_files_a_run_wrote(tmp_path):
-    folders = write_folders(tmp_path)
-    update(folders, empty_list)
+def test_the_check_passes_on_the_tables_a_run_wrote(tmp_path):
+    world = write_world(tmp_path)
+    world.update(empty_list)
 
     for criterion in (
         check.criterion_1,
@@ -343,72 +345,76 @@ def test_the_check_passes_on_the_files_a_run_wrote(tmp_path):
         check.criterion_3,
         check.criterion_4,
     ):
-        ok, detail = criterion(folders)
+        ok, detail = criterion(world.store, world.instructions)
         assert ok, detail
-    assert check.names_from_sources(folders) == []
+    assert check.names_from_sources(world.store) == []
+
+
+def test_the_check_finds_a_second_run_that_changes_a_table(tmp_path):
+    world = write_world(tmp_path)
+    world.update(empty_list)
+    a4_found(world)
+
+    ok, detail = check.criterion_4(world.store, world.instructions)
+
+    assert not ok and "the table deal_filings changed" in detail
 
 
 def test_the_check_finds_a_row_of_the_page_without_a_deal(tmp_path):
-    folders = write_folders(tmp_path)
-    update(folders, empty_list)
-    path = folders.extraction / "answers-2026-12.csv"
-    answers = read_rows(path)
-    answers[3]["quote_check"] = "found"
-    write_rows(answers, path, list(answers[0]))
+    world = write_world(tmp_path)
+    world.update(empty_list)
+    a4_found(world)
 
-    ok, detail = check.criterion_1(folders)
+    ok, detail = check.criterion_1(world.store, world.instructions)
 
     assert not ok and "1 rows have no deal: a4" in detail
 
 
 def test_the_check_finds_a_key_for_a_party_not_named(tmp_path):
-    folders = write_folders(tmp_path)
-    update(folders, empty_list)
-    path = folders.deals / "companies.csv"
-    companies = read_rows(path)
+    world = write_world(tmp_path)
+    world.update(empty_list)
+    companies = world.rows("companies")
     companies.append({"name": "a customer", "key": "name-a-customer", "shown": "x"})
-    write_rows(companies, path, ["name", "key", "shown", "by"])
+    world.change("companies", companies)
 
-    ok, detail = check.criterion_2(folders)
+    ok, detail = check.criterion_2(world.store, world.instructions)
 
     assert not ok and "an unnamed party or a private person has a key" in detail
     # Nor does the name come from a filing, the fields or an earlier list
-    assert check.names_from_sources(folders) == []
+    assert check.names_from_sources(world.store) == []
 
 
 def test_the_check_finds_a_name_from_no_known_source(tmp_path):
-    folders = write_folders(tmp_path)
-    update(folders, empty_list)
-    path = folders.deals / "companies.csv"
-    companies = read_rows(path)
+    world = write_world(tmp_path)
+    world.update(empty_list)
+    companies = world.rows("companies")
     companies.append({"name": "Someone Else", "key": "name-someone-else"})
-    write_rows(companies, path, ["name", "key", "shown", "by"])
+    world.change("companies", companies)
 
-    assert check.names_from_sources(folders) == ["Someone Else"]
+    assert check.names_from_sources(world.store) == ["Someone Else"]
 
 
 def test_the_check_finds_deals_that_differ_from_the_deals_made_once_more(tmp_path):
-    folders = write_folders(tmp_path)
-    update(folders, empty_list)
-    path = folders.deals / "deal-filings.csv"
-    filings = read_rows(path)
+    world = write_world(tmp_path)
+    world.update(empty_list)
+    filings = world.rows("deal_filings")
     filings[1]["deal"] = "a2"
-    write_rows(filings, path, list(filings[0]))
+    world.change("deal_filings", filings)
 
-    ok, detail = check.criterion_3(folders)
+    ok, detail = check.criterion_3(world.store, world.instructions)
 
     assert not ok and "differ from the deals made once more" in detail
 
 
 def test_the_check_wants_each_deal_of_several_filings_in_the_results(tmp_path):
-    folders = write_folders(tmp_path)
-    update(folders, empty_list)
+    world = write_world(tmp_path)
+    world.update(empty_list)
     results = tmp_path / "deals.md"
     results.write_text("\n".join(check.READING_HEADINGS))
 
-    ok, detail = check.criterion_5(folders, results)
+    ok, detail = check.criterion_5(world.store, results)
     assert not ok and "1 deals with more than one filing are not named" in detail
 
     results.write_text("\n".join(check.READING_HEADINGS) + "\nDeal a1: right")
-    ok, detail = check.criterion_5(folders, results)
+    ok, detail = check.criterion_5(world.store, results)
     assert ok, detail

@@ -1,14 +1,15 @@
 """Tests for package 005: the page, and for what package 007 added to it.
 
-None of them sends a request. Two tests read the data files of this
-repository, as the build and the check do: the last test of the build and
-the last test of the check.
+None of them sends a request. Two tests read the copy of the tables in
+data/, where the build and the check read the database: the last test of the
+build and the last test of the check.
 """
 
 from collections import Counter
 from pathlib import Path
 
 import pytest
+from test_extraction import COPY, database
 
 from extraction.files import ANSWER_COLUMNS, write_rows
 from fresh_sample.files import LABEL_COLUMNS, SAMPLE_COLUMNS
@@ -112,11 +113,10 @@ def test_only_the_answers_of_the_model_with_the_instructions_are_read(tmp_path):
         answer("b", "yes") | {"model": "haiku", "instructions": "before"},
         answer("c", "yes") | {"model": "sonnet", "instructions": "now"},
     ]
-    write_rows(rows, tmp_path / "answers-2026-12.csv", ANSWER_COLUMNS)
-    measured = [answer("d", "yes") | {"model": "haiku", "instructions": "now"}]
-    write_rows(measured, tmp_path / "answers-measurement-set.csv", ANSWER_COLUMNS)
+    store = database(tmp_path)
+    store.replace({"answers": rows})
 
-    answers = build.read_answers("haiku", "now", tmp_path)
+    answers = build.read_answers(store, "haiku", "now")
     assert [row["accession"] for row in answers] == ["a"]
 
 
@@ -303,8 +303,19 @@ def test_a_page_without_rows_says_so():
 
 
 def test_the_committed_page_is_what_the_build_writes():
-    """Criterion 1: the checks on every push fail when the page was not built again."""
-    assert build.PAGE_PATH.read_text() == build.build_page()
+    """Criterion 1: the checks on every push fail when the page was not built again.
+
+    Spec 014: the build reads the copy of the tables in data/ alone, without a
+    key, and writes the committed pages.
+    """
+    pages = build.built_pages(COPY)
+    assert [path.name for path, _ in pages] == [
+        "index.html",
+        "privacy.html",
+        "earlier.html",
+    ]
+    for path, page in pages:
+        assert path.read_text() == page, path.name
     assert build.PRIVACY_PATH.read_text() == privacy.privacy_page()
 
 
@@ -566,7 +577,9 @@ def test_the_check_finds_a_missing_part_of_the_text_or_a_link():
     assert not ok and "the link 'Privacy' to privacy.html" in detail
 
 
-def test_the_committed_page_passes_every_check(capsys):
+def test_the_committed_page_passes_every_check(capsys, monkeypatch):
+    # The check reads the database. Here it reads the copy of its tables
+    monkeypatch.setattr(check, "open_store", lambda: COPY)
     assert check.main() == 0
     lines = capsys.readouterr().out.splitlines()
     numbers = set("23456789") | {"007-8", "009-8", "009-11", "010-6", "011-8", "012-6"}

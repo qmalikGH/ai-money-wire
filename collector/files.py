@@ -1,31 +1,29 @@
-"""Where the Collector keeps its files, and how it reads and writes them.
+"""What the Collector stores, and the helpers for CSV files.
 
-Everything it stores stays in collector/data:
+Since spec 014 the Collector stores in the database (database/store.py):
 
-- filings-YYYY-MM.csv: one file per month, one row per filing
-- runs.csv: the run log, one row per run
-- listed-days.csv: each day the Collector listed, with the forms it listed
-  (spec 011)
-- requests-YYYY-MM.csv: the request log, one row per request to the SEC,
-  one file per month since spec 008
+- the table filings: one row per filing
+- the table collector_runs: the run log, one row per run
+- the table listed_days: each day the Collector listed, with the forms it
+  listed (spec 011)
+- the table sec_requests: one row per request to the SEC, of every program
+  that works with the database
 
 The fetched filings go to collector/cache, which git ignores (spec 003,
-"What happens to the full text of the filings").
+"What happens to the full text of the filings"). read_rows, write_rows and
+append_row read and write the CSV files that stay files: the closed
+measurements of packages 001 to 013.
 """
 
 import csv
 import json
-from datetime import UTC, datetime
 from pathlib import Path
 
 from source_check.sec_client import SecClient
 from source_check.text import Document
 
 FOLDER = Path(__file__).parent
-DATA_FOLDER = FOLDER / "data"
 CACHE_FOLDER = FOLDER / "cache"
-
-RUN_LOG_NAME = "runs.csv"
 
 FILING_COLUMNS = [
     "day",
@@ -60,51 +58,29 @@ NOTHING_KEPT = "nothing kept"
 NO_PARAGRAPH = "the filter kept no paragraph"
 
 RUN_COLUMNS = ["run", "day", "listed", "fetched", "failed", "requests", "note"]
-LISTED_DAYS_NAME = "listed-days.csv"
-LISTED_DAYS_COLUMNS = ["day", "forms"]
 
 
-def sec_client(program: str, contact_string: str) -> SecClient:
-    """A client that logs to the Collector's request log and caches in its cache."""
-    return SecClient(
-        program,
-        contact_string,
-        log_path=request_log_path(DATA_FOLDER),
-        cache_folder=CACHE_FOLDER,
-    )
+def sec_client(program: str, contact_string: str, store) -> SecClient:
+    """A client that logs into the store's table sec_requests and caches in the Collector's cache."""
+    return SecClient(program, contact_string, cache_folder=CACHE_FOLDER, store=store)
 
 
-def request_log_path(data_folder: Path, now: datetime | None = None) -> Path:
-    """The request log of the month that is running, for example requests-2026-12.csv."""
-    now = now or datetime.now(UTC)
-    return Path(data_folder) / f"requests-{now:%Y-%m}.csv"
+def filings_of_day(day: str, store) -> list[dict]:
+    """The stored filings of one day."""
+    return [row for row in store.rows("filings") if row["day"] == day]
 
 
-def request_log_rows(data_folder: Path) -> list[dict]:
-    """Every row of the request logs of a data folder, the oldest month first."""
-    rows = []
-    for path in sorted(Path(data_folder).glob("requests-*.csv")):
-        rows += read_rows(path)
-    return rows
-
-
-def month_path(day: str, data_folder: Path = DATA_FOLDER) -> Path:
-    """The file of the month a day belongs to, for example filings-2026-12.csv."""
-    return Path(data_folder) / f"filings-{day[:7]}.csv"
-
-
-def listed_forms(day: str, data_folder: Path = DATA_FOLDER) -> str:
+def listed_forms(day: str, store) -> str:
     """The forms the day was last listed with, for example "8-K 8-K/A 6-K", or ""."""
-    rows = read_rows(Path(data_folder) / LISTED_DAYS_NAME)
+    rows = store.rows("listed_days")
     return next((row["forms"] for row in rows if row["day"] == day), "")
 
 
-def note_listed(day: str, data_folder: Path = DATA_FOLDER) -> None:
+def note_listed(day: str, store) -> None:
     """Notes that the day was listed with the forms the Collector lists now."""
-    path = Path(data_folder) / LISTED_DAYS_NAME
-    rows = [row for row in read_rows(path) if row["day"] != day]
+    rows = [row for row in store.rows("listed_days") if row["day"] != day]
     rows.append({"day": day, "forms": " ".join(FORMS)})
-    write_rows(sorted(rows, key=lambda row: row["day"]), path, LISTED_DAYS_COLUMNS)
+    store.replace({"listed_days": rows})
 
 
 def text_folder(cache_folder: Path) -> Path:

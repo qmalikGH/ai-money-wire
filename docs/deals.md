@@ -8,12 +8,12 @@ State on 2026-12-13: the 54 rows of the page make 52 deals. Two deals stand in t
 
 | Question | Answer | From |
 |---|---|---|
-| How many deals | 52, from the 54 rows of the page | `deals/data/deals.csv`, `deals/data/deal-filings.csv` |
-| How many with more than one filing | 2: Applied Digital's offering of 1.49 billion dollars, and Planet Labs' contract with a European defence customer | the same files |
+| How many deals | 52, from the 54 rows of the page | the tables `deals` and `deal_filings`, copied in `data/` (until spec 014 the files of `deals/data/`) |
+| How many with more than one filing | 2: Applied Digital's offering of 1.49 billion dollars, and Planet Labs' contract with a European defence customer | the same tables |
 | Wrong merges | None | Claude's reading below |
 | Missing merges | None | Claude's reading below |
-| How many companies | 170 names under 162 keys. 98 keys are the SEC's number of the company | `deals/data/companies.csv` |
-| What it cost | 0 dollars for the model, 1 request to the SEC | `deals/data/requests.csv` |
+| How many companies | 170 names under 162 keys. 98 keys are the SEC's number of the company | the table `companies`, copied in `data/companies.csv` |
+| What it cost | 0 dollars for the model, 1 request to the SEC | the table `sec_requests`, the runs named `deals-` |
 
 ## A correction to the context of the spec
 
@@ -41,7 +41,7 @@ Each name gets the key of its company (spec 012, "Where a key comes from"):
 
 The key from the SEC is the company's number there, the CIK, for example `cik-1018724` for Amazon. A key from the name is the name without its legal form, for example `name-openai`.
 
-A program cannot know that "Amazon Web Services, Inc." is part of Amazon, or that "Google" is Alphabet. Claude read every name that occurs and put 29 of them under their group (spec 012, "What one company is"). These rows say "Claude" in the column `by` of `deals/data/companies.csv`:
+A program cannot know that "Amazon Web Services, Inc." is part of Amazon, or that "Google" is Alphabet. Claude read every name that occurs and put 29 of them under their group (spec 012, "What one company is"). These rows say "Claude" in the column `by` of the table `companies`:
 
 | Names | Key | Shown as |
 |---|---|---|
@@ -58,7 +58,7 @@ A program cannot know that "Amazon Web Services, Inc." is part of Amazon, or tha
 | Together AI, Together Computer, Inc. | name-together-ai | Together AI |
 | Tencent Cloud | name-tencent | Tencent |
 
-The earlier deals name companies in the words of their lists, sometimes two in one value, for example "Meta / Blue Owl (Hyperion JV)". Claude read each of the 72 values that occur and wrote the companies it names into `deals/data/earlier-names.csv`. Seven values name no company, for example a description of a group of lenders. They get no key.
+The earlier deals name companies in the words of their lists, sometimes two in one value, for example "Meta / Blue Owl (Hyperion JV)". Claude read each of the 72 values that occur and wrote the companies it names into the table `earlier_names` (a file until spec 014). Seven values name no company, for example a description of a group of lenders. They get no key.
 
 A party that is not named ("not stated", "a European defense and intelligence customer", "certain institutional investors") gets no key, and a private person stays "an individual". 8 other parties of the rows are such parties.
 
@@ -113,7 +113,7 @@ The table "Deals in filings labelled "yes" or "borderline"" has a row for each d
 
 ## The daily run
 
-After it has asked for the fields of the new rows, the daily run puts them into deals, without the model (`daily/run.py`). A name the file of names does not hold may need the SEC's list of companies: one request, only in a run that meets such a name. The run's log, `daily/data/runs.csv`, says in `new_deals` and `joined_deals` how many deals are new and how many got a new filing. A second run right after it changes nothing.
+After it has asked for the fields of the new rows, the daily run puts them into deals, without the model (`daily/run.py`). A name the file of names does not hold may need the SEC's list of companies: one request, only in a run that meets such a name. The run's log, the table `daily_runs`, says in `new_deals` and `joined_deals` how many deals are new and how many got a new filing. A second run right after it changes nothing.
 
 If the SEC refused a request earlier in the run, the run asks for no list. If a new name then needs it, or the SEC refuses the list, nothing about deals changes in this run: the new rows wait, and the page shows each of them as a deal of its own, named by its company. The note of the run says so, and the next run puts them into their deals.
 

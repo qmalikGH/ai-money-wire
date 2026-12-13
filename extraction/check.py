@@ -1,10 +1,12 @@
-"""Tests the files of spec 004 against its criteria 2, 3, 4, 5, 6 and 8.
+"""Tests the data of spec 004 against its criteria 2, 3, 4, 5, 6 and 8.
 
 Usage:
     python -m extraction.check
 
 Prints one line per rule, ending in "ok", "FAILED" or "not checked". The exit
-code is 1 if any rule failed. Needs no network and no key.
+code is 1 if any rule failed. Needs no network to the SEC and no key for
+the model. It reads the answers of the filing days, the filings and the logs
+from the database (spec 014), and the measurement set from its files.
 
 Criterion 5 also says that each quote names a document of the cut, and that
 its mark "found" or "not found" is right. The answer program checks that when
@@ -27,16 +29,15 @@ from pathlib import Path
 
 from collector.check import seconds_within_runs
 from collector.files import CACHE_FOLDER as COLLECTOR_CACHE_FOLDER
-from collector.files import DATA_FOLDER as COLLECTOR_DATA_FOLDER
+from database.store import StoreError, open_store
 from extraction.answer import cut_in_a_cache
 from extraction.files import (
     CACHE_FOLDER,
     DATA_FOLDER,
     INSTRUCTIONS_PATH,
-    RUN_LOG_NAME,
+    MEASUREMENT_SET_NAME,
     read_prices,
     read_rows,
-    request_log_rows,
 )
 from extraction.report import (
     chosen_model,
@@ -46,6 +47,7 @@ from extraction.report import (
 from labelled_set.quotes import MAX_QUOTE_WORDS
 from source_check.check import EMAIL, PHONE, repeated_addresses, requests_per_run
 from source_check.quotes import quote_is_in
+from source_check.sec_client import requests_of
 
 ROOT = Path(__file__).parent.parent
 SPEC_PATH = ROOT / "specs" / "004-extraction.md"
@@ -112,13 +114,14 @@ def models_to_measure(results: dict[str, dict]) -> list[str]:
     return ["haiku", "sonnet", "opus"]
 
 
-def waiting_filings(filings: list[dict], note_names: list[str]) -> set[str]:
+def waiting_filings(filings: list[dict], notes: list[dict]) -> set[str]:
     """The fetched filings of every day for which a batch is noted as sent.
 
-    The name of a note ends in its day, for example "pending-haiku-2026-12-10".
-    Such a day is not complete yet: a filing of it may have no answer.
+    A note names its filings, for a filing day the day, for example
+    "2026-12-10". Such a day is not complete yet: a filing of it may have no
+    answer.
     """
-    days = {name[-10:] for name in note_names}
+    days = {note["filings"] for note in notes}
     return {
         row["accession"]
         for row in filings
@@ -337,11 +340,24 @@ def exit_code(results: list[tuple[str, tuple[bool | None, str]]]) -> int:
 
 
 def main() -> int:
+    try:
+        results = checked(open_store())
+    except StoreError as problem:
+        print(f"database: {problem} ... FAILED")
+        return 1
+    for name, (ok, detail) in results:
+        print(f"{name}: {detail} ... {ending(ok)}")
+    return exit_code(results)
+
+
+def checked(store) -> list[tuple[str, tuple[bool | None, str]]]:
     instructions = INSTRUCTIONS_PATH.read_text()
     measurement = read_measurement()
     model_result = model_results(measurement, read_prices())
+    # The answers of the measurement set and those of the filing days
     files = {
-        path.name: read_rows(path) for path in sorted(DATA_FOLDER.glob("answers-*.csv"))
+        MEASUREMENT_SET_NAME: read_rows(DATA_FOLDER / MEASUREMENT_SET_NAME),
+        "the table answers": store.rows("answers"),
     }
     results = [
         ("2 the rule", rule_in_instructions(instructions, RULE_PATH.read_text())),
@@ -369,22 +385,16 @@ def main() -> int:
     # Every filing day the Collector stored, not only the four of spec 004
     of_days = [
         row
-        for path in sorted(DATA_FOLDER.glob("answers-????-??.csv"))
-        for row in read_rows(path)
+        for row in files["the table answers"]
         if row["instructions"] == measurement["instructions"]
     ]
     chosen = chosen_model(model_result)
     if chosen:
-        filings = [
-            row
-            for path in sorted(COLLECTOR_DATA_FOLDER.glob("filings-*.csv"))
-            for row in read_rows(path)
-        ]
+        filings = store.rows("filings")
         accessions = [row["accession"] for row in filings if row["status"] == "fetched"]
-        # A batch that was sent and not answered yet is noted in the data
-        # folder. The filings of its day may have no answer yet.
-        notes = [path.stem for path in sorted(DATA_FOLDER.glob("pending-*.json"))]
-        waiting = waiting_filings(filings, notes)
+        # A batch that was sent and not answered yet is noted in the table
+        # pending_batches. The filings of its day may have no answer yet.
+        waiting = waiting_filings(filings, store.rows("pending_batches"))
         results.append(
             (
                 "4 the filing days",
@@ -424,8 +434,9 @@ def main() -> int:
     )
     results.append(("6 no key for the API", no_api_keys(paths)))
 
-    request_log = request_log_rows(DATA_FOLDER)
-    runs = read_rows(DATA_FOLDER / RUN_LOG_NAME)
+    # The requests of the answer program. The table holds those of every program
+    request_log = requests_of(store, ("answer",))
+    runs = store.rows("answer_runs")
     if request_log:
         results.append(("8 requests per run", requests_per_run(request_log)))
         results.append(("8 seconds between requests", seconds_within_runs(request_log)))
@@ -433,10 +444,7 @@ def main() -> int:
     else:
         results.append(("8 requests", (False, "the request log is missing")))
     results.append(("8 run log", run_log_matches(runs, request_log)))
-
-    for name, (ok, detail) in results:
-        print(f"{name}: {detail} ... {ending(ok)}")
-    return exit_code(results)
+    return results
 
 
 if __name__ == "__main__":

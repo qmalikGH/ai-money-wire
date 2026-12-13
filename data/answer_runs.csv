@@ -12,7 +12,7 @@ answer-20261212T210335Z,2026-12-08,haiku,230,229,1,0,2424989,14798,0.1574,the ne
 answer-20261212T211036Z,2026-12-09,haiku,200,200,0,0,3511140,8714,0.4687,all answered
 answer-20261212T211814Z,2026-12-10,haiku,218,218,0,0,2469255,10340,0.1676,all answered
 answer-20261212T212506Z,2026-12-11,haiku,206,206,0,0,1676871,7723,0.0858,all answered
-answer-20261212T213210Z,2026-12-08,haiku,230,0,1,0,0,0,0.0,the next run asks for the failed ones again
+answer-20261212T213210Z,2026-12-08,haiku,230,0,1,0,0,0,0,the next run asks for the failed ones again
 answer-20261213T110615Z,2026-12-08,haiku,230,1,0,1,768412,18,0.1921,all answered
 answer-20261213T124136Z,2026-12-01,haiku,388,170,2,0,2676020,11061,0.3199,the next run asks for the failed ones again
 answer-20261213T124628Z,2026-12-02,haiku,275,110,2,1,2103021,7235,0.2942,the next run asks for the failed ones again

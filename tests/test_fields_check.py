@@ -1,13 +1,15 @@
 """Tests for the check of package 009. They need no network."""
 
+import csv
+import io
+
+from test_extraction import COPY, database
 from test_fields_report import TEST, answer_row, failed_row, reference_row
 from test_page_history import commit, git, new_repository
 
-from collector.files import write_rows
 from extraction.files import RUN_COLUMNS
 from extraction.names import LOG_COLUMNS
 from fields import check, party_measure, report
-from fields.files import NAME_CHECK_LOG_NAME, RUN_LOG_NAME
 
 NOW = "the instructions now"
 
@@ -107,7 +109,7 @@ def test_without_the_history_the_lines_on_the_commits_are_not_checked(tmp_path):
         check.spec_unchanged(copy),
         check.before_the_first_request(copy, {"T1"}),
         check.party_sets_before_verdicts(copy),
-        check.earlier_rows_untouched(copy),
+        check.earlier_rows_untouched(copy, [], []),
     ):
         assert line == (None, "the history of git is not here")
 
@@ -148,9 +150,9 @@ def test_a_stored_value_that_the_document_does_not_allow_is_found():
 
 def test_a_failed_answer_holds_no_value():
     failed = failed_row(TEST[0], "haiku")
-    assert check.values_allowed([], {"fields-2026-12.csv": [failed]})[0]
+    assert check.values_allowed([], {"the table fields": [failed]})[0]
     failed["kind"] = "debt"
-    ok, detail = check.values_allowed([], {"fields-2026-12.csv": [failed]})
+    ok, detail = check.values_allowed([], {"the table fields": [failed]})
     assert not ok and "a failed answer with a value" in detail
 
 
@@ -344,6 +346,15 @@ ANSWERS_HEADER = "accession,model,label\n"
 LONG = check.READ_IN_PART_FILING
 
 
+def rows_of(text: str) -> list[dict]:
+    """The rows of a CSV text, as the store gives them."""
+    return list(csv.DictReader(io.StringIO(text)))
+
+
+def untouched(root, filings: str, answers: str):
+    return check.earlier_rows_untouched(root, rows_of(filings), rows_of(answers))
+
+
 def earlier_world(tmp_path):
     """The spec is approved over two filings of the earlier days, one of them too long."""
     root = new_repository(tmp_path / "repository")
@@ -358,27 +369,24 @@ def earlier_world(tmp_path):
 
 def test_a_later_day_and_the_filing_read_in_part_may_change(tmp_path):
     root, files = earlier_world(tmp_path)
-    ok, detail = check.earlier_rows_untouched(root)
+    ok, detail = untouched(root, files[check.FILINGS], files[check.ANSWERS])
     assert ok and detail.startswith("2 filings and 1 answers of 2026-12-01")
 
-    later = {
-        check.FILINGS: files[check.FILINGS] + "2026-12-14,B,8-K\n",
-        check.ANSWERS: ANSWERS_HEADER + f"A,haiku,no\n{LONG},haiku,no\nB,haiku,yes\n",
-    }
-    commit(root, "run: a new day, and the long filing in part", files=later)
-    assert check.earlier_rows_untouched(root)[0]
+    # The rows now come from the tables, which may have more columns
+    filings = "day,accession,form,main_characters\n2026-12-08,A,8-K,\n"
+    filings += f"2026-12-08,{LONG},8-K,\n2026-12-14,B,8-K,\n"
+    answers = ANSWERS_HEADER + f"A,haiku,no\n{LONG},haiku,no\nB,haiku,yes\n"
+    assert untouched(root, filings, answers)[0]
 
 
 def test_a_changed_answer_or_filing_of_an_earlier_day_is_found(tmp_path):
     root, files = earlier_world(tmp_path)
     changed = files[check.ANSWERS].replace("A,haiku,no", "A,haiku,yes")
-    commit(root, "another label", files={check.ANSWERS: changed})
-    ok, detail = check.earlier_rows_untouched(root)
+    ok, detail = untouched(root, files[check.FILINGS], changed)
     assert not ok and detail.endswith("an answer of these days changed")
 
     gone = files[check.FILINGS].replace("2026-12-08,A,8-K\n", "")
-    commit(root, "a filing less", files={check.FILINGS: gone})
-    assert "a filing of these days changed" in check.earlier_rows_untouched(root)[1]
+    assert "a filing of these days changed" in untouched(root, gone, changed)[1]
 
 
 # Criterion 13
@@ -390,22 +398,21 @@ def run_row(run: str, filings: str, cost: float) -> dict:
 
 
 def test_the_fields_of_the_page_count_in_the_month_and_not_in_the_package(tmp_path):
-    data, labels = tmp_path / "fields", tmp_path / "extraction"
+    store = database(tmp_path)
     runs = [
         run_row("fields.answer-20261213T100000Z", "sets-test", 4.5),
         run_row("daily-20261214T072300Z", "page", 0.25),
     ]
-    write_rows(runs, data / RUN_LOG_NAME, RUN_COLUMNS)
+    store.add("field_runs", runs)
     checks = [passed("P1") | {"run": "daily-20261214T072300Z", "cost": 0.05}]
-    write_rows(checks, data / NAME_CHECK_LOG_NAME, LOG_COLUMNS)
-    write_rows(
-        [run_row("answer-20261210T072300Z", "2026-12-09", 2.0)],
-        labels / RUN_LOG_NAME,
-        RUN_COLUMNS,
-    )
+    store.add("field_name_checks", checks)
+    store.add("answer_runs", [run_row("answer-20261210T072300Z", "2026-12-09", 2.0)])
 
-    assert check.package_within_budget(data) == (True, "4.50 of at most 13 dollars")
-    ok, detail = check.month_within_budget(data, labels)
+    assert check.package_within_budget(store, tmp_path / "fields") == (
+        True,
+        "4.50 of at most 13 dollars",
+    )
+    ok, detail = check.month_within_budget(store)
     assert ok and "2.00 dollars for the labels and 0.30 for the fields" in detail
 
 
@@ -414,8 +421,8 @@ def test_a_package_above_its_budget_fails(tmp_path):
         run_row("fields.answer-20261213T100000Z", "sets-test", 6.0),
         run_row("fields.second_reading-20261213T110000Z", "second-reading", 7.5),
     ]
-    write_rows(runs, tmp_path / RUN_LOG_NAME, RUN_COLUMNS)
-    assert check.package_within_budget(tmp_path) == (
+    database(tmp_path).add("field_runs", runs)
+    assert check.package_within_budget(database(tmp_path), tmp_path) == (
         False,
         "13.50 of at most 13 dollars",
     )
@@ -426,10 +433,14 @@ def test_a_package_above_its_budget_fails(tmp_path):
 # The stored files
 
 
-def test_no_line_of_the_check_fails_on_the_committed_files(capsys):
+def test_no_line_of_the_check_fails_on_the_committed_files(capsys, monkeypatch):
     """While the package is measured, a line may wait. None may fail for
     another reason than a number that is not there yet or the cache."""
+    # The check reads the database. Here it reads the copy of its tables
+    monkeypatch.setattr(check, "open_store", lambda: COPY)
     check.main()
-    failed = [line for line in capsys.readouterr().out.splitlines() if "FAILED" in line]
+    lines = capsys.readouterr().out.splitlines()
+    assert len(lines) > 10
+    failed = [line for line in lines if "FAILED" in line]
     allowed = ("6 the numbers file", "14 the cache")
     assert [line for line in failed if not line.startswith(allowed)] == []

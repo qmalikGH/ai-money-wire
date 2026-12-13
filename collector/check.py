@@ -1,10 +1,12 @@
-"""Tests the data files of spec 003 against its criteria 1, 2, 4, 5 and 7.
+"""Tests the data of spec 003 against its criteria 1, 2, 4, 5 and 7.
 
 Usage:
     python -m collector.check
 
 Prints one line per rule, ending in "ok" or "FAILED". The exit code is 1 if
 any rule failed.
+
+The data are the Collector's tables in the database (spec 014).
 
 Criterion 1 compares every stored day with the SEC's daily index of that day.
 The check reads the index from collector/cache, or else fetches it: one
@@ -21,21 +23,17 @@ import sys
 from collections import Counter, defaultdict
 from datetime import datetime
 from itertools import pairwise
-from pathlib import Path
 
 from collector.collect import daily_index_address, main_types
 from collector.files import (
-    DATA_FOLDER,
     NO_PARAGRAPH,
     NOTHING_KEPT,
-    RUN_LOG_NAME,
     listed_forms,
-    read_rows,
-    request_log_rows,
     sec_client,
 )
+from database.store import StoreError, open_store
 from source_check.check import (
-    contact_details,
+    contact_details_in,
     repeated_addresses,
     requests_per_run,
 )
@@ -54,14 +52,6 @@ INDEX_LINE = re.compile(
 FORMS_BEFORE_011 = ("8-K", "8-K/A")
 
 COUNT_COLUMNS = ("listed", "fetched", "failed", "requests")
-
-
-def stored_filings(data_folder: Path = DATA_FOLDER) -> list[dict]:
-    """The rows of every month file."""
-    rows = []
-    for path in sorted(Path(data_folder).glob("filings-*.csv")):
-        rows += read_rows(path)
-    return rows
 
 
 # Criterion 1
@@ -209,7 +199,19 @@ def seconds_within_runs(log: list[dict]) -> tuple[bool, str]:
 
 
 def main() -> int:
-    rows = stored_filings()
+    try:
+        store = open_store()
+        results = checked(store)
+    except StoreError as problem:
+        print(f"database: {problem} ... FAILED")
+        return 1
+    for name, (ok, detail) in results:
+        print(f"{name}: {detail} ... {'ok' if ok else 'FAILED'}")
+    return 0 if all(ok for _, (ok, _) in results) else 1
+
+
+def checked(store) -> list[tuple[str, tuple[bool, str]]]:
+    rows = store.rows("filings")
     days = sorted({row["day"] for row in rows})
     results = []
 
@@ -218,14 +220,14 @@ def main() -> int:
     except ContactStringMissing:
         results.append(("1 days", (False, "not checked, SEC_USER_AGENT is not set")))
     else:
-        client = sec_client("check", contact_string)
+        client = sec_client("check", contact_string, store)
         for day in days:
             index = client.fetch(daily_index_address(day))
             if index.status != 200:
                 result = (False, f"{day}: daily index, status {index.status}")
             else:
                 stored = [row["accession"] for row in rows if row["day"] == day]
-                forms = tuple(listed_forms(day).split()) or FORMS_BEFORE_011
+                forms = tuple(listed_forms(day, store).split()) or FORMS_BEFORE_011
                 result = day_matches_index(
                     day, stored, index.body.decode("latin-1"), forms
                 )
@@ -234,8 +236,8 @@ def main() -> int:
     results.append(("2 every filing fetched or failed", filings_complete(rows)))
 
     # Read after criterion 1, so the requests of this check count too.
-    request_log = request_log_rows(DATA_FOLDER)
-    runs = read_rows(DATA_FOLDER / RUN_LOG_NAME)
+    request_log = store.rows("sec_requests")
+    runs = store.rows("collector_runs")
     results.append(("4 run log", run_log_complete(runs, request_log)))
     if request_log:
         results.append(("5 requests per run", requests_per_run(request_log)))
@@ -243,11 +245,10 @@ def main() -> int:
         results.append(("5 address twice in one run", repeated_addresses(request_log)))
     else:
         results.append(("5 requests", (False, "the request log is missing")))
-    results.append(("7 no contact details", contact_details(DATA_FOLDER)))
-
-    for name, (ok, detail) in results:
-        print(f"{name}: {detail} ... {'ok' if ok else 'FAILED'}")
-    return 0 if all(ok for _, (ok, _) in results) else 1
+    tables = ("filings", "listed_days", "collector_runs", "sec_requests")
+    found = {name: store.rows(name) for name in tables}
+    results.append(("7 no contact details", contact_details_in(found)))
+    return results
 
 
 if __name__ == "__main__":

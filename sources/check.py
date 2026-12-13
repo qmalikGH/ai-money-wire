@@ -3,15 +3,16 @@
 Usage:
     python -m sources.check
 
-Reads the data files, docs/sources-numbers.md, the spec and its history in
-git. Criterion 8, the page, is checked by page.check, and criterion 9, the
-daily run, by the tests. Prints one line per criterion, ending in "ok" or
-"FAILED". The exit code is 1 if any criterion failed. Needs no network and
-no key.
+Reads the tables of the database (spec 014), the data files of the package,
+docs/sources-numbers.md, the spec and its history in git. Criterion 8, the
+page, is checked by page.check, and criterion 9, the daily run, by the tests.
+Prints one line per criterion, ending in "ok" or "FAILED". The exit code is 1
+if any criterion failed. Needs SUPABASE_URL, and the key of the database where
+no proxy puts it in.
 
-Criterion 2 checks the days against listed-days.csv. That the stored filings
-of a day are those of the SEC's daily index, collector.check checks with one
-request per day.
+Criterion 2 checks the days against the table listed_days. That the stored
+filings of a day are those of the SEC's daily index, collector.check checks
+with one request per day.
 """
 
 import csv
@@ -22,10 +23,9 @@ from datetime import datetime
 from pathlib import Path
 
 from collector.files import CACHE_FOLDER as COLLECTOR_CACHE
-from collector.files import DATA_FOLDER as COLLECTOR_DATA
-from collector.files import FORMS, LISTED_DAYS_NAME, NOTHING_KEPT, read_rows
-from daily.files import RUN_LOG_PATH as DAILY_RUN_LOG_PATH
+from collector.files import FORMS, NOTHING_KEPT, read_rows
 from daily.run import MODEL
+from database.store import StoreError, open_store
 from extraction.check import (
     ending,
     exit_code,
@@ -80,11 +80,13 @@ def approval_commit() -> str | None:
     return None
 
 
-def backfill():
+def backfill(store):
     """The rows of the back-fill in the daily log, its last day, and its filings."""
-    runs = report.backfill_runs(read_rows(DAILY_RUN_LOG_PATH))
+    runs = report.backfill_runs(store.rows("daily_runs"))
     last_day = max((row["last_day"] for row in runs), default=FIRST_DAY)
-    filings = [f for f in read_filings().values() if FIRST_DAY <= f["day"] <= last_day]
+    filings = [
+        f for f in read_filings(store).values() if FIRST_DAY <= f["day"] <= last_day
+    ]
     return runs, last_day, filings
 
 
@@ -120,13 +122,11 @@ def criterion_1() -> tuple[bool, str]:
 # Criterion 2
 
 
-def criterion_2() -> tuple[bool, str]:
+def criterion_2(store) -> tuple[bool, str]:
     commit = approval_commit()
-    _, last_day, filings = backfill()
+    _, last_day, filings = backfill(store)
     problems = []
-    listed = {
-        row["day"]: row["forms"] for row in read_rows(COLLECTOR_DATA / LISTED_DAYS_NAME)
-    }
+    listed = {row["day"]: row["forms"] for row in store.rows("listed_days")}
     days = sorted({f["day"] for f in filings})
     for day in days:
         if listed.get(day) != " ".join(FORMS):
@@ -141,7 +141,7 @@ def criterion_2() -> tuple[bool, str]:
             before += [
                 dict(zip(header, row, strict=True)) for row in csv.reader(lines[1:])
             ]
-    now = {f["accession"]: f for f in read_filings().values()}
+    now = read_filings(store)
     changed = [
         row["accession"]
         for row in before
@@ -163,8 +163,8 @@ def criterion_2() -> tuple[bool, str]:
 # Criterion 3
 
 
-def criterion_3() -> tuple[bool, str]:
-    _, _, filings = backfill()
+def criterion_3(store) -> tuple[bool, str]:
+    _, _, filings = backfill(store)
     tens = [
         f
         for f in filings
@@ -205,10 +205,10 @@ def criterion_3() -> tuple[bool, str]:
 # Criteria 4 and 6
 
 
-def numbers_file(heading: str) -> tuple[bool, str]:
+def numbers_file(heading: str, store) -> tuple[bool, str]:
     text = report.NUMBERS_PATH.read_text() if report.NUMBERS_PATH.exists() else ""
     problems = []
-    if text != report.numbers_text():
+    if text != report.numbers_text(store):
         problems.append(f"{report.NUMBERS_PATH} is not what sources.report writes")
     if f"**{heading}" not in text:
         problems.append(f"it holds no line {heading}")
@@ -221,11 +221,11 @@ def numbers_file(heading: str) -> tuple[bool, str]:
 # Criterion 5
 
 
-def criterion_5() -> tuple[bool, str]:
-    _, _, filings = backfill()
+def criterion_5(store) -> tuple[bool, str]:
+    _, _, filings = backfill(store)
     answers = {
         row["accession"]: row
-        for row in read_answers(MODEL, checksum(INSTRUCTIONS_PATH.read_text()))
+        for row in read_answers(store, MODEL, checksum(INSTRUCTIONS_PATH.read_text()))
     }
     problems = []
     new = [f for f in filings if f["form"] in NEW_FORMS]
@@ -255,14 +255,14 @@ def criterion_5() -> tuple[bool, str]:
 # Criterion 7
 
 
-def criterion_7() -> tuple[bool, str]:
+def criterion_7(store) -> tuple[bool, str]:
     reading = read_rows(READING_PATH)
     claude = {row["accession"]: row for row in read_rows(CLAUDE_LABELS_PATH)}
-    _, _, filings = backfill()
+    _, _, filings = backfill(store)
     accessions = {f["accession"] for f in filings if f["form"] in NEW_FORMS}
     shown = {
         row["accession"]
-        for row in read_answers(MODEL, checksum(INSTRUCTIONS_PATH.read_text()))
+        for row in read_answers(store, MODEL, checksum(INSTRUCTIONS_PATH.read_text()))
         if row["accession"] in accessions
         and row["status"] == "answered"
         and row["label"] in ("yes", "borderline")
@@ -294,8 +294,8 @@ def criterion_7() -> tuple[bool, str]:
 # Criterion 10
 
 
-def criterion_10() -> tuple[bool, str]:
-    runs, _, _ = backfill()
+def criterion_10(store) -> tuple[bool, str]:
+    runs, _, _ = backfill(store)
     requests = read_rows(REQUESTS_PATH) + [
         {} for _ in range(sum(int(r["sec_requests"]) for r in runs))
     ]
@@ -324,17 +324,25 @@ def criterion_10() -> tuple[bool, str]:
     return result(problems, detail)
 
 
-def main() -> int:
-    results = [
+def checked(store) -> list[tuple[str, tuple[bool, str]]]:
+    return [
         ("1 T18 and T19 unchanged, the filter committed first", criterion_1()),
-        ("2 every form of every day, no 8-K changed", criterion_2()),
-        ("3 the 10-Qs through the filter", criterion_3()),
-        ("4 T18 in the numbers file", numbers_file("T18:")),
-        ("5 an answer for every new filing, the quotes", criterion_5()),
-        ("6 T19 in the numbers file", numbers_file("T19:")),
-        ("7 Claude's reading of the new rows", criterion_7()),
-        ("10 the cost, the requests, the caches, no secret", criterion_10()),
+        ("2 every form of every day, no 8-K changed", criterion_2(store)),
+        ("3 the 10-Qs through the filter", criterion_3(store)),
+        ("4 T18 in the numbers file", numbers_file("T18:", store)),
+        ("5 an answer for every new filing, the quotes", criterion_5(store)),
+        ("6 T19 in the numbers file", numbers_file("T19:", store)),
+        ("7 Claude's reading of the new rows", criterion_7(store)),
+        ("10 the cost, the requests, the caches, no secret", criterion_10(store)),
     ]
+
+
+def main() -> int:
+    try:
+        results = checked(open_store())
+    except StoreError as problem:
+        print(f"database: {problem} ... FAILED")
+        return 1
     for name, (ok, detail) in results:
         print(f"{name}: {detail} ... {ending(ok)}")
     return exit_code(results)

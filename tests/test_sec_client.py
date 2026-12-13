@@ -11,6 +11,7 @@ import threading
 import pytest
 from conftest import CONTACT_STRING
 
+from database.store import FolderStore
 from source_check.sec_client import (
     ContactStringMissing,
     RunEnded,
@@ -115,14 +116,18 @@ def test_request_logs_of_the_project_are_the_requests_file_of_each_package(tmp_p
         (tmp_path / name).write_text("")
     (tmp_path / "collector" / "data" / "runs.csv").write_text("")
     (tmp_path / "requests.csv").write_text("")
+    # A log per month was the Collector's until spec 014: its rows are in
+    # the table sec_requests now, and a file of that kind is not read
+    (tmp_path / "collector" / "data" / "requests-2027-01.csv").write_text("")
     assert request_logs(tmp_path) == [
         tmp_path / "collector" / "data" / "requests.csv",
         tmp_path / "extraction" / "data" / "requests.csv",
     ]
-    # In this repository: the request log of every package that talks to the
-    # SEC. A new package with a request log is found without a change here.
+    # In this repository: the request log of every closed measurement that
+    # talks to the SEC. A new one is found without a change here. The daily
+    # run logs into the database since spec 014
     packages = {path.parent.parent.name for path in request_logs()}
-    assert {"collector", "extraction", "labelled_set", "source_check"} <= packages
+    assert {"labelled_set", "source_check"} <= packages
 
 
 # Only the three SEC hosts
@@ -238,6 +243,62 @@ def test_a_refusal_older_than_24_hours_is_forgotten(make_client):
         client.fetch(address(number))
     # Full speed, and after its own first refusal the run pauses and goes on
     assert sec.times() == [day, day + 1.0, day + 601.0]
+
+
+# The request log in the database (spec 014)
+
+
+def test_with_a_store_each_request_goes_into_its_table(make_client, tmp_path):
+    store = FolderStore(tmp_path / "database")
+    client, _ = make_client(statuses=[200, None], store=store)
+    client.fetch(address(1))
+    client.fetch(address(2))
+    rows = store.rows("sec_requests")
+    assert [(row["run"], row["address"], row["status"]) for row in rows] == [
+        (client.run, address(1), "200"),
+        (client.run, address(2), "no answer"),
+    ]
+    assert not (tmp_path / "requests.csv").exists()
+
+
+def test_with_a_store_a_run_waits_a_second_after_the_last_request_in_the_table(
+    make_client, tmp_path
+):
+    store = FolderStore(tmp_path / "database")
+    client, _ = make_client(store=store)
+    client.fetch(address(1))
+    other_client, other_sec = make_client(store=store)
+    other_client.fetch(address(2))
+    assert other_sec.times() == [1.0]
+
+
+def test_with_a_store_a_refusal_in_the_table_counts_for_24_hours(make_client, tmp_path):
+    day = 24 * 60 * 60
+    store = FolderStore(tmp_path / "database")
+    refused, _ = make_client(statuses=[403], store=store)
+    refused.fetch(address(1))
+    # A minute later: the rest of the pause, then half speed
+    client, sec = make_client(store=store, started_at=60.0)
+    client.fetch(address(2))
+    client.fetch(address(3))
+    assert sec.times() == [600.0, 602.0]
+    # A day later the table's refusal is older than 24 hours and not read
+    later, later_sec = make_client(statuses=[200, 403], store=store, started_at=day)
+    for number in range(4, 7):
+        later.fetch(address(number))
+    assert later_sec.times() == [day, day + 1.0, day + 601.0]
+
+
+def test_a_client_with_a_store_reads_the_request_logs_in_files_too(
+    make_client, tmp_path
+):
+    closed, _ = make_client(
+        log_path=tmp_path / "labelled_set" / "data" / "requests.csv"
+    )
+    closed.fetch(address(1))
+    client, sec = make_client(store=FolderStore(tmp_path / "database"))
+    client.fetch(address(2))
+    assert sec.times() == [1.0]
 
 
 @pytest.mark.parametrize("statuses", [[403, 200, 429], [429, 403]])

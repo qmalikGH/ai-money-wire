@@ -59,12 +59,15 @@ jobs:
       - name: Setup
         run: python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt
 
-      # The only step that gets the two secrets
+      # The only step that gets the secrets: the key of the model, the SEC
+      # contact string, and the address and key of the database (spec 014)
       - name: Run the chain
         id: chain
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           SEC_USER_AGENT: ${{ secrets.SEC_USER_AGENT }}
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
         run: .venv/bin/python -m daily.run ${{ github.event_name == 'schedule' && 'schedule' || 'hand' }}
 
       # Also after a run that failed a check: its logs are kept. Not after a

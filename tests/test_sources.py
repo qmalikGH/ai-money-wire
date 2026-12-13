@@ -70,38 +70,29 @@ def test_the_limit_is_sixty_thousand_characters():
 def test_the_daily_run_splits_the_cost_of_new_answers_by_form(tmp_path):
     from types import SimpleNamespace
 
-    from collector.files import FILING_COLUMNS, write_rows
     from daily.run import cost_by_form, stored_answers
+    from database.store import FolderStore
     from extraction.files import answer_cost
 
-    parts = SimpleNamespace(
-        collector_data=tmp_path / "collector",
-        extraction_data=tmp_path / "extraction",
-        fields_data=tmp_path / "fields",
-    )
-    for folder in vars(parts).values():
-        folder.mkdir()
+    store = FolderStore(tmp_path / "database")
+    parts = SimpleNamespace(store=store)
     filings = [
         {"accession": "a", "form": "8-K"},
         {"accession": "b", "form": "6-K/A"},
         {"accession": "c", "form": "10-Q"},
     ]
-    write_rows(filings, parts.collector_data / "filings-2026-12.csv", FILING_COLUMNS)
-    columns = ["accession", "model", "tokens_in", "tokens_out"]
     old = {"accession": "a", "model": "haiku", "tokens_in": "9000", "tokens_out": "9"}
-    answers = parts.extraction_data / "answers-2026-12.csv"
-    write_rows([old], answers, columns)
+    store.replace({"filings": filings, "answers": [old]})
     before = stored_answers(parts)
 
     new = [
         {"accession": "b", "model": "haiku", "tokens_in": "1000", "tokens_out": "10"},
         {"accession": "c", "model": "haiku", "tokens_in": "2000", "tokens_out": "20"},
     ]
-    write_rows([old, *new], answers, columns)
     fields = [
         {"accession": "c", "model": "sonnet", "tokens_in": "500", "tokens_out": "50"}
     ]
-    write_rows(fields, parts.fields_data / "fields-2026-12.csv", columns)
+    store.replace({"answers": [old, *new], "fields": fields})
 
     cost = cost_by_form(before, parts)
     assert cost["cost_8k"] == 0
