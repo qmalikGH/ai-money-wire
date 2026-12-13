@@ -8,7 +8,7 @@ Status of this file: approved by Q on 2026-12-06, in package 002. On 2026-12-12 
 
 ## Where we stand
 
-State on 2026-12-13, package 014 on `main`. Next comes the package "Design, second round". This section is updated at the end of every package.
+State on 2026-12-13, package 014 on `main`. The spec of the package "Design, second round", `specs/015-design-second-round.md`, is a draft and waits for Q. This section is updated at the end of every package.
 
 | Phase | Package | State |
 |---|---|---|
@@ -126,7 +126,7 @@ What package 009 found (details in `docs/fields-and-quality.md`):
 
 Next steps:
 
-1. The package "Design, second round" starts from Q's points (1) to (3) on package 013 ("What package 013 found") and reads from the database of package 014. The accuracy on the new forms is checked at the end, after some weeks of running ("Accuracy after some weeks" in Phase 5).
+1. The package "Design, second round" starts from Q's points (1) to (3) on package 013 ("What package 013 found") and from his wish of 2026-12-13 for several layers, from a general view down to a detailed one. It reads from the database of package 014. Its spec, `specs/015-design-second-round.md`, is a draft: a stack of seven floors and four levels, each a page of its own, with screenshots of Claude's example in `docs/design/`. The accuracy on the new forms is checked at the end, after some weeks of running ("Accuracy after some weeks" in Phase 5).
 2. Q looks at the published page of package 013 on his computer and his phone (criterion 6 of spec 013). Then its status becomes "done".
 3. The first run on GitHub that finds a new filing day uses the key for the model on GitHub, writes new rows into the database and starts the workflow "Page" for the first time. Monday 2026-12-14 is the next filing day, so that is a run from 2026-12-15 on, if the schedule or Q starts one. Claude reads its row in `data/daily_runs.csv` and compares the page on the web with the committed file. Until then the secret `ANTHROPIC_API_KEY` is not tested: a run with a key that is not valid does not fail on GitHub, only its row shows it.
 4. After 2026-12-19, Claude reads the log of the daily run and writes T12 into `docs/schedule.md`: on how many of the seven days from 2026-12-13 to 12-19 a run started by the schedule before 17:00 UTC. The first day had none. With 7 of 7, GitHub's schedule stays. With fewer, a small package builds the timer outside GitHub, in the Supabase project of package 014. Then the spec of package 008 is set to "done".
@@ -216,7 +216,7 @@ The order follows the numbers from package 001 and from the comparison with the 
 | Deals and company names | Filings that report the same deal are merged into one deal. The deal lists all its filings. For that, one name per company across all filings: the SEC's company number is the key where one exists. Until 2026-12-12 two packages, "Deals" and "Company names". Package 012, spec `specs/012-deals-and-company-names.md`, approved by Q on 2026-12-13, done, on `main` since 2026-12-13. Results in `docs/deals.md` |
 | Map and design | The map of money flows and the look of the page, both from Q's mock-up. Until then the page is plain, as Q decided in spec 005. Package 013, spec `specs/013-map-and-design.md`, approved by Q on 2026-12-13, done, on `main` since 2026-12-13. Results in `docs/design.md`. Until 2026-12-12 two packages, "Map" and "Design" |
 | Database | The data of the daily run in a PostgreSQL database at Supabase, with a copy of every table in `data/`. From Q's point (4) on package 013. Package 014, spec `specs/014-database.md`, approved by Q on 2026-12-13 |
-| Design, second round | From Q's points (1) to (3) on package 013: a page that is striking, not a copy of existing money maps, with the small companies of the filings on the map. After the database |
+| Design, second round | From Q's points (1) to (3) on package 013: a page that is striking, not a copy of existing money maps, with the small companies of the filings on the map. After the database. Package 015, spec `specs/015-design-second-round.md`, draft since 2026-12-13 |
 
 ### Phase 5: Finish
 
