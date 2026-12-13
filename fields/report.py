@@ -374,7 +374,11 @@ def cross_check_part(reference: list[dict], measured: dict[str, dict]) -> list[s
     if CROSS_CHECK not in measured:
         return [*lines, NOT_YET, ""]
     second = measured[CROSS_CHECK]
-    chosen = chosen_model(reference, measured)
+    # While the rule of T13 waits, the model the programs ask is counted
+    decided = not next_to_measure(reference, measured)
+    chosen = chosen_model(reference, measured) if decided else MODEL
+    if chosen not in measured:
+        chosen = CROSS_CHECK
     lines += [
         (
             f"No person checked the reference. In a person's place, {name} recorded "
@@ -389,6 +393,11 @@ def cross_check_part(reference: list[dict], measured: dict[str, dict]) -> list[s
         (
             f"The last two columns count T13 of {MODELS[chosen][1]} once more, only "
             f"on the rows where {name} gives the reference's value."
+            + (
+                ""
+                if chosen != CROSS_CHECK
+                else f" Here that is {name} itself, so they can only say 100 %."
+            )
         ),
         "",
         (

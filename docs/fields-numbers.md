@@ -76,17 +76,69 @@ T14: the model gave 329 quotes for fields of the test set. 327 stand word for wo
 | [0001769628-25-000050](https://www.sec.gov/Archives/edgar/data/1769628/000176962825000050/0001769628-25-000050-index.htm) | The status | change to an earlier agreement | definitive |
 | [0001902733-26-000126](https://www.sec.gov/Archives/edgar/data/1902733/000190273326000126/0001902733-26-000126-index.htm) | Who pays | the other party | not stated |
 
+## Claude Opus 5.5 on the test set
+
+71 of 71 filings answered, 0 failed, 0 not asked. A failed answer agrees with nothing. A value whose quote was not found is not stored and agrees with nothing either.
+
+| Field | Rows that agree | Share | 95 % interval | Band of T13 | What follows |
+|---|---|---|---|---|---|
+| The other party | 67 of 71 | 94.4 % | 86.4 % to 97.8 % | 57 or more | The field is shown on the page |
+| Who pays | 68 of 71 | 95.8 % | 88.3 % to 98.6 % | 57 or more | The field is shown on the page |
+| The kind of deal | 68 of 71 | 95.8 % | 88.3 % to 98.6 % | 57 or more | The field is shown on the page |
+| The amount | 67 of 71 | 94.4 % | 86.4 % to 97.8 % | 57 or more | The field is shown on the page |
+| The status | 63 of 71 | 88.7 % | 79.3 % to 94.2 % | 57 or more | The field is shown on the page |
+
+T14: the model gave 324 quotes for fields of the test set. 323 stand word for word in the document they name (99.7 %, 95 % interval 98.3 % to 99.9 %). Band: 95 % or more: the model can be chosen. The others: 0 not found, 1 too long, 0 names a person. A quote of more than 30 words counts as not found.
+
+### Where Claude Opus 5.5 and the reference differ
+
+| Filing | Field | The reference | The model |
+|---|---|---|---|
+| [0000002488-26-000121](https://www.sec.gov/Archives/edgar/data/2488/000000248826000121/0000002488-26-000121-index.htm) | Who pays | the other party | not stated |
+| [0000783325-26-000117](https://www.sec.gov/Archives/edgar/data/783325/000078332526000117/0000783325-26-000117-index.htm) | The other party | Microsoft or Microsoft Corp | Oracle |
+| [0000783325-26-000117](https://www.sec.gov/Archives/edgar/data/783325/000078332526000117/0000783325-26-000117-index.htm) | The amount | exact 3200 MW | none |
+| [0001045810-26-000073](https://www.sec.gov/Archives/edgar/data/1045810/000104581026000073/0001045810-26-000073-index.htm) | Who pays | the filer | not stored, quote: too long |
+| [0001104659-26-084862](https://www.sec.gov/Archives/edgar/data/1964789/000110465926084862/0001104659-26-084862-index.htm) | The other party | high-investment-grade company that executed the Phase 1 lease or the existing high-investment-grade tenant or High-investment-grade company or a high-investment-grade counterparty or the Phase 1 tenant | High-investment-grade company; the Phase 1 tenant |
+| [0001104659-26-105718](https://www.sec.gov/Archives/edgar/data/804328/000110465926105718/0001104659-26-105718-index.htm) | The status | definitive | unclear |
+| [0001104659-26-133615](https://www.sec.gov/Archives/edgar/data/1824502/000110465926133615/0001104659-26-133615-index.htm) | The status | change to an earlier agreement | definitive |
+| [0001140361-26-028871](https://www.sec.gov/Archives/edgar/data/1878848/000114036126028871/0001140361-26-028871-index.htm) | The status | unclear | definitive |
+| [0001185185-26-005917](https://www.sec.gov/Archives/edgar/data/2109869/000118518526005917/0001185185-26-005917-index.htm) | The status | unclear | definitive |
+| [0001213900-26-125205](https://www.sec.gov/Archives/edgar/data/1879403/000121390026125205/0001213900-26-125205-index.htm) | The kind of deal | hardware | capacity |
+| [0001467623-26-000058](https://www.sec.gov/Archives/edgar/data/1467623/000146762326000058/0001467623-26-000058-index.htm) | The status | unclear | definitive |
+| [0001493152-26-056297](https://www.sec.gov/Archives/edgar/data/64463/000149315226056297/0001493152-26-056297-index.htm) | The amount | exact 52 MW | none |
+| [0001571996-26-000050](https://www.sec.gov/Archives/edgar/data/1571996/000157199626000050/0001571996-26-000050-index.htm) | The amount | exact 132300000000 USD | exact 60200000000 USD |
+| [0001628280-26-069810](https://www.sec.gov/Archives/edgar/data/1083301/000162828026069810/0001628280-26-069810-index.htm) | The other party | Anthropic, PBC or Anthropic | Google LLC |
+| [0001628280-26-069810](https://www.sec.gov/Archives/edgar/data/1083301/000162828026069810/0001628280-26-069810-index.htm) | The kind of deal | capacity | debt |
+| [0001628280-26-069810](https://www.sec.gov/Archives/edgar/data/1083301/000162828026069810/0001628280-26-069810-index.htm) | The status | change to an earlier agreement | definitive |
+| [0001628280-26-077444](https://www.sec.gov/Archives/edgar/data/1181412/000162828026077444/0001628280-26-077444-index.htm) | Who pays | the filer | the other party |
+| [0001628280-26-077444](https://www.sec.gov/Archives/edgar/data/1181412/000162828026077444/0001628280-26-077444-index.htm) | The kind of deal | hardware | debt |
+| [0001628280-26-077832](https://www.sec.gov/Archives/edgar/data/107140/000162828026077832/0001628280-26-077832-index.htm) | The other party | not stated | Periodic Labs |
+| [0001628280-26-077832](https://www.sec.gov/Archives/edgar/data/107140/000162828026077832/0001628280-26-077832-index.htm) | The amount | exact 26000000 USD | none |
+| [0001628280-26-077832](https://www.sec.gov/Archives/edgar/data/107140/000162828026077832/0001628280-26-077832-index.htm) | The status | unclear | definitive |
+| [0001769628-26-000167](https://www.sec.gov/Archives/edgar/data/1769628/000176962826000167/0001769628-26-000167-index.htm) | The status | definitive | change to an earlier agreement |
+
 ## The model for the fields
 
 | Model | Fields that pass T13 | T14 |
 |---|---|---|
 | Claude Haiku 5.5 | 4 of 5 | passes |
+| Claude Opus 5.5 | 5 of 5 | passes |
 
 The rule of T13: the cheapest model that passes T14 and passes T13 with all five fields answers the fields. If none does, the one with the most fields that pass. It cannot decide yet: Claude Sonnet 5.5 is not measured. Until then the programs ask Claude Haiku 5.5 (`fields/files.py`).
 
 ## The cross-check of the reference
 
-Not measured yet.
+No person checked the reference. In a person's place, Claude Opus 5.5 recorded the fields of the 71 filings of the test set without seeing the reference. Its answers are the ones in the part "Claude Opus 5.5 on the test set" above, which also lists every field where the two differ. They did not change the reference. Claude wrote the reference, and Claude Opus 5.5 is a Claude model too: a mistake that both make stays hidden.
+
+The last two columns count T13 of Claude Haiku 5.5 once more, only on the rows where Claude Opus 5.5 gives the reference's value.
+
+| Field | Claude Opus 5.5 gives the reference's value | Share | Claude Haiku 5.5 agrees on these rows | Share |
+|---|---|---|---|---|
+| The other party | 67 of 71 | 94.4 % | 61 of 67 | 91.0 % |
+| Who pays | 68 of 71 | 95.8 % | 61 of 68 | 89.7 % |
+| The kind of deal | 68 of 71 | 95.8 % | 64 of 68 | 94.1 % |
+| The amount | 67 of 71 | 94.4 % | 64 of 67 | 95.5 % |
+| The status | 63 of 71 | 88.7 % | 53 of 63 | 84.1 % |
 
 ## T15: the missed deals
 
@@ -123,6 +175,8 @@ Before the name of the other party is stored, a program asks Claude Haiku 5.5 wh
 | sets-instructions | Claude Haiku 5.5 | 14 | 0 | 248080 | 21806 | 0.0179 |
 | second-reading | Claude Sonnet 5.5 | 317 | 0 | 6490157 | 5892 | 6.5196 |
 | sets-test | Claude Haiku 5.5 | 71 | 0 | 1466670 | 109819 | 0.1254 |
+| sets-test | Claude Opus 5.5 | 0 | 0 | 0 | 0 | 0.0000 |
+| sets-test | Claude Opus 5.5 | 71 | 0 | 1466670 | 69356 | 3.6269 |
 | the sets of T16 | Claude Haiku 5.5 | 105 | 0 | 92198 | 1504 | 0.0100 |
 
-In all 6.67 dollars, within the 13 dollars of this package. Counting tokens for the estimate of T15 cost nothing. The fields of the rows of the page are counted in the budget of the daily run.
+In all 10.30 dollars, within the 13 dollars of this package. Counting tokens for the estimate of T15 cost nothing. The fields of the rows of the page are counted in the budget of the daily run.
