@@ -1089,3 +1089,32 @@ def test_a_batch_picked_up_later_still_knows_what_was_asked_in_part(world, run_a
     late.fail_results = ""
     run_answer(DAY, service=late)
     assert day_answers(world)[A]["reason"] == "read in part"
+
+
+def test_only_an_answer_refused_as_not_valid_is_marked_as_too_long():
+    from extraction import too_long
+
+    def stored(accession, status, reason):
+        return {
+            "accession": accession,
+            "model": "haiku",
+            "status": status,
+            "reason": reason,
+        }
+
+    rows = [
+        stored(A, "failed", too_long.REFUSED_BEFORE),
+        stored(B, "failed", "the model declined to answer"),
+        stored(C, "answered", ""),
+    ]
+
+    assert too_long.mark(rows, A, "haiku") == 1
+    assert too_long.mark(rows, B, "haiku") == 0
+    assert too_long.mark(rows, C, "haiku") == 0
+    assert [row["reason"] for row in rows] == [
+        too_long.TOO_LONG,
+        "the model declined to answer",
+        "",
+    ]
+    # The answer program asks for it again, in part
+    assert not answer.is_settled(rows[0])
