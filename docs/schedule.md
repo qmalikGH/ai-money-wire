@@ -13,8 +13,9 @@ A run does this:
 1. It reads the answers of each batch that an earlier run sent, also when its day is older than seven days, and also when the month has cost its budget: the batch is paid for. A batch that has not ended stays noted, and the next run reads it.
 2. It takes the last seven days that are over, the oldest first, and none before 2026-12-05. For each day it runs the Collector, if a filing of the day is not stored as fetched. Then it runs the answer program, if a fetched filing has no answer, or one that failed for a reason that can go away by itself (see "How a run can end"). The answer program reads the filings the Collector fetched, so each filing is requested from the SEC once. A filing that was fetched after its day's batch was sent goes into a batch of its own.
 3. Before a quote is stored, the model is asked whether it names a person. A quote that does, or for which no clear answer came, is not stored.
-4. It writes one row into `daily/data/runs.csv`: when it started, who started it, which days, how many filings and answers were new, what it cost, how it ended.
-5. It rebuilds the numbers file and the page. Then it runs the tests and three check programs: `extraction.check`, `page.check` and `fresh_sample.check`.
+4. It asks for the fields of every row of the page that has none: one request per filing, answered at once. Each quote of a field and the name of the other party are checked for the name of a person, as in step 3. Not if the run stopped early, or if the month has cost its budget. A row whose fields failed is shown without fields, and the next run asks again. Added by package 009, see `docs/fields-and-quality.md`.
+5. It writes one row into `daily/data/runs.csv`: when it started, who started it, which days, how many filings and answers were new, what it cost, how it ended.
+6. It rebuilds the numbers file and the page. Then it runs the tests and three check programs: `extraction.check`, `page.check` and `fresh_sample.check`. One of the tests runs `fields.check` on the stored fields.
 
 A day that is complete costs no request. A run that finds nothing new sends one request to the SEC, for the list of the daily index files, and changes nothing but the logs.
 
@@ -24,7 +25,7 @@ If `main` moved while the run worked, the push is refused. The workflow then put
 
 ## What a run may commit
 
-The program `python -m daily.commit` makes the commit. It allows changes in `collector/data/`, `extraction/data/`, `daily/data/` and `page/site/`, and in the file `docs/extraction-numbers.md`. If any other file changed, it commits nothing and the run fails. The commit carries the name of GitHub's account for workflows, and its message starts with "run:".
+The program `python -m daily.commit` makes the commit. It allows changes in `collector/data/`, `extraction/data/`, `fields/data/`, `daily/data/` and `page/site/`, and in the file `docs/extraction-numbers.md`. If any other file changed, it commits nothing and the run fails. The commit carries the name of GitHub's account for workflows, and its message starts with "run:".
 
 This is the one place where something reaches `main` without a pull request.
 
@@ -34,8 +35,9 @@ The column `outcome` of `daily/data/runs.csv` holds one of these.
 
 | Outcome | What happened | What follows |
 |---|---|---|
-| published | New filings or answers were stored, and every check passed | The page is published |
+| published | New filings, answers or fields were stored, and every check passed | The page is published |
 | nothing new | Nothing to fetch and nothing to ask | Only the logs grow |
+| no filing day | Nothing new, and the newest filing day the run knows is more than five days before the day of the run (package 009) | The run on GitHub shows as failed, so that a person looks. The schedule does not rest: the next run works as usual. Without a fault the gap is at most four days, over a weekend with a holiday, and five when the index of a day comes late |
 | waiting | A batch had not ended after 120 minutes | Its note is committed. The next run reads its answers and sends no second batch |
 | stopped: budget | The month has cost 15 dollars or more | No day is collected and no batch is sent until the next month. A batch that an earlier run sent is still read. The run on GitHub shows as failed |
 | failed check | The tests or a check program failed on what the run wrote | The filings, the answers, the numbers file and the page are put back as they were. The logs are kept, and the note of every batch the run read. So the next run reads those answers again and pays nothing for them |
