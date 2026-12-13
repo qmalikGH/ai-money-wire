@@ -8,7 +8,7 @@ Status of this file: approved by Q on 2026-12-06, in package 002. On 2026-12-12 
 
 ## Where we stand
 
-State on 2026-12-13, package 014 on `main`. The spec of the package "Design, second round", `specs/015-design-second-round.md`, was rewritten from Q's brief (`docs/design/015-brief.md`) as an explorer on one screen. Q approved it and its 17 decisions on 2026-12-13 with one "yes". The first part is done: the rule of the floors, `docs/floors.md`, and the placement of all 162 companies in the new table `company_floors`, each with one sentence why. Next come the three variants of the look, from which Q picks one. This section is updated at the end of every package.
+State on 2026-12-13, package 014 on `main`. The spec of the package "Design, second round", `specs/015-design-second-round.md`, was rewritten from Q's brief (`docs/design/015-brief.md`) as an explorer on one screen. Q approved it and its 17 decisions on 2026-12-13 with one "yes". The first part is done: the rule of the floors, `docs/floors.md`, and the placement of all 162 companies in the new table `company_floors`, each with one sentence why. The three variants of the look are in `docs/design/015-variant-a.png` to `015-variant-c.png`, on the same piece of the page with real data: A "Night" (blue-black, sky blue), B "Graphite" (warm charcoal, amber, a serif heading), C "Violet" (violet-black, coral, a light heading). They wait for Q's pick; the start screen follows in the look he picks. This section is updated at the end of every package.
 
 | Phase | Package | State |
 |---|---|---|
