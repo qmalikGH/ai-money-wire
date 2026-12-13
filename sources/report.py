@@ -18,9 +18,11 @@ from collections import Counter
 from pathlib import Path
 
 from collector.files import DATA_FOLDER as COLLECTOR_DATA_FOLDER
+from collector.files import NOTHING_KEPT
 from daily.files import RUN_LOG_PATH as DAILY_RUN_LOG_PATH
 from daily.run import MODEL
-from extraction.files import INSTRUCTIONS_PATH, checksum
+from extraction.files import INSTRUCTIONS_PATH, answer_cost, checksum
+from fields.files import DATA_FOLDER as FIELDS_DATA_FOLDER
 from page.build import read_answers, read_filings
 from sources.files import (
     CLAUDE_LABELS_PATH,
@@ -119,7 +121,9 @@ def backfill_part(filings: list[dict], answers: dict[str, dict], last_day: str):
         (
             f"Every filing of the forms below from {FIRST_DAY} to {last_day}, as "
             "the Collector stored it, and the model's answer. An amendment counts "
-            "with its form. The 8-Ks were collected and answered before spec 011."
+            "with its form. The 8-Ks were collected and answered before spec 011. "
+            "Nothing kept: a 10-Q, or a 6-K longer than the filter's limit, of "
+            "which the filter kept no paragraph, so the model was not asked."
         ),
         "",
     ]
@@ -127,8 +131,11 @@ def backfill_part(filings: list[dict], answers: dict[str, dict], last_day: str):
     for form in FORMS:
         of_form = [f for f in filings if base(f["form"]) == form]
         fetched = sum(f["status"] == "fetched" for f in of_form)
+        nothing_kept = sum(f["status"] == NOTHING_KEPT for f in of_form)
         labels = Counter()
         for filing in of_form:
+            if filing["status"] != "fetched":
+                continue
             answer = answers.get(filing["accession"])
             if answer is None:
                 labels["no answer"] += 1
@@ -137,7 +144,8 @@ def backfill_part(filings: list[dict], answers: dict[str, dict], last_day: str):
             else:
                 labels[answer["label"]] += 1
         rows.append(
-            [form, len(of_form), fetched, len(of_form) - fetched]
+            [form, len(of_form), fetched, nothing_kept]
+            + [len(of_form) - fetched - nothing_kept]
             + [labels[label] for label in LABELS]
             + [labels["no answer"]]
         )
@@ -146,6 +154,7 @@ def backfill_part(filings: list[dict], answers: dict[str, dict], last_day: str):
             "Form",
             "Filings",
             "Fetched",
+            "Nothing kept",
             "Failed",
             "yes",
             "borderline",
@@ -259,6 +268,80 @@ def t19_part(
     return lines
 
 
+# Long 6-Ks, decided by Q after T19
+
+
+def cost_by_accession(rows: list[dict], batch: bool) -> Counter:
+    """Dollars of each filing from the tokens of its answers."""
+    cost = Counter()
+    for row in rows:
+        if row["tokens_in"]:
+            cost[row["accession"]] += answer_cost(
+                row["model"], int(row["tokens_in"]), int(row["tokens_out"]), batch
+            )
+    return cost
+
+
+def long_6k_part(
+    filings: list[dict], answer_rows: list[dict], field_rows: list[dict], november
+) -> list[str]:
+    cost = cost_by_accession(answer_rows, batch=True)
+    cost.update(cost_by_accession(field_rows, batch=False))
+    sixes = [
+        f for f in filings if base(f["form"]) == "6-K" and f["status"] == "fetched"
+    ]
+    read_whole = [
+        f
+        for f in sixes
+        if not f["main_characters"] and int(f["characters"]) > MAX_CHARACTERS
+    ]
+    spent = sum(cost[f["accession"]] for f in sixes)
+    spent_long = sum(cost[f["accession"]] for f in read_whole)
+    with_filter = (
+        spent
+        - spent_long
+        + sum(
+            cost[f["accession"]] * MAX_CHARACTERS / int(f["characters"])
+            for f in read_whole
+        )
+    )
+    per_filing = with_filter / len(sixes) if sixes else 0.0
+    in_november = sum(int(row["6-K"]) for row in november)
+    month = per_filing * in_november
+    tens = [f for f in filings if base(f["form"]) == "10-Q" and f["accession"] in cost]
+    ten_month = (
+        sum(cost[f["accession"]] for f in tens)
+        / len(tens)
+        * sum(int(row["10-Q"]) for row in november)
+        if tens
+        else 0.0
+    )
+    return [
+        "## After T19: long 6-Ks through the filter",
+        "",
+        (
+            "Q decided on 2026-12-13: a 6-K whose cut holds more than "
+            f"{MAX_CHARACTERS:,} characters goes through the filter of the 10-Q. "
+            f"The back-fill read {len(read_whole)} such 6-Ks whole, for "
+            f"{dollars(spent_long)} of the {dollars(spent)} dollars of the "
+            f"{len(sixes)} 6-Ks it fetched (labels and fields, from the tokens in "
+            "`extraction/data` and `fields/data`). An estimate with the filter: a "
+            "long 6-K costs at most its cost times "
+            f"{MAX_CHARACTERS:,} / its characters. Then a 6-K costs about "
+            f"{per_filing:.5f} dollars, {dollars(month)} dollars in a month like "
+            "November 2026. The 10-Q as in T19, per filing from the tokens: "
+            f"{dollars(ten_month)} dollars."
+        ),
+        "",
+        (
+            "**After T19: the 6-K with long 6-Ks through the filter and the 10-Q "
+            "in a month like November 2026: about "
+            f"{dollars(month + ten_month)} dollars.**"
+        ),
+        "",
+    ]
+
+
 # Claude's reading
 
 
@@ -332,6 +415,15 @@ def requests_part(requests: list[dict], runs: list[dict]) -> list[str]:
     ]
 
 
+def field_rows() -> list[dict]:
+    """The answers of the second request, every month."""
+    return [
+        row
+        for path in sorted(FIELDS_DATA_FOLDER.glob("fields-*.csv"))
+        for row in read_csv(path)
+    ]
+
+
 def numbers_text() -> str:
     all_filings = read_filings(COLLECTOR_DATA_FOLDER)
     runs = backfill_runs(read_csv(DAILY_RUN_LOG_PATH))
@@ -358,6 +450,12 @@ def numbers_text() -> str:
         *backfill_part(filings, answers, last_day),
         *filter_part(filings),
         *t19_part(filings, answers, runs, read_csv(NOVEMBER_PATH)),
+        *long_6k_part(
+            filings,
+            list(answers.values()),
+            field_rows(),
+            read_csv(NOVEMBER_PATH),
+        ),
         *reading_part(read_csv(READING_PATH), claude),
         *requests_part(read_csv(REQUESTS_PATH), runs),
     ]

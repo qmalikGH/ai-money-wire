@@ -45,6 +45,7 @@ from collector.files import (
     FILING_COLUMNS,
     FILTERED_FORMS,
     FORMS,
+    LONG_FORMS,
     NO_PARAGRAPH,
     NOTHING_KEPT,
     RUN_COLUMNS,
@@ -68,7 +69,7 @@ from source_check.sec_client import (
     read_contact_string,
 )
 from source_check.text import Document, split_submission
-from sources.filter import kept_paragraphs
+from sources.filter import MAX_CHARACTERS, kept_paragraphs
 
 # A filing in one of these is not fetched again
 DONE = ("fetched", NOTHING_KEPT)
@@ -121,11 +122,15 @@ def listed_filings(day: str, index_text: str) -> list[dict]:
     "EXAMPLE CORP   8-K   1234567   20261201   edgar/data/1234567/0001234567-26-000001.txt".
     The company name may hold spaces, so a line is read from its end.
     A filing with several filers has one line per filer. The first one is kept.
+    The form "NT 10-Q", the notice that a 10-Q comes late, ends in "10-Q" too:
+    it is a form of its own and is left out.
     """
     filings = {}
     for line in index_text.splitlines():
         parts = line.split()
         if len(parts) < 5 or parts[-4] not in FORMS:
+            continue
+        if parts[-5] == "NT":
             continue
         if parts[-2] != day.replace("-", ""):
             continue
@@ -193,17 +198,44 @@ def cut(docs: list[Document], form: str) -> list[Document]:
 
     A 10-Q: its main document, reduced to the paragraphs the filter keeps.
     Any other form: the main document and the press releases (exhibits 99).
+    A 6-K whose cut is longer than the filter's limit, mostly the statements
+    of a half year: that cut, reduced to the paragraphs the filter keeps.
     """
     main = main_types(form)
     if form in FILTERED_FORMS:
         first = [d for d in docs if d.type in main][:1]
         return [Document(d.type, d.file_name, kept_paragraphs(d.text)) for d in first]
-    return [d for d in docs if d.type in main or d.type.startswith("EX-99")]
+    read = [d for d in docs if d.type in main or d.type.startswith("EX-99")]
+    if is_long(read, form):
+        return filtered(read)
+    return read
+
+
+def is_long(read: list[Document], form: str) -> bool:
+    """True for a 6-K whose cut is longer than the filter's limit."""
+    return form in LONG_FORMS and sum(len(d.text) for d in read) > MAX_CHARACTERS
+
+
+def filtered(docs: list[Document]) -> list[Document]:
+    """Each document reduced to the paragraphs the filter keeps, in their order,
+    all of them together at most at the filter's limit."""
+    left = MAX_CHARACTERS
+    reduced = []
+    for doc in docs:
+        text = kept_paragraphs(doc.text, left)
+        left -= len(text)
+        reduced.append(Document(doc.type, doc.file_name, text))
+    return reduced
 
 
 def main_characters(docs: list[Document], form: str) -> int:
-    """The characters of the main document of a filing, before any filter."""
-    return next((len(d.text) for d in docs if d.type in main_types(form)), 0)
+    """The characters before the filter: of a 10-Q its main document, of a long
+    6-K its cut. 0 for a filing that does not go through the filter."""
+    main = main_types(form)
+    if form in FILTERED_FORMS:
+        return next((len(d.text) for d in docs if d.type in main), 0)
+    read = [d for d in docs if d.type in main or d.type.startswith("EX-99")]
+    return sum(len(d.text) for d in read) if is_long(read, form) else 0
 
 
 def check_submission(
@@ -224,7 +256,7 @@ def check_submission(
             whole,
         )
     if sum(len(d.text) for d in docs) == 0:
-        if form in FILTERED_FORMS:
+        if whole:
             return docs, NO_PARAGRAPH, whole
         return docs, "the cut holds no text", whole
     return docs, "", whole
@@ -264,7 +296,7 @@ def fetch_filing(client: SecClient, filing: dict) -> dict:
     # Only the plain text of the cut is kept.
     path_in_cache(address, client.cache_folder).unlink(missing_ok=True)
     if reason == NO_PARAGRAPH:
-        # Fetched for good: fetched again, the 10-Q would give the same
+        # Fetched for good: fetched again, the filing would give the same
         return {
             **filing,
             "status": NOTHING_KEPT,
@@ -287,8 +319,8 @@ def fetch_filing(client: SecClient, filing: dict) -> dict:
         "reason": "",
         "documents": " ".join(d.type for d in docs),
         "characters": sum(len(d.text) for d in docs),
-        # Only for a filtered form: how long its main document was
-        "main_characters": whole if filing["form"] in FILTERED_FORMS else "",
+        # Only for a filing that went through the filter: how long it was before
+        "main_characters": whole or "",
     }
 
 

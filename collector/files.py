@@ -42,14 +42,18 @@ FILING_COLUMNS = [
     "documents",
     # The characters of plain text in the cut
     "characters",
-    # For a 10-Q, which goes through the filter of spec 011: the characters of
-    # its main document before the filter. Empty for the other forms
+    # For a filing that goes through the filter of spec 011, the characters
+    # before the filter: of a 10-Q its main document, of a long 6-K its cut.
+    # Empty for the other filings
     "main_characters",
 ]
 # The forms the Collector lists. The 6-K and the 10-Q since spec 011
 FORMS = ("8-K", "8-K/A", "6-K", "6-K/A", "10-Q", "10-Q/A")
 # The forms whose main document goes through the filter of spec 011
 FILTERED_FORMS = ("10-Q", "10-Q/A")
+# A 6-K whose cut is longer than the filter's limit goes through it too,
+# decided by Q on 2026-12-13 (spec 011)
+LONG_FORMS = ("6-K", "6-K/A")
 # The status of a filtered filing of which the filter kept nothing. It is
 # fetched for good and not fetched again (spec 011)
 NOTHING_KEPT = "nothing kept"

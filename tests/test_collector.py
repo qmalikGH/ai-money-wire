@@ -19,6 +19,7 @@ from collector.files import (
 )
 from source_check.filings import submission_address
 from source_check.sec_client import SecClient, path_in_cache
+from sources.filter import MAX_CHARACTERS
 
 DAY = "2026-12-01"
 TODAY = date(2026, 12, 6)
@@ -537,3 +538,46 @@ def test_the_check_counts_the_forms_the_day_was_listed_with():
     assert check.index_accessions(DAY, index, collect.FORMS) == {A, D}
     ok, detail = check.day_matches_index(DAY, [A], index, collect.FORMS)
     assert not ok and "1 missing" in detail
+
+
+def test_a_notice_that_a_10q_comes_late_is_not_a_10q():
+    lines = [
+        index_line("NT 10-Q", "Late Corp", "7", A),
+        index_line("10-Q", "Quarterly Corp", "8", Q),
+    ]
+    filings = collect.listed_filings(DAY, "\n".join(lines))
+    assert [(f["accession"], f["form"], f["company"]) for f in filings] == [
+        (Q, "10-Q", "Quarterly Corp")
+    ]
+    assert check.index_accessions(DAY, "\n".join(lines), collect.FORMS) == {Q}
+
+
+# A 6-K longer than the filter's limit: a half year of statements and one deal
+LONG_6K_TEXT = "</p><p>Revenue was $4.2 billion." * 3_000 + (
+    "</p><p>We entered into an agreement for AI compute of $9 billion."
+)
+
+
+def test_a_long_6k_keeps_only_the_paragraphs_of_the_filter():
+    body = submission(D, "6-K", main_text=LONG_6K_TEXT).decode()
+    docs, reason, whole = collect.check_submission(D, body, "6-K")
+    assert reason == ""
+    assert [d.type for d in docs] == ["6-K", "EX-99.1"]
+    assert "We entered into an agreement for AI compute of $9 billion." in docs[0].text
+    assert sum(len(d.text) for d in docs) <= MAX_CHARACTERS
+    assert whole > MAX_CHARACTERS
+
+
+def test_a_short_6k_is_read_whole_and_holds_no_characters_before_a_filter():
+    docs, reason, whole = collect.check_submission(
+        D, submission(D, "6-K").decode(), "6-K"
+    )
+    assert reason == "" and whole == 0
+    assert "Item 8.01 Other Events." in docs[0].text
+
+
+def test_a_long_6k_with_no_paragraph_kept_fails_with_its_reason():
+    text = "</p><p>Revenue was $4.2 billion." * 3_000
+    body = submission(D, "6-K", main_text=text).decode()
+    _, reason, whole = collect.check_submission(D, body, "6-K")
+    assert reason == "the filter kept no paragraph" and whole > MAX_CHARACTERS

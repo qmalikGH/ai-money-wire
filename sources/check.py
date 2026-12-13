@@ -23,7 +23,7 @@ from pathlib import Path
 
 from collector.files import CACHE_FOLDER as COLLECTOR_CACHE
 from collector.files import DATA_FOLDER as COLLECTOR_DATA
-from collector.files import FORMS, LISTED_DAYS_NAME, read_rows
+from collector.files import FORMS, LISTED_DAYS_NAME, NOTHING_KEPT, read_rows
 from daily.files import RUN_LOG_PATH as DAILY_RUN_LOG_PATH
 from daily.run import MODEL
 from extraction.check import (
@@ -168,10 +168,13 @@ def criterion_3() -> tuple[bool, str]:
     tens = [
         f
         for f in filings
-        if f["form"] in ("10-Q", "10-Q/A") and f["status"] == "fetched"
+        if f["form"] in ("10-Q", "10-Q/A") and f["status"] in ("fetched", NOTHING_KEPT)
+    ]
+    long_6ks = [
+        f for f in filings if f["form"] in ("6-K", "6-K/A") and f["main_characters"]
     ]
     problems = []
-    for filing in tens:
+    for filing in tens + long_6ks:
         if not filing["main_characters"].isdigit():
             problems.append(
                 f"{filing['accession']}: no characters of the main document"
@@ -180,17 +183,22 @@ def criterion_3() -> tuple[bool, str]:
             int(filing["main_characters"]), MAX_CHARACTERS
         ):
             problems.append(f"{filing['accession']}: more kept than allowed")
+    for filing in long_6ks:
+        if int(filing["main_characters"]) <= MAX_CHARACTERS:
+            problems.append(
+                f"{filing['accession']}: a short 6-K went through the filter"
+            )
     others = [
         f
         for f in filings
-        if f["form"] not in ("10-Q", "10-Q/A") and f["main_characters"]
+        if f["form"] not in ("10-Q", "10-Q/A", "6-K", "6-K/A") and f["main_characters"]
     ]
     if others:
         problems.append(f"{len(others)} filings of other forms hold main_characters")
     return result(
         problems,
-        f"{len(tens)} 10-Qs fetched, each with the characters of its main document "
-        f"and at most {MAX_CHARACTERS:,} kept",
+        f"{len(tens)} 10-Qs and {len(long_6ks)} long 6-Ks through the filter, each "
+        f"with its characters before the filter and at most {MAX_CHARACTERS:,} kept",
     )
 
 
@@ -223,7 +231,7 @@ def criterion_5() -> tuple[bool, str]:
     new = [f for f in filings if f["form"] in NEW_FORMS]
     for filing in new:
         answer = answers.get(filing["accession"])
-        if filing["status"] == "failed":
+        if filing["status"] in ("failed", NOTHING_KEPT):
             if not filing["reason"]:
                 problems.append(f"{filing['accession']}: failed without a reason")
         elif answer is None:

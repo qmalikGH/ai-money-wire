@@ -37,7 +37,7 @@ What Claude found while writing this spec, from the SEC's daily index of four da
 
 ## In scope
 
-1. **The 6-K and 6-K/A.** The Collector lists and fetches them like an 8-K: the main document and the press releases (exhibits 99). The model answers them with the same instructions and the same rule.
+1. **The 6-K and 6-K/A.** The Collector lists and fetches them like an 8-K: the main document and the press releases (exhibits 99). The model answers them with the same instructions and the same rule. A 6-K whose cut holds more than 60,000 characters goes through the filter of the 10-Q ("Long 6-Ks", decided after T19).
 2. **The 10-Q and 10-Q/A, filtered.** A program keeps the paragraphs of the main document that a 10-Q deal stands in (under "Decisions needed") and drops the rest. Only these go to the model. The quote check looks in them.
 3. **T18: the filter keeps the deals.** Before the run reads a 10-Q, the filter is tried on the 5 filings that hold the 7 quotes of package 001 from a 10-Q.
 4. **The back-fill.** The run reads the 6-Ks and 10-Qs from 2026-12-01 on, so the page covers the same days for all forms. Their rows get fields as every row does.
@@ -85,6 +85,8 @@ Each decision holds the recommended choice already. One "yes" approves them all.
 
 No new dependency, service or tool. The cost: this package at most 4 dollars. The run afterwards, an estimate: about 2.50 to 4.50 dollars more in a quiet month, about 5 to 8 dollars more in a month after the end of a quarter (May, August, November), when hundreds of 10-Qs come each day. With the 8 dollars of today, such a month reaches about 13 to 16 dollars. At 15 dollars the run asks the model nothing more until the month ends, and the page stands still. Q decided on 2026-12-13 to start so and to change it after the first month if the cost is too high. A cheaper way, should it be needed: the 10-Q only of the companies that already stand in the data, a few cents a quarter.
 
+The estimate was too low. The package cost 4.58 dollars, above its limit of 4: the fields of the new rows, read by the larger model, cost 2.45 dollars, most of it for two very long 6-Ks. T19 gave about 21 dollars more for a month like November 2026, not 5 to 8. Q decided on 2026-12-13 what follows ("Long 6-Ks").
+
 ### Which sources
 
 **Recommended:** the 6-K and the 10-Q, each with its amendment (/A). The newsrooms of companies leave the plan for now: they are hundreds of websites, each with its own terms, and none has an index. The roadmap keeps them as "Not planned for now".
@@ -128,6 +130,14 @@ T19 has no threshold. Q decided on 2026-12-13: both forms join the daily run, wh
 | The back-fill | From 2026-12-01, like the page | The same days for every form | Only from the day of the merge on |
 | How a 10-Q is fetched | The complete submission, as for an 8-K, then cut to the main document | The Collector does it so already | The index of the filing first, then the main document alone: one request more per filing |
 | The folder | `sources/` for the filter, the measurements and the check | Says what it holds | `more_sources/` |
+
+### Long 6-Ks (decided by Q on 2026-12-13, after T19)
+
+In the back-fill, 20 of about 1,000 6-Ks held more than 100,000 tokens, mostly the statements of a half year. They cost three quarters of the 6-K's cost, and 10 were too long for the model.
+
+**Decided:** a 6-K whose cut holds more than 60,000 characters goes through the filter of the 10-Q: each document of the cut keeps the paragraphs the filter keeps, all of them together at most 60,000 characters. A 6-K of which the filter keeps nothing is stored as "nothing kept", like a 10-Q. The 6-Ks the back-fill answered keep their answer; the 10 that were too long are cut anew and answered (`sources/recut.py`). The estimate: the 6-K costs about 3.50 dollars a month instead of 11.50; a quiet month about 13 dollars, a month after the end of a quarter about 20, and the run stops in its last week. 4 answers "borderline" from long 6-Ks would not have been found; none is clearly an AI deal.
+
+**Alternative:** as decided before T19, and a look in January 2027.
 | The seed | 20261214 | The day of this spec | Another number |
 
 ## Open questions

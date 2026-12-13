@@ -26,7 +26,6 @@ from pathlib import Path
 from collector.collect import daily_index_address, main_types
 from collector.files import (
     DATA_FOLDER,
-    FILTERED_FORMS,
     NO_PARAGRAPH,
     NOTHING_KEPT,
     RUN_LOG_NAME,
@@ -47,8 +46,10 @@ from source_check.sec_client import ContactStringMissing, read_contact_string
 # shows up here. In the index sorted by company name, the form stands after
 # the name and before the CIK: "EXAMPLE CORP   8-K   1234567   20261201   edgar/data/...".
 INDEX_LINE = re.compile(
-    r".*\s(8-K|8-K/A|6-K|6-K/A|10-Q|10-Q/A)\s+\d+\s+(\d{8})\s+edgar/data/\d+/(\S+)\.txt\s*"
+    r".*\s(?<!\sNT\s)(8-K|8-K/A|6-K|6-K/A|10-Q|10-Q/A)\s+\d+\s+(\d{8})\s+"
+    r"edgar/data/\d+/(\S+)\.txt\s*"
 )
+# "(?<!\sNT\s)": the form "NT 10-Q", the notice that a 10-Q comes late, is left out
 # The forms of a day that was listed before spec 011 and not again since
 FORMS_BEFORE_011 = ("8-K", "8-K/A")
 
@@ -130,7 +131,7 @@ def filings_complete(rows: list[dict]) -> tuple[bool, str]:
             if not row["characters"].isdigit() or int(row["characters"]) == 0:
                 problems.append(f"{accession}: the cut holds no text")
         elif row["status"] == NOTHING_KEPT:
-            if row.get("form") not in FILTERED_FORMS or row["reason"] != NO_PARAGRAPH:
+            if row["reason"] != NO_PARAGRAPH or not row.get("main_characters"):
                 problems.append(f"{accession}: {NOTHING_KEPT} without the filter")
         elif row["status"] == "failed":
             if not row["reason"]:
