@@ -4,3 +4,4 @@ fields.second_reading-20261213T104504Z,second-reading,sonnet,317,317,0,0,6490157
 fields.answer-20261213T104506Z,sets-test,haiku,71,71,0,71,1466670,109819,0.125419,
 fields.answer-20261213T104914Z,sets-test,opus,71,0,0,0,0,0,0,"the batch was not sent: BadRequestError, status 400"
 fields.answer-20261213T105448Z,sets-test,opus,71,71,0,0,1466670,69356,3.6269,
+fields.answer-20261213T110045Z,sets-test,sonnet,71,71,0,0,1466670,28770,1.61052,
