@@ -10,7 +10,7 @@ The page shows what the filings say. It does not judge whether the AI boom is a 
 
 Four steps. A workflow on GitHub starts them twice a day, and each run looks back seven days ([`docs/schedule.md`](docs/schedule.md)):
 
-1. **Collect** (`collector/`). A program reads the SEC's daily index and lists every filing of the forms 8-K and 8-K/A of that day, and checks that each one can be fetched. A company files an 8-K when something important happens, for example when it signs a large agreement.
+1. **Collect** (`collector/`). A program reads the SEC's daily index and lists every filing of the forms 8-K, 6-K and 10-Q of that day, with their amendments, and checks that each one can be fetched. A company files an 8-K when something important happens, for example when it signs a large agreement. A company from abroad files a 6-K instead, and a 10-Q is the report of a quarter. Of a 10-Q, and of a very long 6-K, a filter keeps only the paragraphs that may report a deal ([`docs/sources.md`](docs/sources.md)).
 2. **Read** (`extraction/`). A language model, Claude Haiku 5.5, reads each filing and labels it "yes", "borderline" or "no" under a written rule: [`docs/ai-deal-rule.md`](docs/ai-deal-rule.md). For "yes" and "borderline" it copies a short quote from the filing that shows why. For these rows a second model, Claude Sonnet 5.5, records five fields of the deal: the other party, who pays, the kind of deal, the amount and the status, each with its own quote ([`docs/fields.md`](docs/fields.md)).
 3. **Check** (`extraction/`, `page/check.py`). A program checks that each quote stands word for word in the document it names. A quote that does not is not shown. Before a quote is stored, the model is asked whether it names a person, and a quote that does is left out. Other check programs recompute every number on the page from the data files.
 4. **Publish** (`page/`). A static page shows the filings with a checked quote, each with a link to the filing at the SEC, the counts per filing day, and how the model did in the measurement. A page of its own, "Earlier deals", shows the deals from before 2026-12-01 as two public lists record them (`earlier/`). Those rows have no quote from a filing; a sample of them was checked against the filings.
@@ -28,6 +28,7 @@ Before the model labelled new filings, it was measured on a set of filings with 
 - [`docs/schedule.md`](docs/schedule.md): the daily run, the check for names in quotes, and whether GitHub starts the runs on time
 - [`docs/fields-and-quality.md`](docs/fields-and-quality.md): how often each field is right, a second model's check of the reference, and whether the run missed deals
 - [`docs/earlier.md`](docs/earlier.md): the deals from before the page starts, taken from two public lists, and how a sample of them agrees with the filings
+- [`docs/sources.md`](docs/sources.md): the forms 6-K and 10-Q, the filter that shortens them, what they cost and what the model finds in them
 
 Each of the seven has a section "Not measured". The most important limits:
 

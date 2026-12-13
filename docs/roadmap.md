@@ -8,7 +8,7 @@ Status of this file: approved by Q on 2026-12-06, in package 002. On 2026-12-12 
 
 ## Where we stand
 
-State on 2026-12-13, package 010 on `main`, the spec of package 011 drafted. This section is updated at the end of every package.
+State on 2026-12-13, package 010 on `main`, package 011 built on its branch and waiting for Q's review. This section is updated at the end of every package.
 
 | Phase | Package | State |
 |---|---|---|
@@ -23,6 +23,7 @@ State on 2026-12-13, package 010 on `main`, the spec of package 011 drafted. Thi
 | 1 | 008 Schedule | On `main` since 2026-12-12 (pull request 5 of `ai-money-wire`), T12 still open. Q approved the spec `specs/008-schedule.md`, its decisions and the plan on 2026-12-12 with one "yes". The check for names passed T11: it held back 30 of 30 invented sentences that name a person, and none of the 68 stored quotes. The rehearsal, a daily run in a cloud session on 2026-12-12, collected and answered 2026-12-07 to 12-11: 1,071 filings, 1,070 answered, 1 too long for the model, 16 new rows for the page, 1.01 dollars. The page now covers 9 filing days and shows 35 rows. `python -m daily.check` ends no line in "FAILED". After a review of the pull request, a run no longer asks again for an answer that failed for good, and it reads the batches that are paid for also at the budget. The first run on GitHub, started by Q on 2026-12-12 at 22:23 UTC, ended without a failure: it found nothing new, its commit carries a no-reply address and holds three log files, and the page on the web is the committed file byte for byte (criterion 15). It did not use the key for the model. Open: whether GitHub's schedule starts the runs, measured over the seven days from 2026-12-13 to 12-19 (T12). Results in `docs/schedule.md` |
 | 2 | 009 Fields and their quality | Done, on `main` since 2026-12-13 (pull request 6 of `ai-money-wire`). After the merge was published, the page on the web was the committed file byte for byte. Q approved the spec on 2026-12-12. Claude recorded the fields of 85 filings by hand as the reference. On the 71 of the test set, Claude Haiku 5.5 failed T13 with the status (55 of 71), Claude Sonnet 5.5 and Claude Opus 5.5 passed with all five fields; Sonnet is the cheaper and answers the fields. Claude Opus 5.5 gives the reference's value in 63 to 68 of 71 (the cross-check). The second reading of 317 answers "no" by Claude Sonnet 5.5 found no missed deal (T15). The check of the other party's name passed T16. The package cost about 11.96 of its 13 dollars. Claude Sonnet 5.5 recorded the fields of the 35 rows of the page, for 1.37 dollars of the daily run's budget, and the page shows them with their quotes. The filing of 2026-12-08 that was too long was read in part: the answer is "no". Results in `docs/fields-and-quality.md` |
 | 2 | 010 Earlier deals from public lists | Done, on `main` since 2026-12-13 (pull request 7 of `ai-money-wire`). After the merge was published, the page on the web and the page "Earlier deals" were the committed files byte for byte. Two public lists under CC BY 4.0 joined: the AI Compute Deal Ledger and the AI data center buildout and funding tracker, with 78 deals announced before 2026-12-01 and none in both. Claude checked a sample of 20 against the filings at the SEC, with 38 requests: 11 of the 15 deals with a filing agreed (T17: 73 %, band "70 % to 89 %"), 4 differed, 5 had no filing. A new page "Earlier deals" shows the 78 deals with their list and the sample with its result, and the main page links to it. The model was not asked. `python -m earlier.check` and `python -m page.check` end every line in "ok". Results in `docs/earlier.md` |
+| 2 | 011 More sources | Built on its branch, waiting for Q's review. Q approved the spec on 2026-12-13. The run reads every 6-K and 10-Q, with their amendments, besides the 8-K. A filter keeps the paragraphs of a 10-Q that may report a deal: it kept 6 of the 7 quotes of package 001 from a 10-Q (T18). The back-fill read 2026-12-01 to 12-11: 998 6-Ks and 183 10-Qs, 1 new "yes" and 22 new "borderline". The package cost 4.58 dollars, above its limit of 4, mostly for the fields of two very long 6-Ks. T19 found the new forms would add about 20 dollars in a month like November 2026, not 5 to 8. Q decided on 2026-12-13 that a 6-K longer than 60,000 characters goes through the filter too; then the estimate is about 12. Claude read the 23 new rows and 20 answers "no": it gives the model's label to 5 of the 23 and to 19 of the 20. The notice "NT 10-Q" is no longer read as a 10-Q. The newsrooms are left out. Results in `docs/sources.md` |
 
 The pull requests named above are those of the private repository `AI-Money-Map`, which stays unchanged as the archive. Since the copy, the work happens in `ai-money-wire`.
 
@@ -89,6 +90,13 @@ What package 010 found (details in `docs/earlier.md`):
 - Where a filing reports a deal of the lists, it mostly agrees. The four differences are amounts and a date: a list's amount for one agreement where the filing gives a sum for several, an amount of a later announcement, and a party whose share no filing states.
 - 5 of 20 deals have no filing, because a party does not file with the SEC or its filings do not name the deal.
 
+What package 011 found (details in `docs/sources.md`):
+
+- November 2026 held 2,776 6-Ks and 4,140 10-Qs, besides the 6,256 8-Ks.
+- The cost of a form depends on a few very long filings. 106 of the 990 6-Ks the back-fill fetched held more than 60,000 characters and cost 3.34 of the 4.14 dollars of the 6-K. With the filter for long 6-Ks, a quiet month is estimated at about 13 dollars with the 8-K, a month after the end of a quarter at about 20, above the budget of 15.
+- On the new forms the model labels many purchases of companies "borderline" that the rule labels "no". It missed NVIDIA's quarterly report, which holds deals the rule labels "yes". Its accuracy was measured on 8-Ks only.
+- The estimate of the package left out the fields of the new rows at their real size, so the package went above its limit.
+
 What package 009 found (details in `docs/fields-and-quality.md`):
 
 - Five fields of a deal can be read by a model with a quote each: the cheapest model that passes all five is Claude Sonnet 5.5, with 59 to 63 of 71 rows right per field. Claude Haiku 5.5 is right as often on four fields and not on the status.
@@ -99,11 +107,12 @@ What package 009 found (details in `docs/fields-and-quality.md`):
 
 Next steps:
 
-1. Q reads the draft of spec 011 "More sources" (`specs/011-more-sources.md`): the forms 6-K and 10-Q, the 10-Q through a filter, and its decisions. Claude builds it after Q approves it.
+1. Q reviews package 011 on its branch: the summary in the chat and `docs/sources.md`. He decides whether it goes to `main`, and looks at its open points ("Open points for Q" in `docs/sources.md`).
 2. On 2026-12-15, the first run that finds a new filing day uses the key for the model on GitHub and starts the workflow "Page" for the first time. Claude reads its row in `daily/data/runs.csv` and compares the page on the web with the committed file. Until then the secret `ANTHROPIC_API_KEY` is not tested: a run with a key that is not valid does not fail on GitHub, only its row shows it.
 3. After 2026-12-19, Claude reads the log of the daily run and writes T12 into `docs/schedule.md`: on how many of the seven days from 2026-12-13 to 12-19 a run started by the schedule before 17:00 UTC. With 7 of 7, GitHub's schedule stays. With fewer, a small package builds the timer outside GitHub. Then the spec of package 008 is set to "done".
 4. Q revokes the key of package 004 in Anthropic's console, if not done yet. The credit of the account needs watching: the daily run fails at the model without it.
-5. Cloud sessions start with the repository `ai-money-wire`, in the cloud environment "ai-money-map", which can reach the SEC and the page. A session that needs the model finds its key in the variable `MONEY_MAP_API_KEY` of that environment.
+5. In January 2027, after the first month with the new forms, Claude reads the cost of each form in `daily/data/runs.csv` and tells Q.
+6. Cloud sessions start with the repository `ai-money-wire`, in the cloud environment "ai-money-map", which can reach the SEC and the page. A session that needs the model finds its key in the variable `MONEY_MAP_API_KEY` of that environment.
 
 ## Principles
 
@@ -178,7 +187,7 @@ The order follows the numbers from package 001 and from the comparison with the 
 
 | Package | Result |
 |---|---|
-| More sources | The forms 6-K and 10-Q: foreign companies, and deals that first appear in a quarterly report. And the newsrooms of large companies that file nothing for a deal: stored are title, date, link and the extracted fields, not the full text. Until 2026-12-12 two packages, "Forms 6-K and 10-Q" and "Company newsrooms". Spec drafted on 2026-12-13 as package 011: `specs/011-more-sources.md`, waiting for Q. The draft leaves the newsrooms out |
+| More sources | The forms 6-K and 10-Q: foreign companies, and deals that first appear in a quarterly report. And the newsrooms of large companies that file nothing for a deal: stored are title, date, link and the extracted fields, not the full text. Until 2026-12-12 two packages, "Forms 6-K and 10-Q" and "Company newsrooms". Package 011 (`specs/011-more-sources.md`) built the 6-K and the 10-Q and leaves the newsrooms out; they need a spec of their own |
 
 ### Phase 4: Deals and map
 
