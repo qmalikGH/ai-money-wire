@@ -25,7 +25,7 @@ The programs:
 | `page/overview.py` | Writes the question, the tiles, the newest and largest deals and the steps |
 | `page/frame.py` | The colours, cards and header of all pages |
 | `page/check_design.py` | Counts the tiles, arrows, newest and largest deals again from the files |
-| `tests/test_design.py` | 16 tests of the rule of the map, the sections and the check |
+| `tests/test_design.py` | 19 tests of the rule of the map, the sections and the check |
 
 ## What was taken from the mock-up
 
@@ -74,7 +74,7 @@ The rule is the spec's: the 12 companies with the most stated dollars, counted o
 | The tiles say "since 2026-12-01", not "December" | They stay true in January |
 | On a phone the map keeps at least 640 px and can be swiped sideways, with a line that says so | Shrunk to 390 px the names would be about 5 px high |
 
-The map today: 20 deals in 13 arrows between OpenAI, Oracle, Anthropic, SB Energy, Nvidia, Amazon, Broadcom, SpaceX, Alphabet, SoftBank, Microsoft and CoreWeave. All 20 come from the public lists. Of the 52 deals in filings, 31 have two named companies and a payer, and none of them is between two of the 12. The line under the map says so. The largest arrow is OpenAI to Oracle, $800 billion in 2 deals, dashed because its largest deal, the Stargate framework, is not binding.
+The map today: 20 deals in 13 arrows between OpenAI, Oracle, Anthropic, SB Energy, Nvidia, SpaceX, Amazon, Broadcom, Alphabet, SoftBank, Microsoft and CoreWeave, in the order of their dollars, clockwise from the top. SpaceX stands sixth because its deal with Apollo Global Management in a filing (up to $51.3B) counts too. All 20 arrows come from the public lists. Of the 52 deals in filings, 31 have two named companies and a payer, and none of them is between two of the 12. The line under the map says so, and only that: after the review of 2026-12-13, Q had it no longer say that the deals in filings are between smaller companies, because SpaceX is one of the 12. The largest arrow is OpenAI to Oracle, $800 billion in 2 deals, dashed because its largest deal, the Stargate framework, is not binding.
 
 ## How it was checked
 
@@ -83,10 +83,10 @@ The map today: 20 deals in 13 arrows between OpenAI, Oracle, Anthropic, SB Energ
 | 1 | The sections in the order of the mock-up, its colours, and the left-out parts absent | The screenshots below. Line "013-1" of `page.check`: ok |
 | 2 | Every number recomputed from the files | Lines "013-2" of `page.check`: the tiles (52 deals, $67B, 3,038 filings, 162 companies), the 7 newest, the 8 largest, the four steps: ok |
 | 3 | Every arrow links to its deal under the rule | Line "013-3 the map": 12 companies, 13 arrows for 20 deals, each with its link, amount, colour, line and strength: ok. Line "013-3 every link to a part of a page finds it": 40 links: ok |
-| 4 | Nothing run or fetched | Line "7" for each of the three pages: ok. The check now allows a picture drawn in the page, but not the parts of SVG that fetch (`image`, `use`, `foreignObject`, `feImage`, an `href` outside a link) |
+| 4 | Nothing run or fetched | Line "7" for each of the three pages: ok. The check now allows a picture drawn in the page, but not the parts of SVG that fetch or move by themselves (`image`, `use`, `foreignObject`, `feImage`, `animate`, `animateMotion`, `animateTransform`, `set`, an `href` outside a link, an address in `url(…)` in any attribute) |
 | 5 | The table keeps everything | The lines "2", "3", "012-6", "007-8" and "009-8" of `page.check`: ok |
 | 6 | Nothing cut off on a phone | A browser at 390 and 1,360 px: no element is wider than the screen, except the map, which scrolls on its own |
-| 7 | The committed page is what the build writes, and no person is named | `pytest`: 704 passed. Line "9" of `page.check`: ok |
+| 7 | The committed page is what the build writes, and no person is named | `pytest`: 707 passed. Line "9" of `page.check`: ok |
 | 8 | No dollars, no requests | The package asked no model and sent no request. `page.check` and `daily.check` end no line in "FAILED" |
 
 The tests also change the committed page on purpose, an arrow's colour, an arrow's line, a bar, a tile, and see the check fail.
