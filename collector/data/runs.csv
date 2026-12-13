@@ -22,3 +22,5 @@ collect-20261212T213207Z,2026-12-05,0,0,0,1,"the SEC has no daily index for this
 collect-20261212T213208Z,2026-12-06,0,0,0,0,"the SEC has no daily index for this day: no filing day, or not out yet"
 collect-20261212T222418Z,2026-12-05,0,0,0,1,"the SEC has no daily index for this day: no filing day, or not out yet"
 collect-20261212T222419Z,2026-12-06,0,0,0,0,"the SEC has no daily index for this day: no filing day, or not out yet"
+collect-20261213T123719Z,2026-12-01,390,172,2,176,the next run fetches the failed ones again
+collect-20261213T124343Z,2026-12-02,276,111,1,113,the next run fetches the failed ones again

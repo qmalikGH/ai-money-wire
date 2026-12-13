@@ -158,7 +158,7 @@ def day_filings(day: str, collector_folder: Path = COLLECTOR_DATA_FOLDER) -> lis
     rows = read_rows(month_path(day, collector_folder))
     return sorted(
         (
-            {"accession": row["accession"], "cik": row["cik"]}
+            {"accession": row["accession"], "cik": row["cik"], "form": row["form"]}
             for row in rows
             if row["day"] == day and row["status"] == "fetched"
         ),

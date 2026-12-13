@@ -270,7 +270,13 @@ def rehearsal_complete(
     } | failed
     problems, total, failed_here = [], 0, 0
     for day in REHEARSAL_DAYS:
-        of_day = [row for row in filings if row["day"] == day]
+        # The rehearsal collected the 8-Ks. The 6-Ks and 10-Qs of these days
+        # came with spec 011
+        of_day = [
+            row
+            for row in filings
+            if row["day"] == day and row.get("form", "8-K") in ("8-K", "8-K/A")
+        ]
         total += len(of_day)
         failed_here += sum(row["accession"] in failed for row in of_day)
         not_fetched = sum(row["status"] != "fetched" for row in of_day)

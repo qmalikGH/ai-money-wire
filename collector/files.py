@@ -33,7 +33,8 @@ FILING_COLUMNS = [
     "form",
     "cik",
     "company",
-    # "fetched" or "failed"
+    # "fetched", "failed", or for a 10-Q "nothing kept": the filter of spec 011
+    # kept no paragraph, so there is nothing to ask the model
     "status",
     # Why a filing failed. Empty for a fetched filing
     "reason",
@@ -49,6 +50,10 @@ FILING_COLUMNS = [
 FORMS = ("8-K", "8-K/A", "6-K", "6-K/A", "10-Q", "10-Q/A")
 # The forms whose main document goes through the filter of spec 011
 FILTERED_FORMS = ("10-Q", "10-Q/A")
+# The status of a filtered filing of which the filter kept nothing. It is
+# fetched for good and not fetched again (spec 011)
+NOTHING_KEPT = "nothing kept"
+NO_PARAGRAPH = "the filter kept no paragraph"
 
 RUN_COLUMNS = ["run", "day", "listed", "fetched", "failed", "requests", "note"]
 LISTED_DAYS_NAME = "listed-days.csv"

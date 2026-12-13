@@ -45,6 +45,8 @@ from collector.files import (
     FILING_COLUMNS,
     FILTERED_FORMS,
     FORMS,
+    NO_PARAGRAPH,
+    NOTHING_KEPT,
     RUN_COLUMNS,
     RUN_LOG_NAME,
     append_row,
@@ -68,6 +70,8 @@ from source_check.sec_client import (
 from source_check.text import Document, split_submission
 from sources.filter import kept_paragraphs
 
+# A filing in one of these is not fetched again
+DONE = ("fetched", NOTHING_KEPT)
 # Spec 003 collects from this day on. November 2026 was counted in package 002.
 FIRST_DAY = "2026-12-01"
 DAILY_INDEX = "https://www.sec.gov/Archives/edgar/daily-index"
@@ -221,7 +225,7 @@ def check_submission(
         )
     if sum(len(d.text) for d in docs) == 0:
         if form in FILTERED_FORMS:
-            return docs, "the filter kept no paragraph", whole
+            return docs, NO_PARAGRAPH, whole
         return docs, "the cut holds no text", whole
     return docs, "", whole
 
@@ -230,7 +234,7 @@ def is_complete(day: str, stored_of_day: list[dict], data_folder: Path) -> bool:
     """True if the day was listed with the forms of FORMS and each filing is fetched."""
     if listed_forms(day, data_folder) != " ".join(FORMS):
         return False
-    return bool(stored_of_day) and all(r["status"] == "fetched" for r in stored_of_day)
+    return bool(stored_of_day) and all(r["status"] in DONE for r in stored_of_day)
 
 
 def failed_row(filing: dict, reason: str) -> dict:
@@ -259,6 +263,16 @@ def fetch_filing(client: SecClient, filing: dict) -> dict:
     # The complete submission holds every exhibit and picture, often megabytes.
     # Only the plain text of the cut is kept.
     path_in_cache(address, client.cache_folder).unlink(missing_ok=True)
+    if reason == NO_PARAGRAPH:
+        # Fetched for good: fetched again, the 10-Q would give the same
+        return {
+            **filing,
+            "status": NOTHING_KEPT,
+            "reason": reason,
+            "documents": " ".join(d.type for d in docs),
+            "characters": 0,
+            "main_characters": whole,
+        }
     if reason:
         return failed_row(filing, reason)
 
@@ -329,7 +343,7 @@ def collect_day(
     note_listed(day, data_folder)
 
     fetched_before = {
-        row["accession"]: row for row in stored_of_day if row["status"] == "fetched"
+        row["accession"]: row for row in stored_of_day if row["status"] in DONE
     }
     rows = []
     for filing in listed:

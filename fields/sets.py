@@ -41,6 +41,9 @@ ROW_LABELS = ("yes", "borderline")
 # The filing days whose rows are in the reference
 FIRST_DAY = "2026-12-01"
 LAST_DAY = "2026-12-11"
+# Package 009 measured the 8-Ks. The 6-Ks and 10-Qs of these days came with
+# spec 011, after the measurement
+MEASURED_FORMS = ("8-K", "8-K/A")
 # How many filings of the measurement set are for writing the instructions
 FOR_INSTRUCTIONS_COUNT = 14
 
@@ -62,7 +65,10 @@ def december_rows(answers: list[dict], filings: list[dict]) -> list[dict]:
         filing = by_accession.get(answer["accession"])
         if filing is None or not is_row(answer):
             continue
-        if FIRST_DAY <= filing["day"] <= LAST_DAY:
+        if (
+            FIRST_DAY <= filing["day"] <= LAST_DAY
+            and filing.get("form", "8-K") in MEASURED_FORMS
+        ):
             rows.append(
                 {
                     "accession": answer["accession"],

@@ -26,6 +26,9 @@ from pathlib import Path
 from collector.collect import daily_index_address, main_types
 from collector.files import (
     DATA_FOLDER,
+    FILTERED_FORMS,
+    NO_PARAGRAPH,
+    NOTHING_KEPT,
     RUN_LOG_NAME,
     listed_forms,
     read_rows,
@@ -126,6 +129,9 @@ def filings_complete(rows: list[dict]) -> tuple[bool, str]:
                 )
             if not row["characters"].isdigit() or int(row["characters"]) == 0:
                 problems.append(f"{accession}: the cut holds no text")
+        elif row["status"] == NOTHING_KEPT:
+            if row.get("form") not in FILTERED_FORMS or row["reason"] != NO_PARAGRAPH:
+                problems.append(f"{accession}: {NOTHING_KEPT} without the filter")
         elif row["status"] == "failed":
             if not row["reason"]:
                 problems.append(f"{accession}: failed without a reason")
@@ -133,7 +139,10 @@ def filings_complete(rows: list[dict]) -> tuple[bool, str]:
             problems.append(f"{accession}: status {row['status']!r}")
     fetched = sum(row["status"] == "fetched" for row in rows)
     failed = sum(row["status"] == "failed" for row in rows)
+    nothing = sum(row["status"] == NOTHING_KEPT for row in rows)
     detail = f"{fetched} fetched, {failed} failed with a reason"
+    if nothing:
+        detail += f", {nothing} 10-Qs of which the filter kept nothing"
     return not problems, detail if not problems else detail + ". " + "; ".join(problems)
 
 

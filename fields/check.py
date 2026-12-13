@@ -28,6 +28,8 @@ package 004. No program can check that, so its line ends in "not checked".
 Criteria 8 to 11 are checked by `python -m page.check` and by the tests.
 """
 
+import csv
+import io
 import sys
 from pathlib import Path
 
@@ -463,6 +465,25 @@ def labels_as_given(
 # Criterion 12
 
 
+def as_before(root: Path, commit: str, path: str, of_days) -> list[str]:
+    """The rows of the days as they stand now, with the columns the file had at
+    the commit, and only the filings it held then.
+
+    Spec 011 added a column to the files of filings, and the 6-Ks and 10-Qs of
+    these days. Neither changes a row that was there.
+    """
+    old = git(root, "show", f"{commit}:{path}").splitlines()
+    header = old[0].split(",")
+    held = {line.split(",")[1] for line in of_days(old[1:])}
+    with (root / path).open(newline="") as file:
+        rows = [row for row in csv.DictReader(file) if row["accession"] in held]
+    out = io.StringIO()
+    writer = csv.writer(out, lineterminator="\n")
+    for row in rows:
+        writer.writerow([row[column] for column in header])
+    return of_days(out.getvalue().splitlines())
+
+
 def earlier_rows_untouched(root: Path) -> tuple[bool | None, str]:
     """No filing and no answer of 2026-12-01 to 12-11 changed since the spec
     was approved, except the answer of the filing read in part."""
@@ -490,7 +511,7 @@ def earlier_rows_untouched(root: Path) -> tuple[bool | None, str]:
 
     answers_before = of_filings(csv_rows(git(root, "show", f"{before}:{ANSWERS}")))
     problems = []
-    if of_days(csv_rows((root / FILINGS).read_text())) != filings_before:
+    if as_before(root, before, FILINGS, of_days) != filings_before:
         problems.append("a filing of these days changed")
     if of_filings(csv_rows((root / ANSWERS).read_text())) != answers_before:
         problems.append("an answer of these days changed")
