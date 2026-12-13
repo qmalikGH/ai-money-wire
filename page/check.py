@@ -1,10 +1,10 @@
-"""Tests the page against criteria 2 to 9 of spec 005 and criterion 8 of spec 007.
+"""Tests the page against criteria 2 to 9 of spec 005, and criterion 8 of specs 007 and 009.
 
 Usage:
     python -m page.check
 
 Reads page/site/index.html as it is committed and compares it with the data
-files and with docs/extraction-numbers.md. What the page must hold is written
+files, with docs/extraction-numbers.md and with docs/fields-numbers.md. What the page must hold is written
 here once more, as the spec says it, and not taken from page/build.py. So a
 mistake in the build shows here.
 
@@ -26,6 +26,8 @@ from page.build import DAILY_RUN_LOG_PATH, PAGE_PATH, read_answers, read_filings
 
 ROOT = Path(__file__).parent.parent
 NUMBERS_PATH = ROOT / "docs" / "extraction-numbers.md"
+FIELDS_NUMBERS_PATH = ROOT / "docs" / "fields-numbers.md"
+FIELDS_DATA_FOLDER = ROOT / "fields" / "data"
 
 # The first cells of the headers of the three tables of the page
 FILINGS_HEADER = ["Filing day", "Company", "Model", "Person", "Quote", "Filing"]
@@ -277,7 +279,8 @@ def rows_match(page_rows: list[list[dict]], expected: list[dict]) -> tuple[bool,
     if len(on_page) != len(wanted):
         problems.append("the numbers of rows differ")
     for number, (page_cells, data_cells) in enumerate(zip(on_page, wanted), start=1):
-        if page_cells != data_cells:
+        # A seventh cell holds the fields of the row. fields_match reads it
+        if page_cells[:6] != data_cells:
             problems.append(
                 f"row {number} is {page_cells} on the page, {data_cells} in the data"
             )
@@ -570,6 +573,303 @@ def text_parts(page: Page, model_name: str) -> tuple[bool, str]:
     return result(missing, detail)
 
 
+# Spec 009, criterion 8: the fields of each row, their accuracy, the missed deals
+
+# The fields in the order of the numbers file, with the names the page gives them
+FIELD_KEYS = ["other_party", "who_pays", "kind", "amount", "status"]
+FIELD_NAMES = ["Other party", "Who pays", "Kind", "Amount", "Status"]
+FIELDS_HEADER = ["Field"]
+# The model of the cross-check of the reference
+SECOND_MODEL = "Claude Opus 5.5"
+# What the numbers file says of a field that passed T13
+SHOWN_IN_NUMBERS = "The field is shown on the page"
+# The bands of T16 in which the check found every person of set C
+T16_SAFE = ("All of set C, at most 3 of set D", "All of set C, more than 3 of set D")
+# The days of the second reading (T15)
+T15_DAYS = ("2026-12-01", "2026-12-11")
+
+FIELDS_TEXT_PARTS = [
+    "The fields of a deal, and how often they are right",
+    "the other party, who pays, the kind of deal, the amount and the status",
+    "“not stated” means that the filing does not say.",
+    "“not confirmed” means that the model gave a value",
+    "No person checked the reference.",
+    "Not measured: whether a person would record the same values as the reference.",
+]
+FIELDS_LINK_PARTS = [
+    ("what each field means", FILE_IN_REPOSITORY + "docs/fields.md"),
+    ("the results for the fields", FILE_IN_REPOSITORY + "docs/fields-and-quality.md"),
+    ("their numbers", FILE_IN_REPOSITORY + "docs/fields-numbers.md"),
+]
+
+
+def fields_in_numbers(numbers: str, model_name: str) -> list[dict] | None:
+    """For each field, what docs/fields-numbers.md says of the model of the page.
+
+    The rows that agree with the reference, the same for the second model
+    (None while it is not measured), and whether the page shows the field.
+    None while the numbers file has no part for the model.
+    """
+    table = first_table(section(numbers, f"{model_name} on the test set"))
+    if len(table) != len(FIELD_KEYS) + 1:
+        return None
+    second = first_table(section(numbers, "The cross-check of the reference"))
+    safe = any(f"| T16 | {band} |" in numbers for band in T16_SAFE)
+    fields = []
+    for number, row in enumerate(table[1:]):
+        shown = row[5] == SHOWN_IN_NUMBERS
+        if FIELD_KEYS[number] == "other_party":
+            shown = shown and safe
+        fields.append(
+            {
+                "agree": row[1],
+                "second": second[number + 1][1] if second else None,
+                "shown": shown,
+            }
+        )
+    return fields
+
+
+def field_accuracy_matches(
+    page: Page, in_numbers: list[dict], model_name: str
+) -> tuple[bool, str]:
+    """The table of the fields on the page holds the counts of the numbers file."""
+    with_second = all(field["second"] for field in in_numbers)
+    header = ["Field", model_name, *([SECOND_MODEL] if with_second else [])]
+    wanted = [[*header, "On the page"]]
+    for name, field in zip(FIELD_NAMES, in_numbers, strict=True):
+        counts = [field["agree"], *([field["second"]] if with_second else [])]
+        wanted.append([name, *counts, "shown" if field["shown"] else "not shown"])
+    on_page = texts(page.table(FIELDS_HEADER))
+    problems = []
+    if on_page != wanted:
+        problems.append(f"the table is {on_page} on the page, {wanted} in it")
+    shown = sum(field["shown"] for field in in_numbers)
+    return result(problems, f"{shown} of {len(in_numbers)} fields are shown")
+
+
+def stored_fields(data_folder: Path = FIELDS_DATA_FOLDER) -> dict[str, dict]:
+    """The fields of the rows as they are stored, without the answers that failed."""
+    stored = {}
+    for path in sorted(Path(data_folder).glob("fields-????-??.csv")):
+        for row in read_rows(path):
+            if row["state"] == "answered":
+                stored[row["accession"]] = row
+    return stored
+
+
+def expected_deal(
+    stored: dict | None, filing: dict, shown: list[bool]
+) -> tuple[str, list[str]]:
+    """The text of the cell "Deal" of one row, and the addresses its quotes link to.
+
+    For each field that is shown: its name and its value, or "not confirmed"
+    where no value is stored. Then the quotes, each linked to its document.
+    """
+    if stored is None:
+        return "not recorded yet", []
+    party = "the other party"
+    if shown[0] and stored["other_party"] not in ("", "not stated"):
+        party = stored["other_party"]
+    company = filing["company"]
+    who_pays = {
+        "the filer": f"{company} pays, {party} receives",
+        "the other party": f"{party} pays, {company} receives",
+        "both": "both pay",
+        "not stated": "not stated",
+        "": "",
+    }[stored["who_pays"]]
+    if stored["amount_stated"] in ("", "none"):
+        amount = "none stated" if stored["amount_stated"] else ""
+    else:
+        whole, _, rest = stored["amount"].partition(".")
+        number = f"{int(whole):,}" + (f".{rest}" if rest else "")
+        up_to = "up to " if stored["amount_stated"] == "up to" else ""
+        amount = f"{up_to}{number} {stored['amount_unit']}"
+    values = [stored["other_party"], who_pays, stored["kind"], amount, stored["status"]]
+    folder = SEC_FOLDER.format(
+        cik=filing["cik"], folder=filing["accession"].replace("-", "")
+    )
+    text, quotes, links = "", "", []
+    for key, name, value, is_shown in zip(
+        FIELD_KEYS, FIELD_NAMES, values, shown, strict=True
+    ):
+        if not is_shown:
+            continue
+        text += f"{name}: {value or 'not confirmed'}"
+        if value and stored[f"{key}_quote"]:
+            quotes += f"{name}: “{stored[f'{key}_quote']}”"
+            links.append(f"{folder}/{stored[f'{key}_document']}")
+    if quotes:
+        text += "Quotes" + quotes
+    return text, links
+
+
+def fields_match(
+    page_rows: list[list[dict]],
+    expected: list[dict],
+    stored: dict[str, dict],
+    filings: dict[str, dict],
+    shown: list[bool],
+) -> tuple[bool, str]:
+    """Each row shows the fields that passed, each with its quote, and no other."""
+    problems = []
+    with_fields = 0
+    for number, (row, wanted) in enumerate(zip(page_rows, expected), start=1):
+        accession = wanted["accession"]
+        text, links = expected_deal(stored.get(accession), filings[accession], shown)
+        with_fields += accession in stored
+        if len(row) != 7:
+            problems.append(f"row {number} has no cell for the fields")
+        elif row[6]["text"] != text:
+            problems.append(f"row {number} shows {row[6]['text']!r}, not {text!r}")
+        elif row[6]["links"] != links:
+            problems.append(f"the quotes of row {number} link to {row[6]['links']}")
+        if problems:
+            break
+    detail = f"{with_fields} of {len(expected)} rows have stored fields"
+    return result(problems, detail)
+
+
+def read_in_part_matches(
+    page: Page, answers: list[dict], stored: dict[str, dict]
+) -> tuple[bool, str]:
+    """Spec 009, criterion 11: the page counts the filings read in part."""
+    rows = [*answers, *stored.values()]
+    count = len({row["accession"] for row in rows if row["reason"] == "read in part"})
+    if count:
+        sentence = (
+            f"Filings too long for the model, of which it read the first part: {count}."
+        )
+    else:
+        sentence = "No filing was too long for the model."
+    problems = [] if sentence in page.text else [f"missing: {sentence!r}"]
+    return result(problems, f"{count} filings read in part")
+
+
+def missed_sentences(
+    answers: list[dict],
+    filings: dict[str, dict],
+    data_folder: Path = FIELDS_DATA_FOLDER,
+) -> list[str] | None:
+    """What the page says of T15, from the files of the second reading.
+
+    None while there is no second reading, or while a filing it calls "yes"
+    has no label of a person: the page then says nothing of it.
+    """
+    second = read_rows(Path(data_folder) / "second-reading.csv")
+    labels = {
+        row["accession"]: row["label"]
+        for row in read_rows(Path(data_folder) / "second-reading-labels.csv")
+    }
+    said_yes = [row["accession"] for row in second if row["label"] == "yes"]
+    if not second or any(accession not in labels for accession in said_yes):
+        return None
+    missed = sum(labels[accession] == "yes" for accession in said_yes)
+    rows_yes = sum(
+        answer["status"] == "answered"
+        and answer["label"] == "yes"
+        and T15_DAYS[0] <= filings[answer["accession"]]["day"] <= T15_DAYS[1]
+        for answer in answers
+    )
+    sentences = [
+        (
+            f"read a second time the {len(second)} filings of {T15_DAYS[0]} to "
+            f"{T15_DAYS[1]} that the model answered “no”"
+        ),
+        f"It answered “yes” for {len(said_yes) or 'none'} of them.",
+    ]
+    if said_yes:
+        sentences.append(f"labelled {missed or 'none'} of them “yes”.")
+    if missed:
+        sentences.append(
+            f"Deals the model missed: {missed}, out of {missed + rows_yes} "
+        )
+    else:
+        sentences.append("No missed deal was found.")
+    return sentences
+
+
+def sentences_match(page: Page, sentences: list[str]) -> tuple[bool, str]:
+    missing = [
+        f"missing: {sentence!r}" for sentence in sentences if sentence not in page.text
+    ]
+    return result(missing, f"{len(sentences)} sentences compared with the data")
+
+
+def fields_text_parts(page: Page) -> tuple[bool, str]:
+    missing = [f"{part!r}" for part in FIELDS_TEXT_PARTS if part not in page.text]
+    missing += [
+        f"the link {text!r} to {href}"
+        for text, href in FIELDS_LINK_PARTS
+        if (text, href) not in page.links
+    ]
+    missing += [
+        f"the file {href.removeprefix(FILE_IN_REPOSITORY)}"
+        for _, href in FIELDS_LINK_PARTS
+        if not (ROOT / href.removeprefix(FILE_IN_REPOSITORY)).is_file()
+    ]
+    detail = (
+        f"{len(FIELDS_TEXT_PARTS)} parts of the text, {len(FIELDS_LINK_PARTS)} links"
+    )
+    return result(missing, detail)
+
+
+def fields_results(
+    page: Page,
+    page_rows: list[list[dict]],
+    expected: list[dict],
+    answers: list[dict],
+    filings: dict[str, dict],
+    model_name: str,
+) -> list[tuple[str, tuple[bool, str]]]:
+    """The lines of the check for spec 009.
+
+    While the numbers file holds no measurement of the model that answers the
+    fields, the page shows no field, and one line says so.
+    """
+    numbers = FIELDS_NUMBERS_PATH.read_text() if FIELDS_NUMBERS_PATH.exists() else ""
+    in_numbers = fields_in_numbers(numbers, model_name)
+    if in_numbers is None:
+        none_shown = not page.table(FIELDS_HEADER) and all(
+            len(row) == 6 for row in page_rows
+        )
+        problems = [] if none_shown else ["the page shows fields that are not measured"]
+        return [
+            (
+                "009-8 the fields",
+                result(problems, "not measured yet, and the page shows none"),
+            )
+        ]
+    stored = stored_fields()
+    shown = [field["shown"] for field in in_numbers]
+    lines = [
+        (
+            "009-8 the fields of each row",
+            fields_match(page_rows, expected, stored, filings, shown),
+        ),
+        (
+            "009-8 the accuracy of each field",
+            field_accuracy_matches(page, in_numbers, model_name),
+        ),
+        ("009-8 the parts of the text on the fields", fields_text_parts(page)),
+        (
+            "009-11 the filings read in part",
+            read_in_part_matches(page, answers, stored),
+        ),
+    ]
+    sentences = missed_sentences(answers, filings)
+    if sentences is None:
+        absent = "Deals the model may have missed" not in page.text
+        problems = [] if absent else ["the page gives a result that is not there yet"]
+        lines.append(
+            ("009-8 the missed deals", result(problems, "no result yet, none shown"))
+        )
+    else:
+        lines.append(("009-8 the missed deals", sentences_match(page, sentences)))
+    return lines
+
+
 def main() -> int:
     page = Page(PAGE_PATH.read_text())
     measurement = read_measurement()
@@ -621,6 +921,7 @@ def main() -> int:
             "007-8 what a person found",
             person_matches(page, person_sentences(labelled, answers)),
         ),
+        *fields_results(page, page_rows, expected, answers, filings, model_name),
         ("9 no e-mail address or telephone number", no_contact_details(paths)),
         ("9 no key for the API", no_api_keys(paths)),
     ]

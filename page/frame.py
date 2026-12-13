@@ -19,6 +19,10 @@ NUMBERS = f"{REPOSITORY}/blob/main/docs/extraction-numbers.md"
 # What a person found when labelling a sample of the filings (spec 007)
 PERSON_RESULTS = f"{REPOSITORY}/blob/main/docs/fresh-sample.md"
 PERSON_NUMBERS = f"{REPOSITORY}/blob/main/docs/fresh-sample-numbers.md"
+# The fields of a row, and how often they are right (spec 009)
+FIELDS_MEANING = f"{REPOSITORY}/blob/main/docs/fields.md"
+FIELDS_RESULTS = f"{REPOSITORY}/blob/main/docs/fields-and-quality.md"
+FIELDS_NUMBERS = f"{REPOSITORY}/blob/main/docs/fields-numbers.md"
 
 # The pages of the site. The workflow writes the page of the legal notice when
 # it publishes the site, because the legal notice is kept as a secret.
@@ -48,6 +52,8 @@ th { background: #f2f2f2; }
 td.number, th.number { text-align: right; }
 .label { font-weight: bold; white-space: nowrap; }
 .day { white-space: nowrap; }
+td.fields ul { margin: 0; padding-left: 1.1rem; }
+td.fields { min-width: 16rem; }
 footer { border-top: 1px solid #d0d0d0; margin-top: 2rem; padding-top: 0.5rem; }
 /* On a phone, each filing becomes a block, with the quote on a line of its own */
 @media (max-width: 40rem) {
@@ -58,6 +64,7 @@ footer { border-top: 1px solid #d0d0d0; margin-top: 2rem; padding-top: 0.5rem; }
   table.filings tr { border-bottom: 1px solid #d0d0d0; padding: 0.5rem 0; }
   table.filings td { display: inline; border: 0; padding: 0 0.5rem 0 0; }
   table.filings td.quote { display: block; padding: 0.25rem 0; }
+  table.filings td.fields { display: block; padding: 0.25rem 0; }
   /* The header is hidden here, so each of the two labels says whose it is */
   table.filings td.model::before { content: "model: "; font-weight: normal; }
   table.filings td.person::before { content: "person: "; font-weight: normal; }

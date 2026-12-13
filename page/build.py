@@ -3,8 +3,9 @@
 Usage:
     python -m page.build
 
-Reads the filings in collector/data, the answers in extraction/data and the
-labels of a person in fresh_sample/data (spec 007), and writes
+Reads the filings in collector/data, the answers in extraction/data, the
+labels of a person in fresh_sample/data (spec 007) and the fields of each row
+with their measurement in fields/data (spec 009), and writes
 page/site/index.html. Writes the privacy notice of page/privacy.py into
 page/site/privacy.html. It sends no request and needs no key. The pages hold no
 time of writing, so building again without new data changes nothing
@@ -18,6 +19,7 @@ import re
 import sys
 from collections import Counter
 from datetime import date, datetime
+from decimal import Decimal
 from html import escape
 from pathlib import Path
 
@@ -25,6 +27,7 @@ from collector.files import DATA_FOLDER as COLLECTOR_DATA_FOLDER
 from collector.files import read_rows
 from daily.files import BY_SCHEDULE, PASSED
 from daily.files import RUN_LOG_PATH as DAILY_RUN_LOG_PATH
+from extraction.answer import READ_IN_PART
 from extraction.files import DATA_FOLDER as EXTRACTION_DATA_FOLDER
 from extraction.files import INSTRUCTIONS_PATH, MODELS, RUN_LOG_NAME, read_prices
 from extraction.report import (
@@ -34,9 +37,17 @@ from extraction.report import (
     read_measurement,
     thresholds,
 )
+from fields import report as fields_report
+from fields.answer import ANSWERED
+from fields.files import DATA_FOLDER as FIELDS_DATA_FOLDER
+from fields.sets import FIRST_DAY, LAST_DAY
+from fields.values import AMOUNT_NONE, FIELDS, NOT_STATED
 from fresh_sample.files import LABELS_Q_PATH, ROW, SAMPLE_PATH
 from labelled_set.files import LABELS_CLAUDE_PATH, SET_PATH
 from page.frame import (
+    FIELDS_MEANING,
+    FIELDS_NUMBERS,
+    FIELDS_RESULTS,
     METHOD,
     NAME,
     NUMBERS,
@@ -65,6 +76,19 @@ REFERENCE_LABELS = ("yes", "borderline", "no")
 FILING_DAY = re.compile(r"\d{4}-\d{2}-\d{2}")
 # What the column "Person" says for a row that no person labelled
 NOT_CHECKED = "not checked"
+
+# The fields of a row (spec 009), as the page names them
+FIELD_NAMES = {
+    "other_party": "Other party",
+    "who_pays": "Who pays",
+    "kind": "Kind",
+    "amount": "Amount",
+    "status": "Status",
+}
+# A field whose value was not stored: its quote was not found or names a person
+NOT_CONFIRMED = "not confirmed"
+# A row whose fields were not asked for yet, or whose answer failed
+NO_FIELDS = "not recorded yet"
 
 
 # Reading the data
@@ -96,7 +120,102 @@ def read_answers(
     return answers
 
 
+def read_fields(data_folder: Path = FIELDS_DATA_FOLDER) -> dict[str, dict]:
+    """The stored fields of the rows of the page, by accession number.
+
+    Only an answer that did not fail. A row without one is shown without fields.
+    """
+    fields = {}
+    for path in sorted(Path(data_folder).glob("fields-????-??.csv")):
+        fields.update(
+            {
+                row["accession"]: row
+                for row in read_rows(path)
+                if row["state"] == ANSWERED
+            }
+        )
+    return fields
+
+
 # What the page shows
+
+
+def amount_text(stored: dict) -> str:
+    """The amount as a visitor reads it, for example "up to 220,000,000 USD"."""
+    if stored["amount_stated"] == AMOUNT_NONE:
+        return "none stated"
+    number = f"{Decimal(stored['amount']):,}"
+    start = "up to " if stored["amount_stated"] == "up to" else ""
+    return f"{start}{number} {stored['amount_unit']}"
+
+
+def who_pays_text(stored: dict, company: str, other_party: str) -> str:
+    """Who pays and who receives, with the filer's name as the SEC gives it."""
+    if stored["who_pays"] == "the filer":
+        return f"{company} pays, {other_party} receives"
+    if stored["who_pays"] == "the other party":
+        return f"{other_party} pays, {company} receives"
+    if stored["who_pays"] == "both":
+        return "both pay"
+    return NOT_STATED
+
+
+def field_lines(stored: dict, filing: dict, shown: tuple[str, ...]) -> list[dict]:
+    """One line for each field that the page shows: its name, value, quote and link.
+
+    A field whose value was not stored says "not confirmed" and has no quote.
+    """
+    other_party = "the other party"
+    named = stored["other_party"] not in ("", NOT_STATED)
+    if "other_party" in shown and named:
+        other_party = stored["other_party"]
+    values = {
+        "other_party": stored["other_party"],
+        "who_pays": who_pays_text(stored, filing["company"], other_party),
+        "kind": stored["kind"],
+        "amount": amount_text(stored) if stored["amount_stated"] else "",
+        "status": stored["status"],
+    }
+    lines = []
+    for field in FIELDS:
+        if field not in shown:
+            continue
+        key = "amount_stated" if field == "amount" else field
+        confirmed = bool(stored[key])
+        quote = stored[f"{field}_quote"] if confirmed else ""
+        lines.append(
+            {
+                "name": FIELD_NAMES[field],
+                "value": values[field] if confirmed else NOT_CONFIRMED,
+                "quote": quote,
+                "quote_address": primary_document_address(
+                    filing["cik"], filing["accession"], stored[f"{field}_document"]
+                )
+                if quote
+                else "",
+            }
+        )
+    return lines
+
+
+def read_in_part(answers: list[dict], fields: dict[str, dict]) -> int:
+    """The filings that were too long for the model and were read in part."""
+    rows = [*answers, *fields.values()]
+    return len({row["accession"] for row in rows if row.get("reason") == READ_IN_PART})
+
+
+def missed_deals(answers: list[dict], filings: dict[str, dict], data_folder: Path):
+    """The result of T15 with the rows "yes" of its days, or None before it is there."""
+    result = fields_report.missed_deals(data_folder)
+    if result is None:
+        return None
+    rows_yes = sum(
+        answer["status"] == "answered"
+        and answer["label"] == "yes"
+        and FIRST_DAY <= filings[answer["accession"]]["day"] <= LAST_DAY
+        for answer in answers
+    )
+    return result | {"rows_yes": rows_yes, "first_day": FIRST_DAY, "last_day": LAST_DAY}
 
 
 def person_check(
@@ -154,16 +273,23 @@ def person_check(
 
 
 def table_rows(
-    answers: list[dict], filings: dict[str, dict], person: dict[str, str] | None = None
+    answers: list[dict],
+    filings: dict[str, dict],
+    person: dict[str, str] | None = None,
+    fields: dict[str, dict] | None = None,
+    shown: tuple[str, ...] = (),
 ) -> list[dict]:
     """The answers "yes" and "borderline" whose quote was found word for word.
 
     Newest filing day first, within a day "yes" before "borderline", then by
     company. An answer whose quote was not found, names a person or was too
     long is left out. "person" holds the labels a person gave, by accession
-    number. A row without one says "not checked".
+    number. A row without one says "not checked". "fields" holds the stored
+    fields by accession number, and "shown" the fields that passed their
+    threshold. A row without stored fields has None in their place.
     """
     person = person or {}
+    fields = fields or {}
     rows = []
     for answer in answers:
         if answer["status"] != "answered" or answer["label"] not in SHOWN_LABELS:
@@ -185,6 +311,9 @@ def table_rows(
                     filing["cik"], accession, answer["document"]
                 ),
                 "filing_address": index_page_address(filing["cik"], accession),
+                "fields": field_lines(fields[accession], filing, shown)
+                if accession in fields
+                else None,
             }
         )
 
@@ -316,14 +445,35 @@ def run_part(run_time: str, days: list[str], starts: str) -> list[str]:
     ]
 
 
-def rows_part(rows: list[dict]) -> list[str]:
+def fields_cell(lines: list[dict] | None) -> str:
+    """The cell with the fields of a row: each value, and the quotes to open."""
+    if lines is None:
+        return f'<td class="fields">{escape(NO_FIELDS)}</td>'
+    values = "".join(
+        f"<li>{escape(line['name'])}: {escape(line['value'])}</li>" for line in lines
+    )
+    quotes = "".join(
+        f"<li>{escape(line['name'])}: "
+        f"{link(line['quote_address'], '“' + line['quote'] + '”')}</li>"
+        for line in lines
+        if line["quote"]
+    )
+    cell = f"<ul>{values}</ul>"
+    if quotes:
+        cell += f"<details><summary>Quotes</summary><ul>{quotes}</ul></details>"
+    return f'<td class="fields">{cell}</td>'
+
+
+def rows_part(rows: list[dict], with_fields: bool = False) -> list[str]:
+    """The table of the rows. With the column "Deal" once the fields are measured."""
+    deal = "<th>Deal</th>" if with_fields else ""
     lines = [
         '<h2>Filings labelled "yes" or "borderline"</h2>',
         '<div class="scroll">',
         '<table class="filings">',
         (
             "<thead><tr><th>Filing day</th><th>Company</th><th>Model</th>"
-            "<th>Person</th><th>Quote</th><th>Filing</th></tr></thead>"
+            f"<th>Person</th><th>Quote</th><th>Filing</th>{deal}</tr></thead>"
         ),
         "<tbody>",
     ]
@@ -337,6 +487,7 @@ def rows_part(rows: list[dict]) -> list[str]:
             f'<td class="label person">{escape(row["person"])}</td>'
             f'<td class="quote">{link(row["quote_address"], quote)}</td>'
             f"<td>{link(row['filing_address'], row['form'])}</td>"
+            f"{fields_cell(row['fields']) if with_fields else ''}"
             "</tr>"
         )
     lines += ["</tbody>", "</table>", "</div>"]
@@ -449,6 +600,129 @@ def person_part(check: dict) -> list[str]:
     ]
 
 
+def fields_part(numbers: dict, in_part: int) -> list[str]:
+    """What the column "Deal" holds, and how often each field is right (spec 009)."""
+    model_name = MODELS[numbers["model"]][1]
+    second_name = MODELS[fields_report.CROSS_CHECK][1]
+    rows = numbers["rows"]
+    with_second = all(
+        field["second"] is not None for field in numbers["fields"].values()
+    )
+    second_header = (
+        f'<th class="number">{escape(second_name)}</th>' if with_second else ""
+    )
+    lines = [
+        "<h2>The fields of a deal, and how often they are right</h2>",
+        (
+            f"<p>For each row, {escape(model_name)} also recorded five fields of the "
+            "agreement that earns the filing its label: the other party, who pays, "
+            "the kind of deal, the amount and the status "
+            f"({link(FIELDS_MEANING, 'what each field means')}). They are in the "
+            "column “Deal”. Each field has a quote of its own, which a program found "
+            f"word for word in the filing. “{NOT_STATED}” means that the filing does "
+            f"not say. “{NOT_CONFIRMED}” means that the model gave a value, but its "
+            "quote was not found in the filing or names a person, so the value is "
+            f"left out. “{NO_FIELDS}” means that the fields of the row are not "
+            "stored yet.</p>"
+        ),
+        (
+            f"<p>Before that, the model recorded the fields of {rows} other filings. "
+            "Claude had recorded them by hand before: that is the reference. "
+            "No person checked the reference."
+            + (
+                f" In a person's place a second model, {escape(second_name)}, "
+                f"recorded the same {rows} filings without seeing it."
+                if with_second
+                else ""
+            )
+            + f" The table says for how many of the {rows} filings the value is the "
+            "value of the reference.</p>"
+        ),
+        '<div class="scroll">',
+        "<table>",
+        (
+            f'<thead><tr><th>Field</th><th class="number">{escape(model_name)}</th>'
+            f"{second_header}<th>On the page</th></tr></thead>"
+        ),
+        "<tbody>",
+    ]
+    for field in FIELDS:
+        counted = numbers["fields"][field]
+        second = (
+            f'<td class="number">{counted["second"]} of {rows}</td>'
+            if with_second
+            else ""
+        )
+        lines.append(
+            f"<tr><td>{escape(FIELD_NAMES[field])}</td>"
+            f'<td class="number">{counted["agree"]} of {rows}</td>{second}'
+            f"<td>{'shown' if counted['shown'] else 'not shown'}</td></tr>"
+        )
+    found, given = numbers["quotes_found"], numbers["quotes_given"]
+    share = percent(found / given) if given else "-"
+    too_long = (
+        "No filing was too long for the model."
+        if in_part == 0
+        else f"Filings too long for the model, of which it read the first part: {in_part}."
+    )
+    lines += [
+        "</tbody>",
+        "</table>",
+        "</div>",
+        (
+            f"<p>A field is shown when the model gives the value of the reference "
+            f"for {numbers['need']} or more of the {rows} filings. Quotes of a field "
+            f"found word for word: {found} of {given} ({share}). {too_long}</p>"
+        ),
+        (
+            "<p>Not measured: whether a person would record the same values as the "
+            "reference. Claude wrote the reference, and both models are Claude "
+            "models, so a mistake that all of them make stays hidden. More in "
+            f"{link(FIELDS_RESULTS, 'the results for the fields')} and "
+            f"{link(FIELDS_NUMBERS, 'their numbers')}.</p>"
+        ),
+    ]
+    return lines
+
+
+def missed_part(missed: dict) -> list[str]:
+    """The result of the second reading of the answers "no" (spec 009, T15)."""
+    span = f"{escape(missed['first_day'])} to {escape(missed['last_day'])}"
+    said_yes, count = missed["said_yes"], missed["missed"]
+    sentences = [
+        (
+            f"A stronger model, {escape(MODELS[missed['reader']][1])}, read a second "
+            f"time the {missed['read']} filings of {span} that the model answered “no” "
+            "and whose text holds a word for AI. It answered “yes” for "
+            f"{said_yes or 'none'} of them."
+        )
+    ]
+    if said_yes:
+        sentences.append(
+            f"A person labelled these {said_yes} by hand, and labelled "
+            f"{count or 'none'} of them “yes”."
+        )
+    if count:
+        total = count + missed["rows_yes"]
+        result = (
+            f"Deals the model missed: {count}, out of {total} "
+            f"({percent(count / total)}). The {total} are these {count} and the "
+            f"{missed['rows_yes']} rows of the same days that the model labelled “yes”."
+        )
+    else:
+        result = "No missed deal was found."
+    return [
+        "<h2>Deals the model may have missed</h2>",
+        f"<p>{' '.join(sentences)}</p>",
+        f"<p>{result}</p>",
+        (
+            "<p>Not measured: a deal in a filing without a word for AI, and a deal "
+            f"that both models miss. More in {link(FIELDS_NUMBERS, 'the numbers of the fields')}."
+            "</p>"
+        ),
+    ]
+
+
 def render(
     model_name: str,
     rows: list[dict],
@@ -457,6 +731,9 @@ def render(
     result: dict,
     check: dict,
     starts: str,
+    field_numbers: dict | None = None,
+    in_part: int = 0,
+    missed: dict | None = None,
 ) -> str:
     body = [
         "<header>",
@@ -466,10 +743,12 @@ def render(
         "<main>",
         *intro_part(model_name, check),
         *run_part(run_time, [count["day"] for count in counts], starts),
-        *rows_part(rows),
+        *rows_part(rows, with_fields=field_numbers is not None),
         *counts_part(counts),
         *accuracy_part(result, model_name),
         *person_part(check),
+        *(fields_part(field_numbers, in_part) if field_numbers else []),
+        *(missed_part(missed) if missed else []),
         "</main>",
         *footer_part(),
     ]
@@ -485,6 +764,7 @@ def build_page(
     sample_path: Path = SAMPLE_PATH,
     labels_q_path: Path = LABELS_Q_PATH,
     daily_run_log: Path = DAILY_RUN_LOG_PATH,
+    fields_folder: Path = FIELDS_DATA_FOLDER,
 ) -> str:
     measurement = read_measurement(
         data_folder, set_path, labels_path, instructions_path
@@ -497,14 +777,23 @@ def build_page(
     answers = read_answers(model, measurement["instructions"], data_folder)
     filings = read_filings(collector_folder)
     check = person_check(answers, sample_path, labels_q_path)
+    # None while the fields are not measured. The page then shows none
+    field_numbers = fields_report.field_numbers(fields_folder)
+    shown = ()
+    if field_numbers:
+        shown = tuple(f for f in FIELDS if field_numbers["fields"][f]["shown"])
+    fields = read_fields(fields_folder)
     return render(
         MODELS[model][1],
-        table_rows(answers, filings, check["labels"]),
+        table_rows(answers, filings, check["labels"], fields, shown),
         counts_per_day(answers, filings),
         last_run(read_rows(Path(data_folder) / RUN_LOG_NAME)),
         accuracy(measurement, model),
         check,
         how_runs_start(read_rows(daily_run_log)),
+        field_numbers,
+        read_in_part(answers, fields),
+        missed_deals(answers, filings, Path(fields_folder)),
     )
 
 

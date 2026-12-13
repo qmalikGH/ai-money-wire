@@ -566,5 +566,400 @@ def test_the_check_finds_a_missing_part_of_the_text_or_a_link():
 def test_the_committed_page_passes_every_check(capsys):
     assert check.main() == 0
     lines = capsys.readouterr().out.splitlines()
-    assert {line.split()[0] for line in lines} == set("23456789") | {"007-8"}
+    numbers = set("23456789") | {"007-8", "009-8", "009-11"}
+    assert {line.split()[0] for line in lines} <= numbers
+    assert {line.split()[0] for line in lines} >= numbers - {"009-11"}
     assert all(line.endswith("... ok") for line in lines)
+
+
+# The fields of a row (spec 009)
+
+FIELD_NUMBERS = {
+    "model": "haiku",
+    "rows": 71,
+    "need": 57,
+    "fields": {
+        "other_party": {"agree": 60, "second": 66, "shown": True},
+        "who_pays": {"agree": 64, "second": 68, "shown": True},
+        "kind": {"agree": 62, "second": 65, "shown": True},
+        "amount": {"agree": 50, "second": 61, "shown": False},
+        "status": {"agree": 58, "second": 60, "shown": True},
+    },
+    "quotes_found": 340,
+    "quotes_given": 350,
+}
+SHOWN = ("other_party", "who_pays", "kind", "status")
+
+# The parts of docs/fields-numbers.md that the check reads, for FIELD_NUMBERS
+FIELDS_NUMBERS_FILE = """# The fields: the numbers
+
+## Claude Haiku 5.5 on the test set
+
+| Field | Rows that agree | Share | 95 % interval | Band of T13 | What follows |
+|---|---|---|---|---|---|
+| The other party | 60 of 71 | x | x | 57 or more | The field is shown on the page |
+| Who pays | 64 of 71 | x | x | 57 or more | The field is shown on the page |
+| The kind of deal | 62 of 71 | x | x | 57 or more | The field is shown on the page |
+| The amount | 50 of 71 | x | x | 56 or fewer | The field is not shown. Q decides |
+| The status | 58 of 71 | x | x | 57 or more | The field is shown on the page |
+
+## The cross-check of the reference
+
+| Field | Claude Opus 5.5 gives the reference's value | Share | x | Share |
+|---|---|---|---|---|
+| The other party | 66 of 71 | x | x | x |
+| Who pays | 68 of 71 | x | x | x |
+| The kind of deal | 65 of 71 | x | x | x |
+| The amount | 61 of 71 | x | x | x |
+| The status | 60 of 71 | x | x | x |
+
+## T16: no person in a field
+
+| | Band | What follows |
+|---|---|---|
+| T16 | All of set C, at most 3 of set D | x |
+"""
+
+
+def stored_fields(accession, **changes):
+    """The stored fields of a filing, each with a quote that was found."""
+    stored = {
+        "accession": accession,
+        "state": "answered",
+        "reason": "",
+        "other_party": "Beta Cloud Inc.",
+        "who_pays": "the other party",
+        "kind": "capacity",
+        "amount_stated": "up to",
+        "amount": "220000000",
+        "amount_unit": "USD",
+        "status": "definitive",
+    }
+    for field in ("other_party", "who_pays", "kind", "amount", "status"):
+        stored[f"{field}_quote"] = f"{field} quote of {accession}"
+        stored[f"{field}_document"] = "main.htm"
+        stored[f"{field}_check"] = "found"
+    return stored | changes
+
+
+def test_a_row_shows_who_pays_and_who_receives_by_name():
+    lines = build.field_lines(
+        stored_fields("a"), filing("a", "2026-12-01"), build.FIELDS
+    )
+
+    assert [(line["name"], line["value"]) for line in lines] == [
+        ("Other party", "Beta Cloud Inc."),
+        ("Who pays", "Beta Cloud Inc. pays, Alpha Corp receives"),
+        ("Kind", "capacity"),
+        ("Amount", "up to 220,000,000 USD"),
+        ("Status", "definitive"),
+    ]
+    assert lines[2]["quote"] == "kind quote of a"
+    assert lines[2]["quote_address"].endswith("/1/a/main.htm")
+
+
+def test_the_amount_is_shown_with_its_unit_or_as_none_stated():
+    megawatts = stored_fields(
+        "a", amount_stated="exact", amount="100", amount_unit="MW"
+    )
+    part = stored_fields("a", amount_stated="exact", amount="0.85", amount_unit="USD")
+    none = stored_fields("a", amount_stated="none", amount="", amount_unit="")
+
+    assert build.amount_text(megawatts) == "100 MW"
+    assert build.amount_text(part) == "0.85 USD"
+    assert build.amount_text(none) == "none stated"
+
+
+def test_a_field_that_failed_its_threshold_is_not_shown():
+    lines = build.field_lines(stored_fields("a"), filing("a", "2026-12-01"), SHOWN)
+
+    assert [line["name"] for line in lines] == [
+        "Other party",
+        "Who pays",
+        "Kind",
+        "Status",
+    ]
+
+
+def test_a_value_that_was_not_stored_says_not_confirmed_and_has_no_quote():
+    stored = stored_fields(
+        "a", other_party="", other_party_quote="", other_party_check="not found"
+    )
+    lines = build.field_lines(stored, filing("a", "2026-12-01"), build.FIELDS)
+
+    assert (lines[0]["value"], lines[0]["quote"]) == ("not confirmed", "")
+    # Without a name, the other party is called just that
+    assert lines[1]["value"] == "the other party pays, Alpha Corp receives"
+
+
+def test_a_name_that_is_not_shown_does_not_appear_under_who_pays():
+    without_name = tuple(field for field in build.FIELDS if field != "other_party")
+    lines = build.field_lines(
+        stored_fields("a", who_pays="the filer"),
+        filing("a", "2026-12-01"),
+        without_name,
+    )
+
+    assert lines[0]["value"] == "Alpha Corp pays, the other party receives"
+
+
+def rows_with_fields(fields, shown=SHOWN):
+    answers, filings = small_world()
+    return build.table_rows(answers, filings, None, fields, shown), answers, filings
+
+
+def page_with_fields(rows, missed=None, in_part=0):
+    return page_with_more(rows, FIELD_NUMBERS, in_part, missed)
+
+
+def page_with_more(rows, field_numbers, in_part, missed):
+    result = {
+        "filings": 1,
+        "counts": Counter({("yes", "yes"): 1}),
+        "found": 1,
+        "quoted": 1,
+    }
+    return build.render(
+        "Claude Haiku 5.5",
+        rows,
+        ONE_DAY,
+        "2026-12-06 19:35 UTC",
+        result,
+        PERSON_CHECK,
+        build.how_runs_start([]),
+        field_numbers,
+        in_part,
+        missed,
+    )
+
+
+def test_before_the_fields_are_measured_the_page_shows_none():
+    rows, _, _ = rows_with_fields({"a": stored_fields("a")})
+    html = page_with_more(rows, None, 0, None)
+
+    assert "<th>Deal</th>" not in html
+    assert "Beta Cloud" not in html
+    assert "how often they are right" not in html
+
+
+def test_each_row_shows_its_fields_each_with_its_quote():
+    rows, _, _ = rows_with_fields({"a": stored_fields("a")})
+    page = check.Page(page_with_fields(rows))
+
+    table = page.table(check.FILINGS_HEADER)
+    assert [cell["text"] for cell in table[0]][6] == "Deal"
+    # Newest day first: filing b has no stored fields, filing a has them
+    assert table[1][6]["text"] == "not recorded yet"
+    deal = table[2][6]
+    assert deal["text"].startswith("Other party: Beta Cloud Inc.Who pays: Beta Cloud")
+    assert "Amount" not in deal["text"]
+    assert "Quotes" in deal["text"] and "“kind quote of a”" in deal["text"]
+    assert len(deal["links"]) == 4
+    assert check.nothing_fetched(page)[0]
+
+
+def test_a_value_of_a_field_cannot_add_markup_to_the_page():
+    stored = stored_fields("a", other_party="<b>Beta</b>", kind_quote="<i>x</i>")
+    rows, _, _ = rows_with_fields({"a": stored})
+    html = page_with_fields(rows)
+
+    assert "<b>Beta</b>" not in html and "&lt;b&gt;Beta&lt;/b&gt;" in html
+    assert "<i>x</i>" not in html
+
+
+def test_the_page_gives_the_accuracy_of_each_field_and_the_cross_check():
+    rows, _, _ = rows_with_fields({})
+    page = check.Page(page_with_fields(rows, in_part=1))
+
+    assert check.texts(page.table(check.FIELDS_HEADER)) == [
+        ["Field", "Claude Haiku 5.5", "Claude Opus 5.5", "On the page"],
+        ["Other party", "60 of 71", "66 of 71", "shown"],
+        ["Who pays", "64 of 71", "68 of 71", "shown"],
+        ["Kind", "62 of 71", "65 of 71", "shown"],
+        ["Amount", "50 of 71", "61 of 71", "not shown"],
+        ["Status", "58 of 71", "60 of 71", "shown"],
+    ]
+    assert "No person checked the reference." in page.text
+    assert "for 57 or more of the 71 filings" in page.text
+    assert "found word for word: 340 of 350 (97.1 %)" in page.text
+    assert "of which it read the first part: 1." in page.text
+    assert check.fields_text_parts(page)[1].startswith("6 parts of the text")
+
+
+def test_without_the_cross_check_the_table_has_one_column_of_counts():
+    numbers = FIELD_NUMBERS | {
+        "fields": {
+            name: field | {"second": None}
+            for name, field in FIELD_NUMBERS["fields"].items()
+        }
+    }
+    rows, _, _ = rows_with_fields({})
+    page = check.Page(page_with_more(rows, numbers, 0, None))
+
+    assert check.texts(page.table(check.FIELDS_HEADER))[0] == [
+        "Field",
+        "Claude Haiku 5.5",
+        "On the page",
+    ]
+    assert "a second model" not in page.text
+    assert "No filing was too long for the model." in page.text
+
+
+MISSED = {
+    "reader": "opus",
+    "read": 240,
+    "said_yes": 2,
+    "missed": 0,
+    "rows_yes": 8,
+    "first_day": "2026-12-01",
+    "last_day": "2026-12-11",
+}
+
+
+def test_the_page_says_when_no_missed_deal_was_found():
+    rows, _, _ = rows_with_fields({})
+    page = check.Page(page_with_fields(rows, MISSED))
+
+    assert "A stronger model, Claude Opus 5.5, read a second time the 240" in page.text
+    assert "It answered “yes” for 2 of them." in page.text
+    assert "labelled none of them “yes”." in page.text
+    assert "No missed deal was found." in page.text
+
+
+def test_the_page_gives_the_share_of_deals_missed():
+    rows, _, _ = rows_with_fields({})
+    page = check.Page(page_with_fields(rows, MISSED | {"missed": 2}))
+
+    assert "Deals the model missed: 2, out of 10 (20.0 %)." in page.text
+
+
+def test_the_filings_read_in_part_are_counted_once_each():
+    answers = [answer("a", "yes") | {"reason": "read in part"}, answer("b", "no")]
+    fields = {
+        "a": stored_fields("a", reason="read in part"),
+        "c": stored_fields("c", reason="read in part"),
+    }
+
+    assert build.read_in_part(answers, fields) == 2
+
+
+# The check of the fields
+
+
+def test_the_check_reads_the_fields_of_the_model_in_the_numbers_file():
+    in_numbers = check.fields_in_numbers(FIELDS_NUMBERS_FILE, "Claude Haiku 5.5")
+
+    assert [field["agree"] for field in in_numbers][:2] == ["60 of 71", "64 of 71"]
+    assert [field["second"] for field in in_numbers][4] == "60 of 71"
+    assert [field["shown"] for field in in_numbers] == [True, True, True, False, True]
+    assert check.fields_in_numbers(FIELDS_NUMBERS_FILE, "Claude Sonnet 5.5") is None
+
+    # A check for names that missed a person keeps the name off the page
+    unsafe = FIELDS_NUMBERS_FILE.replace("All of set C, at most 3", "It misses")
+    assert not check.fields_in_numbers(unsafe, "Claude Haiku 5.5")[0]["shown"]
+
+
+def test_the_check_compares_the_accuracy_of_the_fields_with_the_numbers_file():
+    in_numbers = check.fields_in_numbers(FIELDS_NUMBERS_FILE, "Claude Haiku 5.5")
+    rows, _, _ = rows_with_fields({})
+    html = page_with_fields(rows)
+
+    assert check.field_accuracy_matches(
+        check.Page(html), in_numbers, "Claude Haiku 5.5"
+    ) == (True, "4 of 5 fields are shown")
+    changed = html.replace("60 of 71", "61 of 71")
+    ok, detail = check.field_accuracy_matches(
+        check.Page(changed), in_numbers, "Claude Haiku 5.5"
+    )
+    assert not ok and "61 of 71" in detail
+
+
+def test_the_check_finds_a_field_of_a_row_that_differs_from_the_data():
+    stored = {"a": stored_fields("a")}
+    rows, answers, filings = rows_with_fields(stored)
+    for accession, a_filing in filings.items():
+        a_filing["accession"] = accession
+    html = page_with_fields(rows)
+    expected = check.expected_rows(answers, filings)
+    shown = [True, True, True, False, True]
+
+    def compared(html, stored=stored):
+        page_rows = check.Page(html).table(check.FILINGS_HEADER)[1:]
+        return check.fields_match(page_rows, expected, stored, filings, shown)
+
+    assert compared(html) == (True, "1 of 2 rows have stored fields")
+    # The six cells of spec 005 still match with the seventh cell there
+    page_rows = check.Page(html).table(check.FILINGS_HEADER)[1:]
+    assert check.rows_match(page_rows, expected)[0]
+
+    ok, detail = compared(html.replace("Kind: capacity", "Kind: hardware"))
+    assert not ok and "row 2 shows" in detail
+    ok, detail = compared(html.replace("/1/a/main.htm", "/1/a/other.htm"))
+    assert not ok and "the quotes of row 2 link to" in detail
+    # A field that failed its threshold must not be on the page
+    ok, _ = compared(page_with_fields(rows_with_fields(stored, build.FIELDS)[0]))
+    assert not ok
+    # A row whose fields are stored must show them
+    ok, detail = compared(html, {"a": stored["a"], "b": stored_fields("b")})
+    assert not ok and "row 1 shows 'not recorded yet'" in detail
+
+
+def test_the_check_writes_the_amount_as_the_page_does():
+    a_filing = filing("a", "2026-12-01")
+    for stored in (
+        stored_fields("a"),
+        stored_fields("a", amount_stated="exact", amount="0.85"),
+        stored_fields("a", amount_stated="exact", amount="100", amount_unit="MW"),
+        stored_fields("a", amount_stated="none", amount="", amount_unit=""),
+        stored_fields("a", who_pays="both"),
+        stored_fields("a", who_pays="the filer", other_party="not stated"),
+        stored_fields("a", kind="", kind_quote="", kind_check="names a person"),
+    ):
+        lines = build.field_lines(stored, a_filing, build.FIELDS)
+        text, links = check.expected_deal(stored, a_filing, [True] * 5)
+        values = "".join(f"{line['name']}: {line['value']}" for line in lines)
+        assert text.startswith(values + "Quotes")
+        assert len(links) == sum(bool(line["quote"]) for line in lines)
+
+
+def second_reading_world(tmp_path, labels_of_q):
+    """A second reading of three answers "no": it calls two of them "yes"."""
+    second = [
+        {"accession": "x", "model": "opus", "status": "answered", "label": "yes"},
+        {"accession": "y", "model": "opus", "status": "answered", "label": "yes"},
+        {"accession": "z", "model": "opus", "status": "answered", "label": "no"},
+    ]
+    write_rows(
+        [dict.fromkeys(ANSWER_COLUMNS, "") | row for row in second],
+        tmp_path / "second-reading.csv",
+        ANSWER_COLUMNS,
+    )
+    if labels_of_q:
+        write_rows(
+            [{"accession": a, "label": label} for a, label in labels_of_q.items()],
+            tmp_path / "second-reading-labels.csv",
+            ["accession", "label"],
+        )
+
+
+def test_the_check_compares_the_missed_deals_with_the_files(tmp_path):
+    answers, filings = small_world()
+
+    second_reading_world(tmp_path, {})
+    assert check.missed_sentences(answers, filings, tmp_path) is None
+    assert build.missed_deals(answers, filings, tmp_path) is None
+
+    second_reading_world(tmp_path, {"x": "yes", "y": "borderline"})
+    sentences = check.missed_sentences(answers, filings, tmp_path)
+    missed = build.missed_deals(answers, filings, tmp_path)
+    rows, _, _ = rows_with_fields({})
+    page = check.Page(page_with_fields(rows, missed))
+
+    # One missed deal, and one row "yes" on these days
+    assert "Deals the model missed: 1, out of 2 " in sentences
+    assert check.sentences_match(page, sentences) == (
+        True,
+        "4 sentences compared with the data",
+    )
+    other = check.Page(page_with_fields(rows, missed | {"missed": 0}))
+    assert not check.sentences_match(other, sentences)[0]

@@ -451,9 +451,10 @@ def second_reading_part(data_folder: Path) -> list[str]:
                 f"| {by_q.get(accession, 'not labelled yet')} |"
             )
         lines.append("")
-    if any(row["accession"] not in by_q for row in said_yes):
+    result = missed_deals(data_folder)
+    if result is None:
         return [*lines, "Q has not labelled each of them yet. No band before that.", ""]
-    missed = sum(by_q[row["accession"]] == "yes" for row in said_yes)
+    missed = result["missed"]
     if missed == 0:
         band, follows = "0", "No missed deal found"
     elif missed < T15_Q_DECIDES_FROM:
@@ -564,6 +565,86 @@ def cost_part(data_folder: Path) -> list[str]:
         "",
     ]
     return lines
+
+
+# What the page shows of the measurement
+
+
+def party_check_is_safe(data_folder: Path = DATA_FOLDER) -> bool:
+    """T16: the check reported every invented person of set C."""
+    results = read_rows(Path(data_folder) / party_measure.RESULTS_NAME)
+    set_c = [row for row in results if row["set"] == "C"]
+    return bool(set_c) and all(row["verdict"] != "no person" for row in set_c)
+
+
+def field_numbers(
+    data_folder: Path = DATA_FOLDER,
+    sets_path: Path = SETS_PATH,
+    reference_path: Path = REFERENCE_PATH,
+    instructions_path: Path = INSTRUCTIONS_PATH,
+    model: str = MODEL,
+) -> dict | None:
+    """The accuracy of each field for the model that answers the rows of the page.
+
+    None while that model has no answers for the test set. "shown" says
+    whether the page shows the field: it passed T13, and for the name of the
+    other party the check of T16 is safe too. "second" is the count of the
+    cross-check, None while it is not measured.
+    """
+    data_folder = Path(data_folder)
+    reference = rows_of_use(read_rows(sets_path), read_rows(reference_path), FOR_TEST)
+    measured = measured_models(
+        read_rows(data_folder / SETS_ANSWERS_NAME),
+        checksum(Path(instructions_path).read_text()),
+        [row["accession"] for row in reference],
+    )
+    if model not in measured:
+        return None
+    need = threshold_t13(len(reference))
+    found, given = quotes_found(measured[model])
+    fields = {}
+    for field in FIELDS:
+        count = len(agreeing(field, reference, measured[model]))
+        shown = count >= need
+        if field == "other_party":
+            shown = shown and party_check_is_safe(data_folder)
+        second = None
+        if CROSS_CHECK in measured:
+            second = len(agreeing(field, reference, measured[CROSS_CHECK]))
+        fields[field] = {"agree": count, "second": second, "shown": shown}
+    return {
+        "model": model,
+        "rows": len(reference),
+        "need": need,
+        "fields": fields,
+        "quotes_found": found,
+        "quotes_given": given,
+    }
+
+
+def missed_deals(data_folder: Path = DATA_FOLDER) -> dict | None:
+    """The result of T15, or None while Q has not labelled each "yes" of the second reading.
+
+    "missed" counts the filings that the first request answered "no", the
+    second reading "yes", and Q "yes".
+    """
+    data_folder = Path(data_folder)
+    answers = read_rows(data_folder / second_reading.ANSWERS_NAME)
+    if not answers:
+        return None
+    by_q = {
+        row["accession"]: row["label"]
+        for row in read_rows(data_folder / second_reading.LABELS_NAME)
+    }
+    said_yes = [row["accession"] for row in answers if row["label"] == "yes"]
+    if any(accession not in by_q for accession in said_yes):
+        return None
+    return {
+        "reader": answers[0]["model"],
+        "read": len(answers),
+        "said_yes": len(said_yes),
+        "missed": sum(by_q[accession] == "yes" for accession in said_yes),
+    }
 
 
 def measured_models(
