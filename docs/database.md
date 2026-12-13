@@ -31,6 +31,8 @@ The closed measurements of packages 001 to 013 stay files next to their document
 
 Each table has the columns of its file, a type for each column, a primary key, and foreign keys where a row names a filing or a deal. The SQL is `database/migrations/001_tables.sql`; `database/tables.py` holds the same tables for Python, and a test compares the two. Every table has Row Level Security on and no policy, so only a secret key reaches it.
 
+Spec 015 added a 19th table, `company_floors`: the floor of each company in the AI stack, under the rule in `docs/floors.md`. Its SQL is `database/migrations/002_company_floors.sql`. It replaces no file; Claude wrote it with `python -m deals.floors place`.
+
 ## How the programs reach it
 
 - Every program reads and writes through `database/store.py`, over Supabase's REST interface, with Python's standard library. A direct connection to PostgreSQL would not pass the network of a cloud session, which lets only HTTPS out.

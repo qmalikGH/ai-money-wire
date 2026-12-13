@@ -24,6 +24,7 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 from database.store import StoreError, open_store
+from deals.floors import FLOOR_NAMES, problems_of
 from extraction.check import no_api_keys, no_contact_details, repository_files
 from extraction.files import MODELS, read_prices, read_rows
 from extraction.report import chosen_model, model_results, read_measurement
@@ -1232,6 +1233,26 @@ def earlier_results(main_page: Page, store) -> list[tuple[str, tuple[bool, str]]
     ]
 
 
+FLOORS_PATH = Path(__file__).parent.parent / "docs" / "floors.md"
+
+
+def floors_match(store, rule: str) -> tuple[bool, str]:
+    """Criterion 1 of spec 015: the rule names the seven floors, and every
+    company has a row with a floor of the rule and one sentence why."""
+    missing = [
+        f"{name} ({key})"
+        for key, name in FLOOR_NAMES.items()
+        if f"| {name} | `{key}` |" not in rule
+    ]
+    if missing:
+        return False, "docs/floors.md does not name the floor " + ", ".join(missing)
+    rows = store.rows("company_floors")
+    problems = problems_of(rows, store.rows("companies"))
+    if problems:
+        return False, "; ".join(problems[:3])
+    return True, f"{len(rows)} companies, each on one of the {len(FLOOR_NAMES)} floors"
+
+
 def checked(store) -> list[tuple[str, tuple[bool, str]]]:
     """Every line of the check, with the page as it is committed."""
     page = Page(PAGE_PATH.read_text())
@@ -1302,6 +1323,10 @@ def checked(store) -> list[tuple[str, tuple[bool, str]]]:
         *fields_results(page, page_rows, expected, answers, filings, store),
         *earlier_results(page, store),
         ("011-8 the count per form", forms_line_matches(page, answers, filings)),
+        (
+            "015-1 every company on a floor",
+            floors_match(store, FLOORS_PATH.read_text()),
+        ),
         *design_results(
             page,
             PAGE_PATH.read_text(),
