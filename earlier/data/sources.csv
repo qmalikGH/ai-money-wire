@@ -1,0 +1,3 @@
+list,address,read_at,status,bytes,sha256,licence,licence_stated_at,updated,deals
+ledger,https://www.regardsofwallstreet.com/data/ai-deals.csv,2026-12-13T11:54:59+00:00,200,104690,a07e44f5a92d5ddbc3bd1071db80982bbb052914e85daa66f8b7a296ecf7dbed,CC BY 4.0,https://www.regardsofwallstreet.com/data/ai-deals.csv,2026-12-11,66
+tracker,https://carbonneutraldatacenter.com/tracker/deals.csv,2026-12-13T11:55:00+00:00,200,4564,dfe2d6afdf079328af650c9457534254dc78a31f2457c6f1b9d5a4d21778cfe0,CC BY 4.0,https://carbonneutraldatacenter.com/tracker,,14
