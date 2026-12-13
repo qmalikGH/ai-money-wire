@@ -12,8 +12,10 @@ Four steps. A workflow on GitHub starts them twice a day, and each run looks bac
 
 1. **Collect** (`collector/`). A program reads the SEC's daily index and lists every filing of the forms 8-K, 6-K and 10-Q of that day, with their amendments, and checks that each one can be fetched. A company files an 8-K when something important happens, for example when it signs a large agreement. A company from abroad files a 6-K instead, and a 10-Q is the report of a quarter. Of a 10-Q, and of a very long 6-K, a filter keeps only the paragraphs that may report a deal ([`docs/sources.md`](docs/sources.md)).
 2. **Read** (`extraction/`). A language model, Claude Haiku 5.5, reads each filing and labels it "yes", "borderline" or "no" under a written rule: [`docs/ai-deal-rule.md`](docs/ai-deal-rule.md). For "yes" and "borderline" it copies a short quote from the filing that shows why. For these rows a second model, Claude Sonnet 5.5, records five fields of the deal: the other party, who pays, the kind of deal, the amount and the status, each with its own quote ([`docs/fields.md`](docs/fields.md)).
-3. **Check** (`extraction/`, `page/check.py`). A program checks that each quote stands word for word in the document it names. A quote that does not is not shown. Before a quote is stored, the model is asked whether it names a person, and a quote that does is left out. Other check programs recompute every number on the page from the data files.
+3. **Check** (`extraction/`, `page/check.py`). A program checks that each quote stands word for word in the document it names. A quote that does not is not shown. Before a quote is stored, the model is asked whether it names a person, and a quote that does is left out. Other check programs recompute every number on the page from the data.
 4. **Publish** (`page/`, `deals/`). A static page asks "Who pays whom in the AI boom?" and draws a map: the companies with the most stated dollars, and arrows from the one that pays to the one that receives, each linked to its deal. Four tiles, the newest and the largest deals stand beside it. The map is drawn when the page is built, with no script ([`docs/design.md`](docs/design.md)). Below, the page shows the deals in these filings. Filings that report the same deal stand under it, each with its checked quote and a link to the filing at the SEC, and each company has one name ([`docs/deals.md`](docs/deals.md)). The page also shows the counts per filing day, and how the model did in the measurement. A page of its own, "Earlier deals", shows the deals from before 2026-12-01 as two public lists record them (`earlier/`). Those rows have no quote from a filing; a sample of them was checked against the filings.
+
+The data of the runs lies in a PostgreSQL database at Supabase, in Frankfurt. Each run writes a copy of every table into [`data/`](data/), one CSV file each, and commits it with the page, so every number on the page can be recomputed from this repository ([`docs/database.md`](docs/database.md)).
 
 The full text of a filing is never stored here, only short quotes. The data holds facts about companies, not about people.
 
@@ -44,7 +46,7 @@ Claude Code writes the specs, the code and the tests. The owner decides and revi
 
 ## Run the tests
 
-They need Python 3.13 or newer. They send no request to the SEC and none to the model.
+They need Python 3.13 or newer. They send no request to the SEC, none to the model and none to the database.
 
 ```
 python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt
@@ -52,7 +54,7 @@ python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt
 .venv/bin/ruff check . && .venv/bin/ruff format --check .
 ```
 
-The programs that fetch filings or ask the model need a contact string for the SEC and a key for the model. [`.env.example`](.env.example) says how to set them.
+The programs that fetch filings or ask the model need a contact string for the SEC and a key for the model, and the programs of the daily run the address and a key of the database. [`.env.example`](.env.example) says how to set them.
 
 ## Licence
 

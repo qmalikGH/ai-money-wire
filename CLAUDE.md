@@ -26,11 +26,11 @@ The owner, Q, is building this as a portfolio project. Claude writes the specs, 
 - Every change comes with a short summary: what was built, how it was checked, open questions, and the order in which to read the files.
 - Claude writes to Q in German, with "du", in a few short sentences: about results and what he has to decide, not about the rules in this file. One question per message, as a plain question with the options. The decisions of a spec come together in one list, with the recommended choice in each row. Where a decision refers to a document, quote the passage and name the file and its section heading, never a line number. Say plainly when nothing is needed from him.
 - At the end of every package, Claude updates the section "Where we stand" in `docs/roadmap.md`, so Q can see at any time where the project is and what comes next. Claude also brings this file up to date wherever it no longer matches the project.
-- At the start of every session, Claude reads the log of the daily run on `main`, `daily/data/runs.csv`, and tells Q if a run failed or the schedule rests. Nothing else reports a failed run.
+- At the start of every session, Claude reads the log of the daily run on `main`, `data/daily_runs.csv` (the copy of the table `daily_runs`), and tells Q if a run failed or the schedule rests. Nothing else reports a failed run.
 
 ## Git
 
-- Never commit to `main`. This holds for Q and for Claude. The one exception is the daily run (spec 008): its workflow commits data, logs, the numbers file and the page to `main`, never code, with a message that starts with `run:`.
+- Never commit to `main`. This holds for Q and for Claude. The one exception is the daily run (spec 008): its workflow commits the copy of the tables in `data/`, the numbers file and the page to `main`, never code, with a message that starts with `run:`.
 - One branch per package. A cloud session is given its branch name. If Q names another branch, that one is used. The package number goes at the start of each commit message, for example `001: count November filings`.
 - Small commits with messages that say what changed and why.
 - At the start of a session, run `git fetch` and `git branch -r`. Another session may have pushed work that `main` lacks, as the review of spec 002 did on 2026-12-06. Ask Q before building on it or leaving it out.
@@ -47,9 +47,9 @@ The owner, Q, is building this as a portfolio project. Claude writes the specs, 
 
 - Every published row links to the filing it came from. One exception, decided by Q in spec 010: the page "Earlier deals" (`page/site/earlier.html`) shows deals from before 2026-12-01 as two public lists record them, each linked to its list. Its text says so, and that only a sample of 20 of them was checked against a filing.
 - Every extracted value comes with a quote. A program checks that the quote appears word for word in the filing text.
-- Every number shown on the page can be recomputed from files in this repository.
-- A filing is not a deal. One deal can appear in several filings. The data keeps the two apart. `deals/data/deal-filings.csv` says which filing belongs to which deal, under the rule of spec 012.
-- Every company has one key and one name on the page, from the SEC's number where there is one (spec 012). `deals/data/companies.csv` says which name stands for which key. A name it does not know stands as a company of its own until Claude puts it under its group.
+- Every number shown on the page can be recomputed from files in this repository. The data of the daily run lives in the database (spec 014); `data/` holds a copy of every table, written after each run and committed with the page, and the page can be built from it without a key.
+- A filing is not a deal. One deal can appear in several filings. The data keeps the two apart. The table `deal_filings` says which filing belongs to which deal, under the rule of spec 012.
+- Every company has one key and one name on the page, from the SEC's number where there is one (spec 012). The table `companies` says which name stands for which key. A name it does not know stands as a company of its own until Claude puts it under its group.
 - The page shows what the filings say. It does not judge whether the AI boom is a money circle. The rules that decide what counts as an AI deal are written down and public.
 
 ## Talking to the SEC
@@ -57,10 +57,10 @@ The owner, Q, is building this as a portfolio project. Claude writes the specs, 
 The SEC's rules for automated access, as Q listed them on 2026-12-05, and how this project keeps each of them.
 
 - **Say who is asking.** Every request carries the contact string from the environment variable `SEC_USER_AGENT` in its `User-Agent` header: a name and an e-mail address. A program that finds the variable empty, or with a line break in it, sends nothing. The string is never written to a file or a log.
-- **Stay far below the limit.** The SEC allows ten requests per second in total, across all machines of one user. Each of our programs sends at most one request per second, counted across all SEC hosts. A run waits a second after the last request in any request log of the project, so two runs started one right after the other keep the gap too, whichever programs they are. At most two of our programs fetch at the same time, for example a scheduled run and a cloud session.
+- **Stay far below the limit.** The SEC allows ten requests per second in total, across all machines of one user. Each of our programs sends at most one request per second, counted across all SEC hosts. A run waits a second after the last request in the table `sec_requests` and in any request log file of the project, so two runs started one right after the other keep the gap too, whichever programs they are. At most two of our programs fetch at the same time, for example a scheduled run and a cloud session.
 - **Fetch only what is needed.** A program fetches the filings a spec names and nothing else. It works through a list and does not follow links. What was fetched is cached, and nothing is fetched twice in one run.
 - **Structured sources first.** Where the SEC's index files or the JSON service at `data.sec.gov` hold the answer, use them and do not read pages. The full-text search is not a documented interface. Use it only where a spec names it. The Collector lists a day from the daily index sorted by company name, `company.YYYYMMDD.idx`. Since 2026-12-07 it is the only daily index the SEC puts out for a day, decided by Q on 2026-12-12.
-- **On a refusal, back off.** On a 403 or 429 from the SEC: stop, wait ten minutes, continue at half speed. On a second one, end the run. A refusal is remembered for 24 hours, through the request logs: a run that starts in that time waits until ten minutes after the refusal, runs at half speed, and ends at its first refusal. Decided in spec 006.
+- **On a refusal, back off.** On a 403 or 429 from the SEC: stop, wait ten minutes, continue at half speed. On a second one, end the run. A refusal is remembered for 24 hours, through the table `sec_requests` and the request logs: a run that starts in that time waits until ten minutes after the refusal, runs at half speed, and ends at its first refusal. Decided in spec 006.
 
 ## Personal data
 
@@ -70,6 +70,7 @@ Filings are public, but they contain names of people, and some contain contact d
 - No name and no contact detail of a person goes into a stored field, a quote, a log or the page, except in the legal notice (below). If a party to a deal is a private person, the data says "an individual".
 - The one exception, decided by Q in spec 005: the legal notice of the page names the person who publishes it. Its text is the secret `LEGAL_NOTICE` of the repository that publishes the page. The workflow `.github/workflows/page.yml` writes it into `page/site/legal.html` when it publishes, and git ignores that file. The text is never committed, never printed and never written to a log.
 - Before a quote of a filing day is stored, a program asks the model whether it names a person (`extraction/names.py`, spec 008). A quote that does, or for which no clear answer came, is not stored. No person reads a quote before it is published, and the privacy notice of the page says so.
+- The database at Supabase (spec 014) holds the same data as the repository: facts about companies, no personal data. `database.check` searches every value of every table for the SEC contact string and for e-mail addresses. No program that writes to the database receives `LEGAL_NOTICE`. While the database holds no personal data, no data processing agreement with Supabase is needed; a package that brings personal data into it signs one first (spec 014).
 - The full text of a filing is never committed and never published. Fetched files live in a cache outside git and are deleted when the package that needed them is done. On GitHub the cache is gone with the machine of the run.
 - If a later package needs personal data after all, its spec says which data, why, where it is stored and when it is deleted. Q decides.
 
@@ -77,7 +78,7 @@ Filings are public, but they contain names of people, and some contain contact d
 
 - Python for collecting, extracting and measuring
 - Checks and the daily run: GitHub Actions. The workflow `.github/workflows/daily.yml` starts the chain at 07:23 and 13:23 UTC (spec 008, results in `docs/schedule.md`). If GitHub's own schedule fails T12, a timer outside GitHub starts it
-- Storage: files in this repository, decided in package 003. The Collector writes one file of filings per month. Package 014 (`specs/014-database.md`, approved on 2026-12-13) moves the data the daily run reads and writes into PostgreSQL at Supabase, with a copy of every table in `data/`. Until it is merged, the files hold the data. The state of the work is in `docs/handover.md`
+- Storage: the data the daily run reads and writes lives in PostgreSQL at Supabase, decided in spec 014: the project "ai-money-wire", free plan, in Frankfurt (eu-central-1), 18 tables with Row Level Security and no policy. Programs reach it through its REST interface with Python's standard library, only through `database/store.py`, with the address in `SUPABASE_URL` and a secret key in `SUPABASE_SECRET_KEY`. Its address is in no file of the repository. `data/` holds a copy of every table, which is also the backup the free plan does not offer. The closed measurements of packages 001 to 013 stay files next to their documents, as decided in package 003
 - Language model: Claude Haiku 5.5 through Anthropic's Batch API for the label, decided in `specs/004-extraction.md` and chosen by the measurement of package 004 (`docs/extraction.md`). Claude Sonnet 5.5 for the fields of a row, one request per filing, chosen by the measurement of package 009 (`docs/fields-and-quality.md`)
 - The page: a static site in `page/site/`, written with Python's standard library and committed. GitHub Pages publishes it at `https://qmalikgh.github.io/ai-money-wire/` through `.github/workflows/page.yml`, decided in spec 005
 
@@ -92,15 +93,17 @@ A folder appears with its first file.
 - `source_check/` the programs of package 001, with their data files in `source_check/data/`
 - `source_check/cache` the fetched files. Git ignores it, and a new cloud session starts without it
 - `labelled_set/` the programs of package 002, with their data files in `labelled_set/data/`. Its cache `labelled_set/cache` is ignored by git, as every cache of a package is
-- `collector/` the Collector of package 003. One file of filings per month, the run log and the request logs, one per month, in `collector/data/`. Its cache `collector/cache` is ignored by git
-- `extraction/` the extraction of package 004: the instructions to the model, the programs, and in `extraction/data/` the answers, the run log and the request logs. Since package 008 also the check for names in quotes, with its instructions, its test sets and its log. Its cache `extraction/cache` is ignored by git
+- `collector/` the Collector of package 003. Its data are the tables `filings`, `listed_days`, `collector_runs` and `sec_requests`. Its cache `collector/cache` is ignored by git
+- `extraction/` the extraction of package 004: the instructions to the model, the programs, and in `extraction/data/` the answers of the measurement. Since package 008 also the check for names in quotes, with its instructions and its test sets. The answers of the daily run, its runs, the checks for names and the notes of waiting batches are the tables `answers`, `answer_runs`, `name_checks` and `pending_batches`. Its cache `extraction/cache` is ignored by git
 - `fresh_sample/` the fresh sample of package 007: the programs that draw it, store Q's labels and count them, and in `fresh_sample/data/` the sample, Q's labels and the request log. Its cache `fresh_sample/cache` is ignored by git
 - `page/` the page of package 005: the programs that build and check it, and in `page/site/` the site as it is published. Package 013 added the map (`page/map.py`), the top of the page (`page/overview.py`), the look of Q's mock-up (`page/frame.py`) and their check (`page/check_design.py`). `page/site/legal.html`, the legal notice, is written when the page is published, and git ignores it
-- `fields/` the fields of package 009: the instructions for the fields and for the check of the other party's name, the programs, the check of the package, and in `fields/data/` the reference, the test sets, the answers, the fields of the rows of the page and the logs. Its cache `fields/cache` is ignored by git
-- `earlier/` the earlier deals of package 010: the programs that copy the two public lists, merge them, draw the sample, record its check and write `docs/earlier-numbers.md`, the check of the package, and in `earlier/data/` the copies of the lists, the merged deals, the sample with its check and the request log. Its cache `earlier/cache` is ignored by git
+- `fields/` the fields of package 009: the instructions for the fields and for the check of the other party's name, the programs, the check of the package, and in `fields/data/` the reference, the test sets and the answers of the measurements. The fields of the rows of the page and their logs are the tables `fields`, `field_runs` and `field_name_checks`. Its cache `fields/cache` is ignored by git
+- `earlier/` the earlier deals of package 010: the programs that copy the two public lists, merge them, draw the sample, record its check and write `docs/earlier-numbers.md`, the check of the package, and in `earlier/data/` the copies of the lists, the sample with its check and the request log. The merged deals are the table `earlier_deals`. Its cache `earlier/cache` is ignored by git
 - `sources/` the two new forms of package 011: the filter of the 10-Q and of the long 6-K, the measurements T18 and T19, the back-fill, the reading list with Claude's labels, the re-cut of the long 6-Ks, the program that writes `docs/sources-numbers.md`, the check of the package, and in `sources/data/` their data files and the request log. Its cache `sources/cache` is ignored by git
-- `deals/` the deals and company names of package 012: the programs that give each company its key and put the rows of the page into deals, the check of the package, and in `deals/data/` the file of names, the names of the earlier deals, the deals, which filing belongs to which deal, and the request log. Its cache `deals/cache` is ignored by git
-- `daily/` the daily run of package 008: the program that runs the chain, the program that commits for the workflow, the check of the package, and in `daily/data/` the log of the runs
+- `deals/` the deals and company names of package 012: the programs that give each company its key and put the rows of the page into deals, and the check of the package. Its data are the tables `companies`, `earlier_names`, `deals` and `deal_filings`. Its cache `deals/cache` is ignored by git
+- `daily/` the daily run of package 008: the program that runs the chain, the program that commits for the workflow, and the check of the package. Its log is the table `daily_runs`
+- `database/` the database of package 014: the tables in `database/migrations/`, the same tables for Python, the store through which every program reads and writes, the load of the files, the copy and the check
+- `data/` the copy of every table of the database, one CSV file each, written by `database/export.py` after each run
 - `tests/`
 - `.github/workflows/` the checks on every push, the publishing of the page, and the daily run
 
@@ -118,5 +121,6 @@ Run from the repository root. The code runs on Python 3.13 and newer.
 - Setup: `python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt`
 - Test: `.venv/bin/pytest`
 - Lint: `.venv/bin/ruff check . && .venv/bin/ruff format --check .`
-- Build the page, after a change to the data or to `page/`: `.venv/bin/python -m page.build`. The tests fail while a committed page differs from what the build writes
-- The daily run, as the workflow starts it: `.venv/bin/python -m daily.run hand`. It needs the SEC contact string and the key, sends requests to the SEC and pays the model
+- Build the page, after a change to the data or to `page/`: `.venv/bin/python -m page.build`. It reads the database. The tests fail while a committed page differs from what the build writes from the copy in `data/`
+- Check the database: `.venv/bin/python -m database.check`. Write the copy of its tables into `data/`: `.venv/bin/python -m database.export`. Both need `SUPABASE_URL` and a key
+- The daily run, as the workflow starts it: `.venv/bin/python -m daily.run hand`. It needs the SEC contact string, the key for the model and the database's address and key, sends requests to the SEC and pays the model
