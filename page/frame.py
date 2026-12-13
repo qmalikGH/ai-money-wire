@@ -26,6 +26,8 @@ FIELDS_NUMBERS = f"{REPOSITORY}/blob/main/docs/fields-numbers.md"
 # The filter of the 10-Q, and what the 6-K and the 10-Q added (spec 011)
 FILTER = f"{REPOSITORY}/blob/main/sources/filter.py"
 SOURCES_RESULTS = f"{REPOSITORY}/blob/main/docs/sources.md"
+# Filings that report the same deal, and the names of companies (spec 012)
+DEALS_RESULTS = f"{REPOSITORY}/blob/main/docs/deals.md"
 
 # The pages of the site. The workflow writes the page of the legal notice when
 # it publishes the site, because the legal notice is kept as a secret.
@@ -59,6 +61,7 @@ td.number, th.number { text-align: right; }
 .day { white-space: nowrap; }
 td.fields ul { margin: 0; padding-left: 1.1rem; }
 td.fields { min-width: 16rem; }
+tr.deal th { background: #e4eaf3; font-weight: bold; }
 footer { border-top: 1px solid #d0d0d0; margin-top: 2rem; padding-top: 0.5rem; }
 /* On a phone, each filing becomes a block, with the quote on a line of its own */
 @media (max-width: 40rem) {
@@ -70,6 +73,7 @@ footer { border-top: 1px solid #d0d0d0; margin-top: 2rem; padding-top: 0.5rem; }
   table.filings td { display: inline; border: 0; padding: 0 0.5rem 0 0; }
   table.filings td.quote { display: block; padding: 0.25rem 0; }
   table.filings td.fields { display: block; padding: 0.25rem 0; }
+  table.filings tr.deal th { display: block; border: 0; }
   /* The header is hidden here, so each of the two labels says whose it is */
   table.filings td.model::before { content: "model: "; font-weight: normal; }
   table.filings td.person::before { content: "person: "; font-weight: normal; }

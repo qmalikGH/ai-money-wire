@@ -1,0 +1,2 @@
+run,sent_at,host,address,status,bytes,sha256
+deals-20261213T141701Z,2026-12-13T14:17:01.960+00:00,www.sec.gov,https://www.sec.gov/files/company_tickers.json,200,791148,9686b6800610bd6b4543eddc010a08b78dba37ee2ea87d6533e5ab3091e3f186

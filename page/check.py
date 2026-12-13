@@ -26,6 +26,7 @@ from extraction.files import DATA_FOLDER, MODELS, RUN_LOG_NAME, read_prices, rea
 from extraction.report import chosen_model, model_results, read_measurement
 from fresh_sample.files import LABELS_Q_PATH, SAMPLE_PATH
 from page.build import DAILY_RUN_LOG_PATH, PAGE_PATH, read_answers, read_filings
+from page.earlier import read_names
 
 ROOT = Path(__file__).parent.parent
 NUMBERS_PATH = ROOT / "docs" / "extraction-numbers.md"
@@ -50,6 +51,7 @@ SITE_PAGES = ["index.html", "privacy.html", LEGAL_PAGE, EARLIER_PAGE]
 # The page "Earlier deals" of spec 010 and the data it shows
 EARLIER_PATH = SITE_FOLDER / EARLIER_PAGE
 EARLIER_DATA = ROOT / "earlier" / "data"
+DEALS_DATA = ROOT / "deals" / "data"
 EARLIER_HEADER = ["Announced", "Companies", "Amount", "Kind", "Status in the list"]
 SAMPLE_HEADER = ["Announced", "Companies", "Amount in the list", "Result"]
 # Where each list is published, as spec 010's copies in earlier/data name it
@@ -88,7 +90,8 @@ TEXT_PARTS = [
     "Where it says “not checked”, only the model read the filing.",
     "How often the model is right was measured on other filings",
     "Nothing on this page is investment advice.",
-    'Filings labelled "yes" or "borderline"',
+    'Deals in filings labelled "yes" or "borderline"',
+    "Filings that report the same deal stand under it, and each company has one name",
     "Filings read per filing day",
     "Not measured: how well the model does on small deals",
     "The reference is Claude's reading of the rule, not a person's.",
@@ -100,6 +103,7 @@ LINK_PARTS = [
     ("written rule", FILE_IN_REPOSITORY + "docs/ai-deal-rule.md"),
     ("filter", FILE_IN_REPOSITORY + "sources/filter.py"),
     ("what the 6-K and the 10-Q added", FILE_IN_REPOSITORY + "docs/sources.md"),
+    ("how deals and names are made", FILE_IN_REPOSITORY + "docs/deals.md"),
     ("the method", FILE_IN_REPOSITORY + "docs/extraction.md"),
     ("the numbers", FILE_IN_REPOSITORY + "docs/extraction-numbers.md"),
     ("the results of the check", FILE_IN_REPOSITORY + "docs/fresh-sample.md"),
@@ -215,6 +219,11 @@ class Page(HTMLParser):
         return []
 
 
+def filing_rows(table: list[list[dict]]) -> list[list[dict]]:
+    """The rows of filings of the table. A row of one cell names a deal (spec 012)."""
+    return [row for row in table if len(row) > 1]
+
+
 def texts(rows: list[list[dict]]) -> list[list[str]]:
     return [[cell["text"] for cell in row] for row in rows]
 
@@ -316,6 +325,57 @@ def rows_match(page_rows: list[list[dict]], expected: list[dict]) -> tuple[bool,
     return result(
         problems, f"{len(on_page)} rows on the page, {len(wanted)} in the data"
     )
+
+
+def in_deal_order(expected: list[dict], deal_of: dict[str, str]) -> list[dict]:
+    """The rows in the order of spec 012: each deal where its first row stands,
+    its filings under it in their order. A row without a deal is a deal of its own."""
+    order: dict[str, list[dict]] = {}
+    for row in expected:
+        deal = deal_of.get(row["accession"], row["accession"])
+        order.setdefault(deal, []).append(row | {"deal": deal})
+    return [row for rows in order.values() for row in rows]
+
+
+def deals_match(
+    table: list[list[dict]], expected: list[dict], deal_of: dict, names: dict
+) -> tuple[bool, str]:
+    """Spec 012, criterion 6: a row for each deal with its companies and the
+    number of its filings, and its filings under it.
+
+    A row the daily run could not put into a deal yet, because the SEC's list
+    of companies was not read, stands as a deal of its own, named by its
+    company. The next run puts it into its deal.
+    """
+    wanted = []
+    for row in expected:
+        if not wanted or wanted[-1][0] != row["deal"]:
+            wanted.append((row["deal"], [], row["cells"][1]))
+        wanted[-1][1].append(row["accession"])
+    lines = []
+    for deal, accessions, company in wanted:
+        count = len(accessions)
+        companies = names.get(deal, company)
+        heading = f"{companies} · {count} filing{'s' if count > 1 else ''}"
+        lines.append(["deal", heading])
+        lines += [["filing"]] * count
+    on_page = [
+        ["deal", row[0]["text"]] if len(row) == 1 else ["filing"] for row in table
+    ]
+    problems = []
+    if on_page != lines:
+        first = next(
+            (n for n, (a, b) in enumerate(zip(on_page, lines), start=1) if a != b),
+            min(len(on_page), len(lines)) + 1,
+        )
+        problems.append(f"line {first} of the table differs from the deals")
+    several = sum(len(accessions) > 1 for _, accessions, _ in wanted)
+    waiting = sum(deal not in names for deal, _, _ in wanted)
+    detail = (
+        f"{len(expected)} filings in {len(wanted)} deals, {several} of them with "
+        f"more than one filing, {waiting} waiting for their deal"
+    )
+    return result(problems, detail)
 
 
 def links_match(page_rows: list[list[dict]], expected: list[dict]) -> tuple[bool, str]:
@@ -963,18 +1023,19 @@ def earlier_deals_match(page: Page, deals: list[dict], checks: list[dict]):
     """Every deal of deals.csv, in its order, with its date, its companies, the
     list it comes from and, for a deal of the sample, the result and the filing."""
     rows = page.table(EARLIER_HEADER)[1:]
+    # The companies by their one name (spec 012), the rest in the list's words
+    companies_text = read_names(DEALS_DATA)
     problems = []
     if len(rows) != len(deals):
         problems.append(f"{len(rows)} rows on the page, {len(deals)} deals in the data")
     by_deal = {check["deal"]: check for check in checks}
     for number, (row, deal) in enumerate(zip(rows, deals, strict=False), start=1):
         cells = [cell["text"] for cell in row]
-        names = [deal[c] for c in ("provider", "buyer", "financiers") if deal[c]]
         check = by_deal.get(deal["deal"])
         wrong = []
         if cells[0] != deal["announced"]:
             wrong.append("date")
-        if not all(name in cells[1] for name in names):
+        if cells[1] != companies_text(deal):
             wrong.append("companies")
         if row[5]["links"] != [LIST_PAGES[deal["list"]]]:
             wrong.append("list")
@@ -1073,8 +1134,17 @@ def main() -> int:
     numbers = NUMBERS_PATH.read_text()
     labelled = person_labels(read_rows(SAMPLE_PATH), read_rows(LABELS_Q_PATH))
     person = {name: entry["final"] for name, entry in labelled.items()}
-    expected = expected_rows(answers, filings, person)
-    page_rows = page.table(FILINGS_HEADER)[1:]
+    deal_of = {
+        row["accession"]: row["deal"]
+        for row in read_rows(DEALS_DATA / "deal-filings.csv")
+    }
+    names = {
+        row["deal"]: row["companies"] for row in read_rows(DEALS_DATA / "deals.csv")
+    }
+    expected = in_deal_order(expected_rows(answers, filings, person), deal_of)
+    table = page.table(FILINGS_HEADER)[1:]
+    # A row of one cell names a deal, the rows under it are its filings (spec 012)
+    page_rows = filing_rows(table)
     runs = read_rows(DATA_FOLDER / RUN_LOG_NAME)
     paths = repository_files()
     # Criterion 7 for every page of the site that is here
@@ -1088,6 +1158,7 @@ def main() -> int:
     results = [
         ("2 the rows of the table", rows_match(page_rows, expected)),
         ("3 the links of the table", links_match(page_rows, expected)),
+        ("012-6 the deals of the table", deals_match(table, expected, deal_of, names)),
         (
             "4 the counts per filing day",
             counts_match(

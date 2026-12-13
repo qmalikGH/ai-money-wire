@@ -14,6 +14,7 @@ fresh_sample/cache
 fields/cache
 earlier/cache
 sources/cache
+deals/cache
 
 # Python environment and tool caches
 .venv/

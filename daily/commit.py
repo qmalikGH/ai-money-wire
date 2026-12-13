@@ -25,6 +25,7 @@ ALLOWED_FOLDERS = (
     "collector/data/",
     "extraction/data/",
     "fields/data/",
+    "deals/data/",
     "daily/data/",
     "page/site/",
 )

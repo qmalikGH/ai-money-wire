@@ -48,7 +48,8 @@ The owner, Q, is building this as a portfolio project. Claude writes the specs, 
 - Every published row links to the filing it came from. One exception, decided by Q in spec 010: the page "Earlier deals" (`page/site/earlier.html`) shows deals from before 2026-12-01 as two public lists record them, each linked to its list. Its text says so, and that only a sample of 20 of them was checked against a filing.
 - Every extracted value comes with a quote. A program checks that the quote appears word for word in the filing text.
 - Every number shown on the page can be recomputed from files in this repository.
-- A filing is not a deal. One deal can appear in several filings. The data keeps the two apart.
+- A filing is not a deal. One deal can appear in several filings. The data keeps the two apart. `deals/data/deal-filings.csv` says which filing belongs to which deal, under the rule of spec 012.
+- Every company has one key and one name on the page, from the SEC's number where there is one (spec 012). `deals/data/companies.csv` says which name stands for which key. A name it does not know stands as a company of its own until Claude puts it under its group.
 - The page shows what the filings say. It does not judge whether the AI boom is a money circle. The rules that decide what counts as an AI deal are written down and public.
 
 ## Talking to the SEC
@@ -98,6 +99,7 @@ A folder appears with its first file.
 - `fields/` the fields of package 009: the instructions for the fields and for the check of the other party's name, the programs, the check of the package, and in `fields/data/` the reference, the test sets, the answers, the fields of the rows of the page and the logs. Its cache `fields/cache` is ignored by git
 - `earlier/` the earlier deals of package 010: the programs that copy the two public lists, merge them, draw the sample, record its check and write `docs/earlier-numbers.md`, the check of the package, and in `earlier/data/` the copies of the lists, the merged deals, the sample with its check and the request log. Its cache `earlier/cache` is ignored by git
 - `sources/` the two new forms of package 011: the filter of the 10-Q and of the long 6-K, the measurements T18 and T19, the back-fill, the reading list with Claude's labels, the re-cut of the long 6-Ks, the program that writes `docs/sources-numbers.md`, the check of the package, and in `sources/data/` their data files and the request log. Its cache `sources/cache` is ignored by git
+- `deals/` the deals and company names of package 012: the programs that give each company its key and put the rows of the page into deals, the check of the package, and in `deals/data/` the file of names, the names of the earlier deals, the deals, which filing belongs to which deal, and the request log. Its cache `deals/cache` is ignored by git
 - `daily/` the daily run of package 008: the program that runs the chain, the program that commits for the workflow, the check of the package, and in `daily/data/` the log of the runs
 - `tests/`
 - `.github/workflows/` the checks on every push, the publishing of the page, and the daily run
