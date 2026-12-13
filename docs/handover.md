@@ -49,7 +49,7 @@ The 19 files of the spec's table "The tables, and the files they replace", in th
 | Step | What | State |
 |---|---|---|
 | 0 | The approval committed. "Where we stand" brought up to date (013 on `main`), the status lines of specs 009 to 011 and 013, this file | done on 2026-12-13 |
-| 1 | Claude creates the project "ai-money-wire" (free plan, eu-central-1) through the Supabase connector. Q creates three secret keys in the dashboard (local, GitHub, cloud) and stores them: the GitHub secrets `SUPABASE_SECRET_KEY` and `SUPABASE_URL`, the form for the cloud environment, his `.env`. Claude asks for the host and the key of the cloud environment with its tools, and first sends one request from the cloud session. If it does not get through, Claude stops and asks Q | next |
+| 1 | Claude creates the project "ai-money-wire" (free plan, eu-central-1) through the Supabase connector. Q creates three secret keys in the dashboard (local, GitHub, cloud) and stores them: the GitHub secrets `SUPABASE_SECRET_KEY` and `SUPABASE_URL`, the form for the cloud environment, his `.env`. Claude asks for the host and the key of the cloud environment with its tools, and first sends one request from the cloud session. If it does not get through, Claude stops and asks Q | in progress: the project exists; Q creates the keys next |
 | 2 | The migration, `database/tables.py`, the store, and their tests | open |
 | 3 | The programs, one link of the chain after the other: Collector, answers, fields, deals, the request log, the daily run, the page, the numbers files and the check programs. After each link every test passes | open |
 | 4 | A trial load, the page built from the database and compared byte for byte, a rehearsal `daily.run hand` in the cloud session | open |
@@ -74,4 +74,4 @@ The 19 files of the spec's table "The tables, and the files they replace", in th
 
 ## Supabase project
 
-Not created yet. Step 1 writes its reference and region here.
+Created by Claude through the Supabase connector on 2026-12-13: "ai-money-wire", in Q's only organization ("qmalikGH's Org", free plan), region eu-central-1 (Frankfurt), PostgreSQL 17. Its address is not written into the repository: it stands in `SUPABASE_URL` (GitHub secret, variable of the cloud environment, Q's `.env`), and the connector finds the project by its name.
