@@ -187,7 +187,7 @@ The order follows the numbers from package 001 and from the comparison with the 
 
 | Package | Result |
 |---|---|
-| More sources | The forms 6-K and 10-Q: foreign companies, and deals that first appear in a quarterly report. And the newsrooms of large companies that file nothing for a deal: stored are title, date, link and the extracted fields, not the full text. Until 2026-12-12 two packages, "Forms 6-K and 10-Q" and "Company newsrooms". Package 011 (`specs/011-more-sources.md`) built the 6-K and the 10-Q and leaves the newsrooms out; they need a spec of their own |
+| More sources | The forms 6-K and 10-Q: foreign companies, and deals that first appear in a quarterly report. And the newsrooms of large companies that file nothing for a deal: stored are title, date, link and the extracted fields, not the full text. Until 2026-12-12 two packages, "Forms 6-K and 10-Q" and "Company newsrooms". Package 011 (`specs/011-more-sources.md`) built the 6-K and the 10-Q. The newsrooms are not planned for now, as Q decided in spec 011: they are hundreds of websites, each with its own terms, and none has an index |
 
 ### Phase 4: Deals and map
 
