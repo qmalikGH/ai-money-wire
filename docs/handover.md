@@ -49,8 +49,8 @@ The 19 files of the spec's table "The tables, and the files they replace", in th
 | Step | What | State |
 |---|---|---|
 | 0 | The approval committed. "Where we stand" brought up to date (013 on `main`), the status lines of specs 009 to 011 and 013, this file | done on 2026-12-13 |
-| 1 | Claude creates the project "ai-money-wire" (free plan, eu-central-1) through the Supabase connector. Q creates three secret keys in the dashboard (local, GitHub, cloud) and stores them: the GitHub secrets `SUPABASE_SECRET_KEY` and `SUPABASE_URL`, the form for the cloud environment, his `.env`. Claude asks for the host and the key of the cloud environment with its tools, and first sends one request from the cloud session. If it does not get through, Claude stops and asks Q | in progress: the project exists; Q creates the keys next |
-| 2 | The migration, `database/tables.py`, the store, and their tests | open |
+| 1 | Claude creates the project "ai-money-wire" (free plan, eu-central-1) through the Supabase connector. Q creates three secret keys in the dashboard (local, GitHub, cloud) and stores them: the GitHub secrets `SUPABASE_SECRET_KEY` and `SUPABASE_URL`, the form for the cloud environment, his `.env`. Claude asks for the host and the key of the cloud environment with its tools, and first sends one request from the cloud session. If it does not get through, Claude stops and asks Q | done on 2026-12-13: the project exists, Q stored the keys, and a request from the cloud session got status 200 |
+| 2 | The migration, `database/tables.py`, the store, and their tests | next |
 | 3 | The programs, one link of the chain after the other: Collector, answers, fields, deals, the request log, the daily run, the page, the numbers files and the check programs. After each link every test passes | open |
 | 4 | A trial load, the page built from the database and compared byte for byte, a rehearsal `daily.run hand` in the cloud session | open |
 | 5 | The documents | open |
@@ -71,6 +71,8 @@ The 19 files of the spec's table "The tables, and the files they replace", in th
 - **No personal data.** The database gets the data the public repository holds today. The contact string, an e-mail address and the legal notice never go into a table (criterion 16).
 - **The daily run on `main`** keeps writing to the files while the package is built, if it starts. That is why the load happens right before the merge (step 6).
 - **T12.** On 2026-12-13 GitHub's schedule started no run. If T12 fails after 2026-12-19, the timer is built in this Supabase project, in a package of its own.
+
+- **Access, as set up in step 1.** Q created three secret keys in the dashboard: `github`, `cloud` and `local`. He stored `github` as the GitHub secret `SUPABASE_SECRET_KEY` and the address as the GitHub secret `SUPABASE_URL`. A cloud session cannot list GitHub's secrets (GitHub answers 403), so the first run after the merge shows whether they work. The cloud environment "ai-money-map" holds `cloud` as a network secret for the project's host, in the header `apikey`, and the address as the variable `SUPABASE_URL`, which a session receives from its next start on. A program in a cloud session sends `apikey: proxy-injected`, and the proxy puts the key in its place: `curl -H "apikey: proxy-injected" "$SUPABASE_URL/rest/v1/"` answered 200 on 2026-12-13.
 
 ## Supabase project
 
