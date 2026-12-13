@@ -527,7 +527,7 @@ NUMBERS_IN_THE_WALKTHROUGH = [
         "docs/fresh-sample-numbers.md",
         "| The same label as the model | 4 of 19 | 17 of 19 |",
     ),
-    ("216 filings listed, 216 fetched", "collector/data/runs.csv", ",216,216,0,"),
+    ("216 filings listed, 216 fetched", "data/collector_runs.csv", ",216,216,0,"),
 ]
 
 
