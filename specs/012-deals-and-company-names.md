@@ -1,6 +1,6 @@
 # 012 Deals and company names
 
-Status: draft, waiting for Q
+Status: approved by Q on 2026-12-13
 
 ## Goal
 
