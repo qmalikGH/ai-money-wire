@@ -271,15 +271,18 @@ def test_t15_waits_for_the_labels_of_q_and_then_gives_its_band(world):
         second_reading.LABELS_COLUMNS,
     )
     text = built(world)
-    assert '| T15 | 1 filings labelled "yes" by Q | 1 to 2 |' in text
+    assert (
+        '| T15 | 1 labelled "yes" by Q, of the 2 filings the second reading '
+        'called "yes" | 1 to 2 |'
+    ) in text
 
 
 def test_t15_without_a_yes_finds_no_missed_deal(world):
     second_reading_files(world, ["borderline", "no", "no"])
     assert (
-        '| T15 | 0 filings labelled "yes" by Q | 0 | No missed deal found |'
-        in built(world)
-    )
+        '| T15 | 0 labelled "yes" by Q, of the 0 filings the second reading '
+        'called "yes" | 0 | No missed deal found |'
+    ) in built(world)
 
 
 def test_the_cost_adds_the_runs_and_the_names_of_t16(world):

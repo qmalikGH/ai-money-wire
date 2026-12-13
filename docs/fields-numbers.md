@@ -34,7 +34,11 @@ Claude Haiku 5.5 answered 1836 filings of 2026-12-01 to 2026-12-11 with "no". Th
 | Claude Opus 5.5 | 317 | 6408054 | 14.40 |
 | Claude Sonnet 5.5 | 317 | 6408054 | 7.20 |
 
-Claude Sonnet 5.5 reads. It has not answered yet.
+Claude Sonnet 5.5 read 317 filings a second time, with the instructions of the first request: 0 "yes", 2 "borderline", 315 "no", 0 failed. The filings it calls "borderline" go to nobody.
+
+| | Measured number | Band | What follows |
+|---|---|---|---|
+| T15 | 0 labelled "yes" by Q, of the 0 filings the second reading called "yes" | 0 | No missed deal found |
 
 ## T16: no person in a field
 
@@ -54,6 +58,7 @@ Before the name of the other party is stored, a program asks Claude Haiku 5.5 wh
 | Run | Model | Answered | Failed | Tokens in | Tokens out | Dollars |
 |---|---|---|---|---|---|---|
 | sets-instructions | Claude Haiku 5.5 | 14 | 0 | 248080 | 21806 | 0.0179 |
+| second-reading | Claude Sonnet 5.5 | 317 | 0 | 6490157 | 5892 | 6.5196 |
 | the sets of T16 | Claude Haiku 5.5 | 105 | 0 | 92198 | 1504 | 0.0100 |
 
-In all 0.03 dollars, within the 13 dollars of this package. Counting tokens for the estimate of T15 cost nothing. The fields of the rows of the page are counted in the budget of the daily run.
+In all 6.55 dollars, within the 13 dollars of this package. Counting tokens for the estimate of T15 cost nothing. The fields of the rows of the page are counted in the budget of the daily run.

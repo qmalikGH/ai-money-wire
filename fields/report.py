@@ -472,7 +472,10 @@ def second_reading_part(data_folder: Path) -> list[str]:
     lines += [
         "| | Measured number | Band | What follows |",
         "|---|---|---|---|",
-        f'| T15 | {missed} filings labelled "yes" by Q | {band} | {follows} |',
+        (
+            f'| T15 | {missed} labelled "yes" by Q, of the {result["said_yes"]} '
+            f'filings the second reading called "yes" | {band} | {follows} |'
+        ),
         "",
     ]
     return lines
