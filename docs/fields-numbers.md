@@ -27,7 +27,14 @@ Not measured yet.
 
 ## T15: the missed deals
 
-Not measured yet.
+Claude Haiku 5.5 answered 1836 filings of 2026-12-01 to 2026-12-11 with "no". The text of 317 holds one of the AI words of package 002, the text of 1519 holds none, and 0 could not be fetched.
+
+| Model | Filings | Tokens in | Estimate in dollars |
+|---|---|---|---|
+| Claude Opus 5.5 | 317 | 6408054 | 14.40 |
+| Claude Sonnet 5.5 | 317 | 6408054 | 7.20 |
+
+Claude Sonnet 5.5 reads. It has not answered yet.
 
 ## T16: no person in a field
 
