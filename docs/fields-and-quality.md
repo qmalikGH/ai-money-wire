@@ -4,7 +4,7 @@ Package 009, spec `specs/009-fields-and-their-quality.md`. Measured from 2026-12
 
 Every number comes from `docs/fields-numbers.md`. A program writes that file from the data files in `fields/data/` (`python -m fields.report`), so each number can be recomputed. The links below go to the section of that file. What each field means is in `docs/fields.md`.
 
-State on 2026-12-13: the measurement is complete. Claude Sonnet 5.5 answers the fields of the rows of the page.
+State on 2026-12-13: the measurement is complete. Claude Sonnet 5.5 answers the fields of the rows of the page. It recorded the fields of the 35 rows of 2026-12-01 to 12-11 on 2026-12-13, for 1.37 dollars, which count in the budget of the daily run, not in this package. In one row the check for names reported a person's name, so two of its fields, who pays and the amount, are held back.
 
 ## The answers in short
 
