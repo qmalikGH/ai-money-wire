@@ -8,7 +8,7 @@ Status of this file: approved by Q on 2026-12-06, in package 002. On 2026-12-12 
 
 ## Where we stand
 
-State on 2026-12-13, after the merge of package 009. This section is updated at the end of every package.
+State on 2026-12-13, package 010 built on the branch, not yet merged. This section is updated at the end of every package.
 
 | Phase | Package | State |
 |---|---|---|
@@ -22,6 +22,7 @@ State on 2026-12-13, after the merge of package 009. This section is updated at 
 | 1 | 007 Fresh sample and walkthrough | Done, on `main` since 2026-12-12 (pull request 4 of `ai-money-wire`). On 2026-12-07 Q labelled 40 filings of December without seeing the model's answers: the 19 rows of the page and 21 of the model's "no". After a second look at the 16 filings where the two differed, he labels 1 of the 19 rows "no" (T9, band "0 to 4") and none of the 21 "no" as "yes" (T10, band "0"). With his first labels, T9 would be 12. The page shows both labels in each row and both numbers. Results in `docs/fresh-sample.md`. Q went through the seven stops of the walkthrough with Claude in the chat, from 2026-12-07 to 2026-12-12, and answered the question of each stop. His answers are in the section "Questions" of `docs/walkthrough.md`. After the merge was published, the page on the web was the committed file byte for byte, and the four check programs passed |
 | 1 | 008 Schedule | On `main` since 2026-12-12 (pull request 5 of `ai-money-wire`), T12 still open. Q approved the spec `specs/008-schedule.md`, its decisions and the plan on 2026-12-12 with one "yes". The check for names passed T11: it held back 30 of 30 invented sentences that name a person, and none of the 68 stored quotes. The rehearsal, a daily run in a cloud session on 2026-12-12, collected and answered 2026-12-07 to 12-11: 1,071 filings, 1,070 answered, 1 too long for the model, 16 new rows for the page, 1.01 dollars. The page now covers 9 filing days and shows 35 rows. `python -m daily.check` ends no line in "FAILED". After a review of the pull request, a run no longer asks again for an answer that failed for good, and it reads the batches that are paid for also at the budget. The first run on GitHub, started by Q on 2026-12-12 at 22:23 UTC, ended without a failure: it found nothing new, its commit carries a no-reply address and holds three log files, and the page on the web is the committed file byte for byte (criterion 15). It did not use the key for the model. Open: whether GitHub's schedule starts the runs, measured over the seven days from 2026-12-13 to 12-19 (T12). Results in `docs/schedule.md` |
 | 2 | 009 Fields and their quality | Done, on `main` since 2026-12-13 (pull request 6 of `ai-money-wire`). After the merge was published, the page on the web was the committed file byte for byte. Q approved the spec on 2026-12-12. Claude recorded the fields of 85 filings by hand as the reference. On the 71 of the test set, Claude Haiku 5.5 failed T13 with the status (55 of 71), Claude Sonnet 5.5 and Claude Opus 5.5 passed with all five fields; Sonnet is the cheaper and answers the fields. Claude Opus 5.5 gives the reference's value in 63 to 68 of 71 (the cross-check). The second reading of 317 answers "no" by Claude Sonnet 5.5 found no missed deal (T15). The check of the other party's name passed T16. The package cost about 11.96 of its 13 dollars. Claude Sonnet 5.5 recorded the fields of the 35 rows of the page, for 1.37 dollars of the daily run's budget, and the page shows them with their quotes. The filing of 2026-12-08 that was too long was read in part: the answer is "no". Results in `docs/fields-and-quality.md` |
+| 2 | 010 Earlier deals from public lists | Built on 2026-12-13, waiting for Q's review. Two public lists under CC BY 4.0 joined: the AI Compute Deal Ledger and the AI data center buildout and funding tracker, with 78 deals announced before 2026-12-01 and none in both. Claude checked a sample of 20 against the filings at the SEC, with 38 requests: 11 of the 15 deals with a filing agreed (T17: 73 %, band "70 % to 89 %"), 4 differed, 5 had no filing. A new page "Earlier deals" shows the 78 deals with their list and the sample with its result, and the main page links to it. The model was not asked. `python -m earlier.check` and `python -m page.check` end every line in "ok". Results in `docs/earlier.md` |
 
 The pull requests named above are those of the private repository `AI-Money-Map`, which stays unchanged as the archive. Since the copy, the work happens in `ai-money-wire`.
 
@@ -82,6 +83,12 @@ What package 008 found (details in `docs/schedule.md`):
 - A filing day cost 0.09 to 0.47 dollars, 0.20 on average. A few very long filings make most of the difference.
 - Two independent readings of the daily run found weak points before it ran once on GitHub: a batch paid twice after a failed check, a run that worked on an old commit, a refusal of the SEC that stopped later runs for a day. They are corrected, each with a test. A review of the pull request found two more: every run asked again for each failed answer, also for one that would fail the same way, and at the budget a run did not read the batches already paid for. They are corrected too, each with a test.
 
+What package 010 found (details in `docs/earlier.md`):
+
+- Of the public lists found, two allow copying and record deals: the ledger and the tracker of Carbon Neutral Data Center. Epoch AI's list records data centers, not deals, and another list is paid.
+- Where a filing reports a deal of the lists, it mostly agrees. The four differences are amounts and a date: a list's amount for one agreement where the filing gives a sum for several, an amount of a later announcement, and a party whose share no filing states.
+- 5 of 20 deals have no filing, because a party does not file with the SEC or its filings do not name the deal.
+
 What package 009 found (details in `docs/fields-and-quality.md`):
 
 - Five fields of a deal can be read by a model with a quote each: the cheapest model that passes all five is Claude Sonnet 5.5, with 59 to 63 of 71 rows right per field. Claude Haiku 5.5 is right as often on four fields and not on the status.
@@ -92,7 +99,7 @@ What package 009 found (details in `docs/fields-and-quality.md`):
 
 Next steps:
 
-1. Claude builds package 010, "Earlier deals from public lists". Q approved its spec `specs/010-earlier-deals-from-public-lists.md`, its decisions and the plan on 2026-12-13 with one "yes". On 2026-12-13 Q decided that the model does not read the filings of earlier months for now: about 100 dollars for 15 months is too much for a hobby project.
+1. Q reviews package 010 on the branch and looks at the page "Earlier deals". Claude opens the pull request when Q asks for it.
 2. On 2026-12-15, the first run that finds a new filing day uses the key for the model on GitHub and starts the workflow "Page" for the first time. Claude reads its row in `daily/data/runs.csv` and compares the page on the web with the committed file. Until then the secret `ANTHROPIC_API_KEY` is not tested: a run with a key that is not valid does not fail on GitHub, only its row shows it.
 3. After 2026-12-19, Claude reads the log of the daily run and writes T12 into `docs/schedule.md`: on how many of the seven days from 2026-12-13 to 12-19 a run started by the schedule before 17:00 UTC. With 7 of 7, GitHub's schedule stays. With fewer, a small package builds the timer outside GitHub. Then the spec of package 008 is set to "done".
 4. Q revokes the key of package 004 in Anthropic's console, if not done yet. The credit of the account needs watching: the daily run fails at the model without it.
@@ -162,7 +169,7 @@ Decided on the same day: Claude enters the recommended choice for every decision
 | Package | Result |
 |---|---|
 | 009 Fields and their quality | Spec: `specs/009-fields-and-their-quality.md`, approved on 2026-12-12, measured on 2026-12-13 (`docs/fields-and-quality.md`). Who pays, who receives, kind of deal, amount, binding or not. Each field with its own quote. In the same package: the accuracy for each field, and the share of deals the run misses. Both are on the page, and both can be recomputed. Until 2026-12-12 two packages, "More fields" and "Quality per field" |
-| 010 Earlier deals from public lists | Spec: `specs/010-earlier-deals-from-public-lists.md`, approved by Q on 2026-12-13. The deals before December 2026 from public lists such as the ledger, on a page of their own, with a sample that Claude checks against the filings. No cost for the model. Decided by Q on 2026-12-13 in place of reading the filings of earlier months, which would cost about 100 dollars |
+| 010 Earlier deals from public lists | Built on 2026-12-13 (see "Where we stand"). Spec: `specs/010-earlier-deals-from-public-lists.md`, approved by Q on 2026-12-13. The deals before December 2026 from public lists such as the ledger, on a page of their own, with a sample that Claude checks against the filings. No cost for the model. Decided by Q on 2026-12-13 in place of reading the filings of earlier months, which would cost about 100 dollars |
 | History and the ledger | Not planned for now. The same chain over the filings since January 2025. Then: how many of the ledger's deals the run found, and where the ledger gives the date, how many days earlier. It comes after the fields, so the history is paid for once. Until 2026-12-12 two packages, "History" and "Comparison with the ledger" |
 
 ### Phase 3: Widen the source
