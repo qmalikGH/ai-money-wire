@@ -407,6 +407,8 @@ def second_reading_complete(
     """Every "no" was looked at, and every one with an AI word has a second answer."""
     if not listed:
         return None, "the second reading is not measured yet"
+    if not second:
+        return None, f'{len(said_no)} answers "no" listed, none read a second time yet'
     by_accession = {row["accession"]: row for row in listed}
     problems = []
     not_listed = [a for a in said_no if a not in by_accession]

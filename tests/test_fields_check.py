@@ -276,6 +276,8 @@ def test_the_second_reading_needs_an_answer_for_every_no_with_an_ai_word():
     said_no = ["A", "B", "C"]
     of_list = [listed("A", "yes"), listed("B", "no"), listed("C", "yes")]
     assert check.second_reading_complete(said_no, [], [])[0] is None
+    # Listed, and the batch of the second reading has not answered yet
+    assert check.second_reading_complete(said_no, of_list, [])[0] is None
 
     ok, detail = check.second_reading_complete(said_no, of_list, [second("A")])
     assert not ok and "1 filings with an AI word have no answer" in detail
