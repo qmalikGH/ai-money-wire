@@ -62,6 +62,9 @@ LIST_NAME = "second-reading-list.csv"
 ESTIMATE_NAME = "second-reading-estimate.csv"
 ANSWERS_NAME = "second-reading.csv"
 PENDING_NAME = "pending-second-reading.json"
+# The labels Q gives to the filings where the second reading says "yes"
+LABELS_NAME = "second-reading-labels.csv"
+LABELS_COLUMNS = ["accession", "label"]
 
 # The model whose answers "no" are read a second time
 FIRST_MODEL = "haiku"
