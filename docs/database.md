@@ -1,12 +1,12 @@
 # The database
 
-Results of package 014, `specs/014-database.md`. State on 2026-12-13: the programs are built and a trial load passed every check. The final load follows right before the pull request, and this document gets its numbers then.
+Results of package 014, `specs/014-database.md`. State on 2026-12-13: the data was loaded from the files of `main`, the 19 files are deleted, and a rehearsal of the daily run read and wrote the database. What is still open is the first run on GitHub after the merge.
 
 ## What moved
 
-The data the daily run reads and writes lives in a PostgreSQL database at Supabase: the project "ai-money-wire", free plan, in Frankfurt (eu-central-1). Its 18 tables replace 19 CSV files and the notes of waiting batches. At the trial load they held 13,227 rows.
+The data the daily run reads and writes lives in a PostgreSQL database at Supabase: the project "ai-money-wire", free plan, in Frankfurt (eu-central-1). Its 18 tables replace 19 CSV files and the notes of waiting batches. At the load they held 13,227 rows.
 
-| Table | Rows at the trial load | Until spec 014 |
+| Table | Rows at the load | Until spec 014 |
 |---|---|---|
 | `filings` | 3,054 | `collector/data/filings-2026-12.csv` |
 | `listed_days` | 9 | `collector/data/listed-days.csv` |
@@ -55,6 +55,15 @@ On 2026-12-13, before the final load:
 - `python -m database.check` printed "ok" on every line but one: in a cloud session it cannot try the publishable key, because the network sends the secret key instead of any key a program sends (a key that does not exist got status 200). Checked through Supabase's connector instead: each of the 18 tables has Row Level Security on and no policy, the role `anon`, which a publishable key uses, sees 0 of the 13,227 rows, and Supabase's security advisor reports only "RLS enabled, no policy", as information, for each table (criterion 2).
 - A rehearsal, `python -m daily.run hand` in the cloud session, read and wrote the database and ended as "nothing new": one request to the SEC, no dollars, every check of the run "ok". Afterwards the copy matched the database, 13,231 rows. Its rows are not kept: the final load starts from empty tables.
 
+## The load
+
+On 2026-12-13, right before the pull request, with no new commit on `main` since the branch had merged it:
+
+- The tables were emptied and `python -m database.load` wrote the rows of the 19 files of `main` into them, 13,227 rows, the same as at the trial. No batch was waiting, so no note was loaded. The load sent no request to the SEC and asked no model (criterion 13).
+- `python -m database.export` then wrote the copy from the database: byte for byte the copy already committed, so commit `99a3535` holds the 19 files and the copy of their rows. It is the commit of the load: the last that holds the files. `database.check` compares the two from git at any time (criterion 3).
+- The next commit, `9fbae2c`, deleted the 19 files. After it every test passed, the pages and numbers files built from the database were the committed files, `page.check`, `deals.check`, `extraction.check`, `fresh_sample.check` and `daily.check` printed no "FAILED", and `database.check` printed "ok" on every line but that of the publishable key (criteria 3 to 6, 12, 16).
+- The rehearsal of criterion 7, `daily-20261213T195739Z`, started by hand in the cloud session, ended as "nothing new": one request to the SEC, no dollars, every check of the run "ok". Its row stands in the table `daily_runs` and in `data/daily_runs.csv`, committed in `6ebd151`.
+
 ## What changed on the way
 
 - **Four numbers files changed in sentences, not in numbers.** `docs/earlier-numbers.md`, `docs/fresh-sample-numbers.md`, `docs/sources-numbers.md` and `docs/fields-numbers.md` named a moved file in a sentence; they name its table now. Criterion 5 asks for these files byte for byte: they are, from the files on the branch, but not against `main` before the package.
@@ -64,7 +73,7 @@ On 2026-12-13, before the final load:
 
 ## Not measured yet
 
-- Whether GitHub's secrets `SUPABASE_URL` and `SUPABASE_SECRET_KEY` work. A cloud session cannot read GitHub's secrets. The first run on GitHub after the merge shows it (criterion 7).
+- Whether GitHub's secrets `SUPABASE_URL` and `SUPABASE_SECRET_KEY` work, and that a key shows only as `***` in GitHub's log of a run (criteria 7 and 12). A cloud session cannot read GitHub's secrets. The first run on GitHub after the merge shows both.
 - Whether a publishable key gets no row, tried with the key itself over the REST interface. The check does that where `SUPABASE_PUBLISHABLE_KEY` is set outside a cloud session.
 - The free plan pauses a project with little activity over seven days. The daily run writes twice a day, which should count as activity. Not seen yet.
 
