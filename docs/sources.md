@@ -58,7 +58,7 @@ The accuracy of the model was measured on 8-Ks (package 004). On the new forms i
 
 ## Open points for Q
 
-1. The model's "borderline" on the new forms: 18 of 23 are "no" for Claude. Each such row shows on the page and costs a reading of its fields. A change, for example to the instructions or to which rows get fields, would need a spec of its own.
+1. The model's "borderline" on the new forms: 18 of 23 are "no" for Claude. Each such row shows on the page and costs a reading of its fields. A change, for example to the instructions or to which rows get fields, would need a spec of its own. Q decided on 2026-12-13: not now. The accuracy is checked at the end, once the run has read the new forms for some weeks, and reworked only if it is really poor.
 2. The filter's limit of 60,000 characters missed one quote of T18. A higher limit, or the paragraphs with "billion" first, is a decision for later.
 3. The instructions of the first request still say "8-K or 8-K/A". Changing them would ask every answer again, so the spec leaves them.
 4. In January 2027, after the first month with the new forms, Claude reads the cost of each form in the daily run's log and tells Q.

@@ -107,7 +107,7 @@ What package 009 found (details in `docs/fields-and-quality.md`):
 
 Next steps:
 
-1. Q reviews package 011 on its branch: the summary in the chat and `docs/sources.md`. He decides whether it goes to `main`, and looks at its open points ("Open points for Q" in `docs/sources.md`).
+1. Q reviews package 011 in its pull request, which he asked for on 2026-12-13, and merges it. The accuracy on the new forms is checked at the end, after some weeks of running ("Accuracy after some weeks" in Phase 5). Claude plans the spec of the next package.
 2. On 2026-12-15, the first run that finds a new filing day uses the key for the model on GitHub and starts the workflow "Page" for the first time. Claude reads its row in `daily/data/runs.csv` and compares the page on the web with the committed file. Until then the secret `ANTHROPIC_API_KEY` is not tested: a run with a key that is not valid does not fail on GitHub, only its row shows it.
 3. After 2026-12-19, Claude reads the log of the daily run and writes T12 into `docs/schedule.md`: on how many of the seven days from 2026-12-13 to 12-19 a run started by the schedule before 17:00 UTC. With 7 of 7, GitHub's schedule stays. With fewer, a small package builds the timer outside GitHub. Then the spec of package 008 is set to "done".
 4. Q revokes the key of package 004 in Anthropic's console, if not done yet. The credit of the account needs watching: the daily run fails at the model without it.
@@ -200,6 +200,7 @@ The order follows the numbers from package 001 and from the comparison with the 
 
 | Package | Result |
 |---|---|
+| Accuracy after some weeks | Decided by Q on 2026-12-13, after package 011: once the run has read the 6-K and the 10-Q for some weeks, the accuracy of the labels is checked on what the page shows. Only if it is really poor is the extraction reworked. Claude's reading of package 011 is the starting point (`docs/sources.md`, "Claude reads the new rows") |
 | Portfolio | README and architecture document |
 
 ## Why every 8-K comes first
@@ -249,6 +250,7 @@ None at the moment. The spec of the next package lists its own under "Decisions 
 | An answer whose quote has more than 30 words | On 2026-12-06 in spec 006: the label and the document are stored, the quote is not, and the answer is not asked again. In T8 it counts as a quote not found |
 | How long a refusal by the SEC is remembered | On 2026-12-06 in spec 006: 24 hours, through every request log of the project |
 | How the packages are cut, and how a spec is decided | On 2026-12-12: seven packages instead of twelve, and one "yes" for a spec, its decisions and its plan. See "How the packages are cut" |
+| When the accuracy on the 6-K and the 10-Q is improved | On 2026-12-13, after package 011: not now. Claude's reading found that the model labels many filings of the new forms "borderline" that the rule labels "no", and missed one quarterly report with deals. Q decided that the accuracy is checked at the end, once the run has read the new forms for some weeks, and reworked only if it is really poor. Until then the page shows the rows of the new forms as the model labels them |
 | The status of a spec merged with an open criterion | On 2026-12-06 in spec 006: "done", followed by the criteria not checked or not met |
 
 ## What we know so far
