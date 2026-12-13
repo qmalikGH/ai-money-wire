@@ -963,3 +963,27 @@ def test_the_check_compares_the_missed_deals_with_the_files(tmp_path):
     )
     other = check.Page(page_with_fields(rows, missed | {"missed": 0}))
     assert not check.sentences_match(other, sentences)[0]
+
+
+def test_the_check_reads_the_model_of_the_fields_from_the_numbers_file():
+    rule = "with all five fields answers the fields. If none does, the one with the most fields that pass."
+    chosen = (
+        f"{rule} That is Claude Sonnet 5.5. The programs ask Claude Sonnet 5.5 (`x`)."
+    )
+    assert check.fields_model(chosen) == (
+        "Claude Sonnet 5.5",
+        (True, "the rule of T13 chose Claude Sonnet 5.5"),
+    )
+    other = chosen.replace("ask Claude Sonnet", "ask Claude Haiku")
+    name, (ok, detail) = check.fields_model(other)
+    assert name == "Claude Haiku 5.5" and not ok
+    assert detail.endswith("the programs ask Claude Haiku 5.5")
+    waiting = (
+        f"{rule} It cannot decide yet: Claude Sonnet 5.5 is not measured. "
+        "Until then the programs ask Claude Haiku 5.5 (`x`)."
+    )
+    assert check.fields_model(waiting) == (
+        "Claude Haiku 5.5",
+        (None, "the rule of T13 has not decided yet"),
+    )
+    assert check.fields_model("Not measured yet.")[0] == ""

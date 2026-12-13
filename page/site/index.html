@@ -139,21 +139,21 @@ footer { border-top: 1px solid #d0d0d0; margin-top: 2rem; padding-top: 0.5rem; }
 <p>Of the 21 filings that the model answered “no”, the person labelled none as “yes”.</p>
 <p>Not measured: whether the second look found what the person had overlooked or drew the person towards the model, and what a second person would find. More in <a href="https://github.com/qmalikGH/ai-money-wire/blob/main/docs/fresh-sample.md">the results of the check</a> and <a href="https://github.com/qmalikGH/ai-money-wire/blob/main/docs/fresh-sample-numbers.md">its numbers</a>.</p>
 <h2>The fields of a deal, and how often they are right</h2>
-<p>For each row, Claude Haiku 5.5 also recorded five fields of the agreement that earns the filing its label: the other party, who pays, the kind of deal, the amount and the status (<a href="https://github.com/qmalikGH/ai-money-wire/blob/main/docs/fields.md">what each field means</a>). They are in the column “Deal”. Each field has a quote of its own, which a program found word for word in the filing. “not stated” means that the filing does not say. “not confirmed” means that the model gave a value, but its quote was not found in the filing or names a person, so the value is left out. “not recorded yet” means that the fields of the row are not stored yet.</p>
+<p>For each row, Claude Sonnet 5.5 also recorded five fields of the agreement that earns the filing its label: the other party, who pays, the kind of deal, the amount and the status (<a href="https://github.com/qmalikGH/ai-money-wire/blob/main/docs/fields.md">what each field means</a>). They are in the column “Deal”. Each field has a quote of its own, which a program found word for word in the filing. “not stated” means that the filing does not say. “not confirmed” means that the model gave a value, but its quote was not found in the filing or names a person, so the value is left out. “not recorded yet” means that the fields of the row are not stored yet.</p>
 <p>To measure them, the model recorded the fields of 71 filings whose fields Claude had recorded by hand before: that is the reference. Some of them are rows of this page. No person checked the reference. In a person's place a second model, Claude Opus 5.5, recorded the same 71 filings without seeing it. The table says for how many of the 71 filings the value is the value of the reference.</p>
 <div class="scroll">
 <table>
-<thead><tr><th>Field</th><th class="number">Claude Haiku 5.5</th><th class="number">Claude Opus 5.5</th><th>On the page</th></tr></thead>
+<thead><tr><th>Field</th><th class="number">Claude Sonnet 5.5</th><th class="number">Claude Opus 5.5</th><th>On the page</th></tr></thead>
 <tbody>
-<tr><td>Other party</td><td class="number">63 of 71</td><td class="number">67 of 71</td><td>shown</td></tr>
-<tr><td>Who pays</td><td class="number">63 of 71</td><td class="number">68 of 71</td><td>shown</td></tr>
-<tr><td>Kind</td><td class="number">66 of 71</td><td class="number">68 of 71</td><td>shown</td></tr>
-<tr><td>Amount</td><td class="number">64 of 71</td><td class="number">67 of 71</td><td>shown</td></tr>
-<tr><td>Status</td><td class="number">55 of 71</td><td class="number">63 of 71</td><td>not shown</td></tr>
+<tr><td>Other party</td><td class="number">62 of 71</td><td class="number">67 of 71</td><td>shown</td></tr>
+<tr><td>Who pays</td><td class="number">60 of 71</td><td class="number">68 of 71</td><td>shown</td></tr>
+<tr><td>Kind</td><td class="number">63 of 71</td><td class="number">68 of 71</td><td>shown</td></tr>
+<tr><td>Amount</td><td class="number">63 of 71</td><td class="number">67 of 71</td><td>shown</td></tr>
+<tr><td>Status</td><td class="number">59 of 71</td><td class="number">63 of 71</td><td>shown</td></tr>
 </tbody>
 </table>
 </div>
-<p>A field is shown when the model gives the value of the reference for 57 or more of the 71 filings. Quotes of a field found word for word: 327 of 329 (99.4 %). No filing was too long for the model.</p>
+<p>A field is shown when the model gives the value of the reference for 57 or more of the 71 filings. Quotes of a field found word for word: 321 of 326 (98.5 %). No filing was too long for the model.</p>
 <p>Not measured: whether a person would record the same values as the reference. Claude wrote the reference, and both models are Claude models, so a mistake that all of them make stays hidden. More in <a href="https://github.com/qmalikGH/ai-money-wire/blob/main/docs/fields-and-quality.md">the results for the fields</a> and <a href="https://github.com/qmalikGH/ai-money-wire/blob/main/docs/fields-numbers.md">their numbers</a>.</p>
 <h2>Deals the model may have missed</h2>
 <p>A stronger model, Claude Sonnet 5.5, read a second time the 317 filings of 2026-12-01 to 2026-12-11 that the model answered “no” and whose text holds a word for AI. It answered “yes” for none of them.</p>

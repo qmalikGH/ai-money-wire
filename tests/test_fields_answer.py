@@ -13,12 +13,13 @@ from test_extraction import FakeService, TableSec, filing_row, submission
 
 from collector.files import FILING_COLUMNS, read_rows, store_cut, write_rows
 from extraction.files import ANSWER_COLUMNS as LABEL_COLUMNS
-from extraction.files import checksum
+from extraction.files import answer_cost, checksum
 from extraction.service import TOO_LONG, Reply, ServiceFailed
 from fields import answer, party_measure, second_reading, values
 from fields.files import (
     ANSWER_COLUMNS,
     INSTRUCTIONS_PATH,
+    MODEL,
     REFERENCE_COLUMNS,
     RUN_LOG_NAME,
     SET_COLUMNS,
@@ -478,7 +479,8 @@ def test_a_run_asks_for_the_fields_of_each_row_and_of_no_other_filing(page_world
     assert stored[B]["kind"] == "hardware"
     assert (row["filings"], row["listed"], row["answered"]) == ("page", 2, 2)
     # A single request gets no discount: 2 answers of 1000 tokens in, 200 out
-    assert float(row["cost"]) == pytest.approx(2 * (1000 * 0.10 + 200 * 0.50) / 1e6)
+    # Two answers of the model of fields.files.MODEL, not in a batch
+    assert float(row["cost"]) == pytest.approx(2 * answer_cost(MODEL, 1000, 200, False))
 
 
 def test_a_second_run_right_after_it_asks_nothing(page_world):

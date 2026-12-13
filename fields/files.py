@@ -43,8 +43,10 @@ NAME_CHECK_LOG_NAME = "name-checks.csv"
 PAGE_RUN = "page"
 
 # The model that answers the fields of the rows of the page: the short name
-# of extraction.files.MODELS. Chosen by the measurement of T13 and T14.
-MODEL = "haiku"
+# of extraction.files.MODELS. Chosen by the measurement of T13 and T14 on
+# 2026-12-13: the cheapest model that passed both with all five fields
+# (docs/fields-numbers.md, "The model for the fields").
+MODEL = "sonnet"
 
 # The seed of every draw of this package (spec 009, "Other decisions")
 SEED = 20261213

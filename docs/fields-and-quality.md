@@ -4,19 +4,21 @@ Package 009, spec `specs/009-fields-and-their-quality.md`. Measured from 2026-12
 
 Every number comes from `docs/fields-numbers.md`. A program writes that file from the data files in `fields/data/` (`python -m fields.report`), so each number can be recomputed. The links below go to the section of that file. What each field means is in `docs/fields.md`.
 
-State on 2026-12-13: the measurement is not complete. Claude Sonnet 5.5 and Claude Opus 5.5 have not yet answered the test set, so the cross-check of the reference and the choice of the model are still open.
+State on 2026-12-13: the measurement is complete. Claude Sonnet 5.5 answers the fields of the rows of the page.
 
 ## The answers in short
 
 | Question | Answer | Numbers |
 |---|---|---|
-| How often is a field of Claude Haiku 5.5 right? | Four of the five fields agree with the reference in 63 to 66 of the 71 filings of the test set, and pass T13 (57 or more). The status agrees in 55 of 71 and fails | [Claude Haiku 5.5 on the test set](fields-numbers.md#claude-haiku-55-on-the-test-set) |
-| Do the quotes stand in the filing? | 327 of the 329 quotes of Claude Haiku 5.5 stand word for word in the document they name (99.4 %). T14 asks for 95 % | [Claude Haiku 5.5 on the test set](fields-numbers.md#claude-haiku-55-on-the-test-set) |
-| Which model answers the fields? | Not decided yet. The status of Claude Haiku 5.5 fails T13, so under the rule Claude Sonnet 5.5 and Claude Opus 5.5 are measured next | [The model for the fields](fields-numbers.md#the-model-for-the-fields) |
-| Does a second model agree with the reference? | Not measured yet | [The cross-check of the reference](fields-numbers.md#the-cross-check-of-the-reference) |
+| Which model answers the fields? | Claude Sonnet 5.5. Under the rule of T13 the cheapest model that passes T14 and passes T13 with all five fields. Claude Haiku 5.5 failed with the status, Claude Opus 5.5 passed too and costs more | [The model for the fields](fields-numbers.md#the-model-for-the-fields) |
+| How often is a field of Claude Sonnet 5.5 right? | In 59 to 63 of the 71 filings of the test set, depending on the field: the other party 62, who pays 60, the kind 63, the amount 63, the status 59. T13 asks for 57 | [Claude Sonnet 5.5 on the test set](fields-numbers.md#claude-sonnet-55-on-the-test-set) |
+| Do the quotes stand in the filing? | 321 of the 326 quotes of Claude Sonnet 5.5 stand word for word in the document they name (98.5 %). T14 asks for 95 % | [Claude Sonnet 5.5 on the test set](fields-numbers.md#claude-sonnet-55-on-the-test-set) |
+| How did the other models do? | Claude Haiku 5.5: four fields pass, the status agrees in 55 of 71 and fails. Claude Opus 5.5: all five pass, 63 to 68 of 71 | [The model for the fields](fields-numbers.md#the-model-for-the-fields) |
+| Does a second model agree with the reference? | Claude Opus 5.5, recording the same 71 filings without seeing the reference, gives the reference's value in 63 to 68 of 71, depending on the field. On the rows where it does, Claude Sonnet 5.5 agrees in 56 of 63 (the status) to 62 of 67 (the amount) | [The cross-check of the reference](fields-numbers.md#the-cross-check-of-the-reference) |
 | Did the first request miss deals? | None found. Claude Sonnet 5.5 read a second time the 317 answers "no" of 2026-12-01 to 12-11 whose text holds an AI word. It called none "yes" and 2 "borderline". T15: 0, no missed deal found | [T15: the missed deals](fields-numbers.md#t15-the-missed-deals) |
 | Does the check for names catch a person as the other party? | It reported all 30 invented people of set C, and none of the 75 companies of set D. T16 passes: the name of the other party is stored when the check passed it | [T16: no person in a field](fields-numbers.md#t16-no-person-in-a-field) |
-| What did it cost? | 6.67 dollars so far, of the 13 dollars of the package. The second reading took 6.52 of them | [The cost](fields-numbers.md#the-cost) |
+| What did it cost? | 11.91 dollars in the run logs, and about 0.05 dollars for one single request to Claude Opus 5.5 that tested whether the account had credit again. Of the 13 dollars of the package: the second reading 6.52 of its 8, the fields about 5.44. Q decided that the fields may go above their 5 dollars to measure Claude Sonnet 5.5 | [The cost](fields-numbers.md#the-cost) |
+| What does it cost each day? | Claude Sonnet 5.5 is asked once for each new row, about 4 rows a filing day. With about 20,700 tokens in and 400 out per filing, at the price without a batch, that is about 4.5 cents a row and 18 cents a filing day. It counts in the 15 dollars a month of the daily run. An estimate from the test set, not measured | |
 
 ## Method
 
@@ -34,9 +36,11 @@ State on 2026-12-13: the measurement is not complete. Claude Sonnet 5.5 and Clau
 
 **No person in a field (T16).** Before the name of the other party is stored for a row of the page, Claude Haiku 5.5 is asked whether it is the name of a person. The two test sets were committed before the first question.
 
-## Where Claude Haiku 5.5 and the reference differ
+## Where the models and the reference differ
 
-The numbers file lists each differing field with both values. The most frequent difference: 16 of the 71 filings have a different status. In 15 of them the model says "definitive" where the reference says "unclear" or "change to an earlier agreement". Whether the reference or the model reads these filings right is open until the cross-check.
+The numbers file lists each differing field of each model with both values. The status differs most often: Claude Haiku 5.5 differs from the reference in 16 of the 71 filings, Claude Sonnet 5.5 in 12, Claude Opus 5.5 in 8. Claude Haiku 5.5 and Claude Opus 5.5 mostly say "definitive" where the reference says "unclear" or "change to an earlier agreement": 15 of 16 times, and 6 of 8. Claude Sonnet 5.5 differs both ways: 4 times it says "definitive", 8 times another value, most often "change to an earlier agreement" where the reference says "definitive". Whether the reference or a model reads these filings right, no person looked.
+
+The account ran out of credit while the measurement ran. The first batch of Claude Opus 5.5 was refused for that reason, cost nothing and holds no answer. Its row stays in the run log. Q added credit, and the batch was sent again.
 
 ## Not measured
 
@@ -45,5 +49,6 @@ The numbers file lists each differing field with both values. The most frequent 
 - **The quotes of the measurement.** The answers for the sets are not shown on the page and did not go through the check for names. Claude read each of their quotes and names before they were committed, as in package 004. No program checks that.
 - **Descriptions of a party.** Where a filing only describes the other side, such as "a leading AI laboratory", the model's words agree only if they are one of the spellings the reference lists. A description with other words counts as wrong.
 - **Further agreements.** The mark whether a filing reports more agreements is stored and not measured.
+- **The model in the daily run.** Claude Sonnet 5.5 was measured with a batch. The daily run asks it one filing at a time. The answers should be the same; that is not measured.
 - **Missed deals beyond the second reading.** A deal in a filing whose text holds no AI word was not read a second time. A deal that both Claude Haiku 5.5 and Claude Sonnet 5.5 miss is not found. Claude Sonnet 5.5 read in place of Claude Opus 5.5, for cost.
 - **Other filing days.** The test set holds filings of November 2026 and of 2026-12-01 to 12-11, and some older deals of the measurement set.

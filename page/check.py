@@ -815,13 +815,38 @@ def fields_text_parts(page: Page) -> tuple[bool, str]:
     return result(missing, detail)
 
 
+# What the numbers file says of the model for the fields
+CHOSEN = re.compile(
+    r"That is (Claude \w+ [\d.]+?)\. The programs ask (Claude \w+ [\d.]+?) "
+)
+WAITING = re.compile(
+    r"It cannot decide yet: .*? Until then the programs ask (Claude \w+ [\d.]+?) "
+)
+
+
+def fields_model(numbers: str) -> tuple[str, tuple[bool | None, str]]:
+    """The model whose fields the page shows, and whether it is the one T13 chose.
+
+    The numbers file says which model the rule of T13 chose, and which model
+    the programs ask. Before the rule can decide, the line is not checked.
+    """
+    chosen = CHOSEN.search(numbers)
+    if chosen:
+        rule, asked = chosen.groups()
+        problems = [] if rule == asked else [f"the programs ask {asked}"]
+        return asked, result(problems, f"the rule of T13 chose {rule}")
+    waiting = WAITING.search(numbers)
+    if waiting:
+        return waiting.group(1), (None, "the rule of T13 has not decided yet")
+    return "", (None, "no model is measured yet")
+
+
 def fields_results(
     page: Page,
     page_rows: list[list[dict]],
     expected: list[dict],
     answers: list[dict],
     filings: dict[str, dict],
-    model_name: str,
 ) -> list[tuple[str, tuple[bool, str]]]:
     """The lines of the check for spec 009.
 
@@ -829,7 +854,8 @@ def fields_results(
     fields, the page shows no field, and one line says so.
     """
     numbers = FIELDS_NUMBERS_PATH.read_text() if FIELDS_NUMBERS_PATH.exists() else ""
-    in_numbers = fields_in_numbers(numbers, model_name)
+    model_name, model_line = fields_model(numbers)
+    in_numbers = fields_in_numbers(numbers, model_name) if model_name else None
     if in_numbers is None:
         none_shown = not page.table(FIELDS_HEADER) and all(
             len(row) == 6 for row in page_rows
@@ -844,6 +870,7 @@ def fields_results(
     stored = stored_fields()
     shown = [field["shown"] for field in in_numbers]
     lines = [
+        ("009-8 the model of the fields", model_line),
         (
             "009-8 the fields of each row",
             fields_match(page_rows, expected, stored, filings, shown),
@@ -921,7 +948,7 @@ def main() -> int:
             "007-8 what a person found",
             person_matches(page, person_sentences(labelled, answers)),
         ),
-        *fields_results(page, page_rows, expected, answers, filings, model_name),
+        *fields_results(page, page_rows, expected, answers, filings),
         ("9 no e-mail address or telephone number", no_contact_details(paths)),
         ("9 no key for the API", no_api_keys(paths)),
     ]
