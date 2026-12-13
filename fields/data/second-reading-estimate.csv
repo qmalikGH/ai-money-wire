@@ -1,0 +1,3 @@
+model,filings,tokens_in,tokens_out_assumed,dollars
+opus,317,6408054,158500,14.4
+sonnet,317,6408054,158500,7.2
