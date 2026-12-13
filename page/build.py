@@ -8,7 +8,9 @@ labels of a person in fresh_sample/data (spec 007) and the fields of each row
 with their measurement in fields/data (spec 009), and writes
 page/site/index.html. Writes the privacy notice of page/privacy.py into
 page/site/privacy.html, and the page "Earlier deals" of page/earlier.py into
-page/site/earlier.html (spec 010). It sends no request and needs no key. The pages hold no
+page/site/earlier.html (spec 010). The top of the page, with the map of the
+deals, comes from page/overview.py and page/map.py (spec 013). It sends no
+request and needs no key. The pages hold no
 time of writing, so building again without new data changes nothing
 (criterion 1).
 
@@ -30,6 +32,7 @@ from daily.files import BY_SCHEDULE, PASSED
 from daily.files import RUN_LOG_PATH as DAILY_RUN_LOG_PATH
 from deals.files import DATA_FOLDER as DEALS_DATA_FOLDER
 from deals.files import DEAL_FILINGS_NAME, DEALS_NAME
+from earlier.files import DEALS_PATH as EARLIER_DEALS_PATH
 from earlier.files import PAGE_STARTS
 from extraction.answer import READ_IN_PART
 from extraction.files import DATA_FOLDER as EXTRACTION_DATA_FOLDER
@@ -48,6 +51,7 @@ from fields.sets import FIRST_DAY, LAST_DAY
 from fields.values import AMOUNT_NONE, FIELDS, NOT_STATED
 from fresh_sample.files import LABELS_Q_PATH, ROW, SAMPLE_PATH
 from labelled_set.files import LABELS_CLAUDE_PATH, SET_PATH
+from page import overview as overview_part
 from page.earlier import earlier_page
 from page.frame import (
     DEALS_RESULTS,
@@ -63,10 +67,13 @@ from page.frame import (
     PERSON_RESULTS,
     RULE,
     SOURCES_RESULTS,
+    card,
     document,
     footer_part,
+    header_part,
     link,
 )
+from page.map import build_map, company_names, deal_facts, earlier_facts
 from page.privacy import privacy_page
 from source_check.coverage import primary_document_address
 from source_check.crosscheck import index_page_address
@@ -570,8 +577,8 @@ def rows_part(groups: list[dict], with_fields: bool = False) -> list[str]:
     ]
     for group in groups:
         lines.append(
-            f'<tr class="deal"><th colspan="{columns}">'
-            f"{escape(deal_heading(group))}</th></tr>"
+            f'<tr class="deal" id="deal-{escape(group["deal"])}">'
+            f'<th colspan="{columns}">{escape(deal_heading(group))}</th></tr>'
         )
         for row in group["rows"]:
             lines.append(row_line(row, with_fields))
@@ -847,22 +854,55 @@ def render(
     in_part: int = 0,
     missed: dict | None = None,
     forms: dict[str, int] | None = None,
+    overview: dict | None = None,
 ) -> str:
-    body = [
-        "<header>",
-        f"<h1>{escape(NAME)}</h1>",
-        "<p>AI deals in the filings of US companies, with the quote behind every row.</p>",
-        "</header>",
-        "<main>",
+    """The main page. "overview" holds what the tiles, the map, the newest and
+    the largest deals show (spec 013). Without it the page has none of them."""
+    rows = rows_part(groups, with_fields=field_numbers is not None)
+    deals = [
+        rows[0],
         *intro_part(model_name, check),
         *earlier_part(),
         *run_part(run_time, [count["day"] for count in counts], starts),
-        *rows_part(groups, with_fields=field_numbers is not None),
-        *counts_part(counts, forms),
-        *accuracy_part(result, model_name),
-        *person_part(check),
-        *(fields_part(field_numbers, in_part) if field_numbers else []),
-        *(missed_part(missed) if missed else []),
+        *rows[1:],
+    ]
+    filings = sum(forms.values()) if forms else sum(c["filings"] for c in counts)
+    numbers = {
+        "filings": filings,
+        "model": model_name,
+        "rows": sum(len(group["rows"]) for group in groups),
+        "deals": len(groups),
+        "agree": sum(result["counts"][(label, label)] for label in REFERENCE_LABELS),
+        "measured": result["filings"],
+        "person_rows": check["rows"],
+        "person_same": check["final_same_rows"],
+    }
+    top = []
+    if overview:
+        facts = overview["facts"]
+        top = [
+            *overview_part.tiles_part(
+                facts, numbers["rows"], filings, overview["keys"]
+            ),
+            '<div class="row">',
+            *overview_part.map_part(overview["map"], overview["names"]),
+            *overview_part.newest_part(facts),
+            "</div>",
+            *overview_part.largest_part(facts),
+        ]
+    body = [
+        *header_part(updated=run_time),
+        "<main>",
+        *overview_part.hero_part(),
+        *top,
+        *card(deals, "deals"),
+        *card(
+            [*overview_part.steps_part(numbers), *counts_part(counts, forms)], "method"
+        ),
+        *card(accuracy_part(result, model_name)),
+        *card(person_part(check)),
+        *(card(fields_part(field_numbers, in_part)) if field_numbers else []),
+        *(card(missed_part(missed)) if missed else []),
         "</main>",
         *footer_part(),
     ]
@@ -880,6 +920,7 @@ def build_page(
     daily_run_log: Path = DAILY_RUN_LOG_PATH,
     fields_folder: Path = FIELDS_DATA_FOLDER,
     deals_folder: Path = DEALS_DATA_FOLDER,
+    earlier_deals: Path = EARLIER_DEALS_PATH,
 ) -> str:
     measurement = read_measurement(
         data_folder, set_path, labels_path, instructions_path
@@ -898,6 +939,13 @@ def build_page(
     if field_numbers:
         shown = tuple(f for f in FIELDS if field_numbers["fields"][f]["shown"])
     fields = read_fields(fields_folder)
+    facts = deal_facts(fields, shown, deals_folder)
+    overview = {
+        "facts": facts,
+        "map": build_map(facts + earlier_facts(earlier_deals, deals_folder)),
+        "names": company_names(deals_folder),
+        "keys": len(company_names(deals_folder)),
+    }
     return render(
         MODELS[model][1],
         deal_groups(
@@ -913,6 +961,7 @@ def build_page(
         read_in_part(answers, fields),
         missed_deals(answers, filings, Path(fields_folder)),
         forms_read(answers, filings),
+        overview,
     )
 
 

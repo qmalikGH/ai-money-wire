@@ -41,7 +41,7 @@ def notice_part(text: str) -> list[str]:
 def legal_page(text: str) -> str:
     body = [
         *back_part(),
-        "<main>",
+        '<main class="text">',
         "<h1>Legal notice</h1>",
         *notice_part(text),
         "</main>",

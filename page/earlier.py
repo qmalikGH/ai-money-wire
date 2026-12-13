@@ -26,7 +26,15 @@ from earlier.files import (
     PAGE_STARTS,
     SOURCES_PATH,
 )
-from page.frame import NAME, REPOSITORY, back_part, document, footer_part, link
+from page.frame import (
+    NAME,
+    REPOSITORY,
+    back_part,
+    card,
+    document,
+    footer_part,
+    link,
+)
 
 EARLIER_NUMBERS = f"{REPOSITORY}/blob/main/docs/earlier-numbers.md"
 EARLIER_METHOD = f"{REPOSITORY}/blob/main/docs/earlier.md"
@@ -137,7 +145,8 @@ def deals_part(
     for deal in deals:
         about = LISTS[deal["list"]]
         lines.append(
-            f'<tr><td class="day">{escape(deal["announced"])}</td>'
+            f'<tr id="deal-{escape(deal["deal"])}">'
+            f'<td class="day">{escape(deal["announced"])}</td>'
             f"<td>{escape(companies_text(deal))}</td>"
             f'<td class="number">{escape(report.amount_text(deal["amount_usd"]))}</td>'
             f"<td>{escape(report.plain(deal['kind']))}</td>"
@@ -198,12 +207,21 @@ def earlier_page(
     body = [
         *back_part(),
         "<main>",
+        '<section class="hero">',
         "<h1>Earlier deals</h1>",
-        *intro_part(sources, result),
-        *deals_part(
-            deals, {check["deal"]: check for check in checks}, result, companies_text
+        "</section>",
+        *card(intro_part(sources, result)),
+        *card(
+            deals_part(
+                deals,
+                {check["deal"]: check for check in checks},
+                result,
+                companies_text,
+            )
         ),
-        *sample_part(checks, {deal["deal"]: deal for deal in deals}, companies_text),
+        *card(
+            sample_part(checks, {deal["deal"]: deal for deal in deals}, companies_text)
+        ),
         "</main>",
         *footer_part(),
     ]

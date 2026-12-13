@@ -1,4 +1,4 @@
-"""Tests the page against criteria 2 to 9 of spec 005, criterion 8 of specs 007 and 009, and criterion 6 of spec 010.
+"""Tests the page against criteria 2 to 9 of spec 005, criterion 8 of specs 007 and 009, criterion 6 of spec 010, and criteria 1 to 4 of spec 013.
 
 Usage:
     python -m page.check
@@ -6,7 +6,8 @@ Usage:
 Reads page/site/index.html as it is committed and compares it with the data
 files, with docs/extraction-numbers.md and with docs/fields-numbers.md. Reads
 page/site/earlier.html and compares it with the files in earlier/data
-(spec 010). What the page must hold is written
+(spec 010). The tiles, the map, the newest and the largest deals of spec 013
+are checked in page.check_design. What the page must hold is written
 here once more, as the spec says it, and not taken from page/build.py. So a
 mistake in the build shows here.
 
@@ -26,6 +27,7 @@ from extraction.files import DATA_FOLDER, MODELS, RUN_LOG_NAME, read_prices, rea
 from extraction.report import chosen_model, model_results, read_measurement
 from fresh_sample.files import LABELS_Q_PATH, SAMPLE_PATH
 from page.build import DAILY_RUN_LOG_PATH, PAGE_PATH, read_answers, read_filings
+from page.check_design import design_results
 from page.earlier import read_names
 
 ROOT = Path(__file__).parent.parent
@@ -132,9 +134,16 @@ FETCHING_TAGS = {
     "audio",
     "link",
     "base",
-    "svg",
     "input",
     "button",
+    # Spec 013 allows a picture drawn in the page (SVG), without the parts of
+    # it that fetch an address or change the picture by themselves
+    "image",
+    "use",
+    "foreignobject",
+    "feimage",
+    "animate",
+    "set",
 }
 FETCHING_ATTRIBUTES = {
     "src",
@@ -147,6 +156,7 @@ FETCHING_ATTRIBUTES = {
     "manifest",
     "ping",
     "http-equiv",
+    "xlink:href",
 }
 
 
@@ -160,6 +170,15 @@ class Page(HTMLParser):
     def __init__(self, html: str):
         super().__init__()
         self.tags: list[tuple[str, dict]] = []
+        # The id of every element, so that a link to a part of the page is checked
+        self.ids: set[str] = set()
+        # The arrows of the map (spec 013): the link, title, amount and line of each
+        self.arrows: list[dict] = []
+        self.arrow: dict | None = None
+        self.in_title = False
+        # The names of the companies in the boxes of the map
+        self.boxes: list[str] = []
+        self.in_box = False
         self.tables: list[list[list[dict]]] = []
         # The text and the address of every link
         self.links: list[tuple[str, str]] = []
@@ -177,6 +196,28 @@ class Page(HTMLParser):
     def handle_starttag(self, tag, attrs):
         attributes = dict(attrs)
         self.tags.append((tag, attributes))
+        if attributes.get("id"):
+            self.ids.add(attributes["id"])
+        if tag == "a" and attributes.get("href", "").startswith(("#deal-", "earlier")):
+            self.arrow = {
+                "href": attributes["href"],
+                "opacity": attributes.get("opacity"),
+                "title": "",
+                "text": "",
+                "stroke": None,
+                "dashed": False,
+                "fill": None,
+            }
+        elif self.arrow is not None and tag == "title":
+            self.in_title = True
+        elif self.arrow is not None and tag == "line":
+            self.arrow["stroke"] = attributes.get("stroke")
+            self.arrow["dashed"] = "stroke-dasharray" in attributes
+        elif self.arrow is not None and tag == "text":
+            self.arrow["fill"] = attributes.get("fill")
+        elif tag == "text" and attributes.get("class") == "name":
+            self.in_box = True
+            self.boxes.append("")
         if tag == "table":
             self.tables.append([])
         elif tag == "tr":
@@ -197,6 +238,14 @@ class Page(HTMLParser):
         elif tag == "a" and self.link is not None:
             self.links.append((self.link["text"], self.link["href"]))
             self.link = None
+            # Only an arrow of the map has a line
+            if self.arrow is not None and self.arrow["stroke"]:
+                self.arrows.append(self.arrow)
+            self.arrow = None
+        elif tag == "title":
+            self.in_title = False
+        elif tag == "text":
+            self.in_box = False
         elif tag == "style":
             self.in_style = False
 
@@ -205,6 +254,10 @@ class Page(HTMLParser):
             self.style += data
             return
         self.pieces.append(data)
+        if self.arrow is not None:
+            self.arrow["title" if self.in_title else "text"] += data
+        if self.in_box:
+            self.boxes[-1] += data
         if self.cell is not None:
             self.cell["text"] += data
         if self.link is not None:
@@ -611,7 +664,7 @@ def nothing_fetched(page: Page) -> tuple[bool, str]:
             f"{name} in <{tag}>"
             for tag, attributes in page.tags
             for name in attributes
-            if name in FETCHING_ATTRIBUTES
+            if name in FETCHING_ATTRIBUTES or (name == "href" and tag != "a")
         }
     )
     style = page.style + "".join(
@@ -620,14 +673,34 @@ def nothing_fetched(page: Page) -> tuple[bool, str]:
     if "url(" in style.replace(" ", "").lower() or "@import" in style.lower():
         problems.append("an address in the style")
     links = [href or "" for _, href in page.links]
-    # A link leads to a page on the web, or to another page of the site
+    # A link leads to a page on the web, or to another page of the site or a
+    # part of one (spec 013). links_to_parts checks that the part is there
     problems += [
         f"the link {href!r}"
         for href in links
-        if not href.startswith("https://") and href not in SITE_PAGES
+        if not href.startswith("https://")
+        and href.partition("#")[0] not in ["", *SITE_PAGES]
     ]
     detail = f"{len(page.tags)} tags, {len(links)} links that the visitor clicks"
     return result(problems, detail)
+
+
+def links_to_parts(pages: dict[str, Page]) -> tuple[bool, str]:
+    """Spec 013: a link to a part of a page leads to an element with that id.
+
+    "pages" holds the pages of the site by their file names.
+    """
+    problems, count = [], 0
+    for name, page in pages.items():
+        for _, href in page.links:
+            target, mark, part = (href or "").partition("#")
+            if not mark or target.startswith("https://"):
+                continue
+            count += 1
+            other = pages.get(target or name)
+            if other is None or part not in other.ids:
+                problems.append(f"{href!r} on {name}")
+    return result(sorted(set(problems)), f"{count} links to a part of a page")
 
 
 # Criterion 8
@@ -1011,6 +1084,18 @@ def fields_results(
     return lines
 
 
+def shown_fields() -> dict[str, bool]:
+    """Whether the page shows each field, as the numbers file of the fields says."""
+    numbers = FIELDS_NUMBERS_PATH.read_text() if FIELDS_NUMBERS_PATH.exists() else ""
+    model_name, _ = fields_model(numbers)
+    in_numbers = fields_in_numbers(numbers, model_name) if model_name else None
+    if in_numbers is None:
+        return {}
+    return {
+        key: field["shown"] for key, field in zip(FIELD_KEYS, in_numbers, strict=True)
+    }
+
+
 # Criterion 6 of spec 010
 
 
@@ -1148,13 +1233,19 @@ def main() -> int:
     runs = read_rows(DATA_FOLDER / RUN_LOG_NAME)
     paths = repository_files()
     # Criterion 7 for every page of the site that is here
+    site = {
+        path.name: Page(path.read_text()) for path in sorted(SITE_FOLDER.glob("*.html"))
+    }
     fetched = [
         (
-            f"7 nothing the browser runs or fetches by itself, {path.name}",
-            nothing_fetched(Page(path.read_text())),
+            f"7 nothing the browser runs or fetches by itself, {name}",
+            nothing_fetched(other),
         )
-        for path in sorted(SITE_FOLDER.glob("*.html"))
+        for name, other in site.items()
     ]
+    fetched.append(
+        ("013-3 every link to a part of a page finds it", links_to_parts(site))
+    )
     results = [
         ("2 the rows of the table", rows_match(page_rows, expected)),
         ("3 the links of the table", links_match(page_rows, expected)),
@@ -1185,6 +1276,14 @@ def main() -> int:
         *fields_results(page, page_rows, expected, answers, filings),
         *earlier_results(page),
         ("011-8 the count per form", forms_line_matches(page, answers, filings)),
+        *design_results(
+            page,
+            PAGE_PATH.read_text(),
+            stored_fields(),
+            shown_fields(),
+            len(answers),
+            len(expected),
+        ),
         ("9 no e-mail address or telephone number", no_contact_details(paths)),
         ("9 no key for the API", no_api_keys(paths)),
     ]

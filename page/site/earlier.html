@@ -5,38 +5,168 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Earlier deals · AI Money Wire</title>
 <style>
-body {
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
-  color: #1b1b1b;
-  max-width: 72rem;
-  margin: 0 auto;
-  padding: 1rem;
+:root {
+  --page: #F4F5F7;
+  --ink: #14171F;
+  --muted: #5B6270;
+  --line: #D5D9E0;
+  --link: #1D4ED8;
+  --link-hover: #1E3A8A;
+  --blue: #1D4ED8;
+  --orange: #B4480E;
+  --slate: #475569;
+  --grey: #9AA1AD;
 }
-h1 { margin-bottom: 0.25rem; }
+* { box-sizing: border-box; }
+body {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.5;
+  color: var(--ink);
+  background: var(--page);
+  margin: 0;
+}
+a { color: var(--link); }
+a:hover { color: var(--link-hover); }
+.top, main, footer { max-width: 1360px; margin: 0 auto; padding: 0 32px; }
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 24px;
+  padding-top: 20px;
+  padding-bottom: 20px;
+  border-bottom: 1px solid var(--line);
+}
+.brand { font-weight: 700; font-size: 18px; color: var(--ink); text-decoration: none; }
+.top nav { display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.top nav a { color: var(--muted); text-decoration: none; font-weight: 600; }
+.top nav a:hover { color: var(--ink); }
+.pill {
+  display: inline-block;
+  border-radius: 999px;
+  padding: 2px 10px;
+  font-size: 13px;
+  font-weight: 600;
+  background: #E9EBEF;
+  color: #333843;
+  white-space: nowrap;
+}
+.top .pill { margin-left: auto; }
+.pill.final { background: #E7F1EA; color: #14532D; }
+.pill.open { background: #FBEEDD; color: #7A3A06; }
+main { display: flex; flex-direction: column; gap: 24px; padding-top: 32px; padding-bottom: 32px; }
+.hero h1 { font-size: 46px; line-height: 1.1; margin: 0 0 12px; letter-spacing: -0.02em; }
+.hero p { font-size: 18px; color: var(--muted); margin: 0; max-width: 48rem; }
+/* A page of text only, such as the privacy notice: one card */
+main.text {
+  display: block;
+  max-width: 860px;
+  margin: 32px auto;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 24px 32px;
+}
+main.text h2 { margin-top: 24px; }
+h1 { font-size: 34px; line-height: 1.15; margin: 0; }
+h2 { font-size: 20px; margin: 0 0 12px; }
+.card {
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 24px;
+  min-width: 0;
+}
+.card > :last-child { margin-bottom: 0; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 24px; }
+.tile .number { font-size: 38px; font-weight: 700; line-height: 1.1; margin: 0 0 6px; }
+.tile .what { font-weight: 600; margin: 0 0 4px; }
+.tile .source { font-size: 13px; color: var(--muted); margin: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.map { flex: 999 1 620px; }
+.newest { flex: 1 1 360px; }
+.picture { overflow-x: auto; }
+.picture svg { display: block; width: 100%; min-width: 640px; height: auto; }
+.narrow { display: none; }
+svg .company { fill: #fff; stroke: var(--ink); stroke-width: 1.2; }
+svg .name { font-size: 13px; font-weight: 600; text-anchor: middle; fill: var(--ink); }
+svg .amount {
+  font-size: 12.5px;
+  font-weight: 700;
+  text-anchor: middle;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 4px;
+  stroke-linejoin: round;
+}
+svg a:hover line, svg a:hover polygon { opacity: 0.75; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; list-style: none; padding: 0; margin: 12px 0; font-size: 13px; color: var(--muted); }
+.legend li { display: flex; align-items: center; gap: 6px; }
+.swatch { display: inline-block; width: 22px; height: 0; border-top: 3px solid; }
+.swatch.dashed { border-top-style: dashed; border-color: var(--ink); }
+.swatch.solid { border-color: var(--ink); }
+.swatch.lighter { border-color: var(--ink); opacity: 0.7; }
+.note { font-size: 14px; color: var(--muted); }
+.newest ol { list-style: none; margin: 0; padding: 0; }
+.newest li { border-top: 1px solid var(--line); padding: 10px 0; }
+.newest li:first-child { border-top: 0; padding-top: 0; }
+.newest .day { font-size: 13px; color: var(--muted); }
+.newest .what { display: block; font-weight: 600; }
+.newest .facts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; font-size: 14px; }
+.bars { display: flex; flex-direction: column; gap: 10px; }
+.bar-row { display: grid; grid-template-columns: 300px 1fr; gap: 6px 16px; align-items: center; }
+.bar-track { display: flex; align-items: center; gap: 10px; }
+.bar-space { flex: 1 1 auto; min-width: 0; }
+.bar { display: block; height: 18px; border-radius: 4px; border: 2px solid var(--grey); }
+.bar.money { border-color: var(--blue); }
+.bar.capacity { border-color: var(--orange); }
+.bar.hardware { border-color: var(--slate); }
+.bar.final { background: var(--grey); }
+.bar.final.money { background: var(--blue); }
+.bar.final.capacity { background: var(--orange); }
+.bar.final.hardware { background: var(--slate); }
+.bar-amount { font-size: 14px; font-weight: 600; white-space: nowrap; }
+.steps { list-style: none; counter-reset: step; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; padding: 0; margin: 0 0 16px; }
+.steps li { counter-increment: step; border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+.steps li::before { content: counter(step); display: inline-block; font-weight: 700; color: var(--blue); margin-bottom: 4px; }
+.steps strong { display: block; }
+.callout { background: #EEF2FB; border-radius: 12px; padding: 12px 16px; }
 .scroll { overflow-x: auto; }
-table { border-collapse: collapse; width: 100%; margin: 0.5rem 0 1.5rem; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0 16px; font-size: 15px; }
 th, td {
-  border-bottom: 1px solid #d0d0d0;
-  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  padding: 6px 10px;
   text-align: left;
   vertical-align: top;
 }
-th { background: #f2f2f2; }
+th { background: var(--page); }
 td.number, th.number { text-align: right; }
 .label { font-weight: bold; white-space: nowrap; }
 .day { white-space: nowrap; }
 td.fields ul { margin: 0; padding-left: 1.1rem; }
 td.fields { min-width: 16rem; }
-tr.deal th { background: #e4eaf3; font-weight: bold; }
-footer { border-top: 1px solid #d0d0d0; margin-top: 2rem; padding-top: 0.5rem; }
-/* On a phone, each filing becomes a block, with the quote on a line of its own */
+tr.deal th { background: #EEF2FB; font-weight: bold; }
+:target > th, :target > td { background: #FBEEDD; }
+footer { border-top: 1px solid var(--line); padding-top: 16px; padding-bottom: 32px; color: var(--muted); font-size: 14px; }
+/* On a phone, the cards fill the width and each filing becomes a block, with
+   the quote on a line of its own */
 @media (max-width: 40rem) {
-  body { padding: 0.75rem; }
-  th, td { padding: 0.3rem 0.4rem; }
+  .top, main, footer { padding-left: 14px; padding-right: 14px; }
+  .top .pill { margin-left: 0; }
+  main { gap: 16px; padding-top: 20px; }
+  .card, main.text { padding: 16px; }
+  main.text { margin: 16px 14px; }
+  .hero h1 { font-size: 32px; }
+  .hero p { font-size: 16px; }
+  .tiles { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .tile .number { font-size: 26px; }
+  .row, .map, .newest { flex-basis: 100%; }
+  .bar-row { grid-template-columns: 1fr; }
+  .narrow { display: block; }
+  th, td { padding: 4px 6px; }
   table.filings, table.filings tbody, table.filings tr { display: block; }
   table.filings thead { display: none; }
-  table.filings tr { border-bottom: 1px solid #d0d0d0; padding: 0.5rem 0; }
+  table.filings tr { border-bottom: 1px solid var(--line); padding: 0.5rem 0; }
   table.filings td { display: inline; border: 0; padding: 0 0.5rem 0 0; }
   table.filings td.quote { display: block; padding: 0.25rem 0; }
   table.filings td.fields { display: block; padding: 0.25rem 0; }
@@ -48,11 +178,15 @@ footer { border-top: 1px solid #d0d0d0; margin-top: 2rem; padding-top: 0.5rem; }
 </style>
 </head>
 <body>
-<header>
-<p><a href="index.html">AI Money Wire</a></p>
+<header class="top">
+<a class="brand" href="index.html">AI Money Wire</a>
+<nav aria-label="Sections"><a href="index.html#map">Map</a><a href="index.html#deals">Deals</a><a href="index.html#largest">Largest</a><a href="index.html#method">Method</a></nav>
 </header>
 <main>
+<section class="hero">
 <h1>Earlier deals</h1>
+</section>
+<section class="card">
 <p>AI deals announced before 2026-12-01, the day the main page starts. They come from two public lists, not from the filings, and each is shown as its list records it, with the companies by the names this site uses for them:</p>
 <ul>
 <li><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a>, kept by Regards of Wallstreet, under the licence <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Copied on 2026-12-13.</li>
@@ -61,92 +195,96 @@ footer { border-top: 1px solid #d0d0d0; margin-top: 2rem; padding-top: 0.5rem; }
 <p>Unlike a row of the main page, a row here has no quote from a filing. Only a sample of 20 deals, drawn at random, was checked against the companies' own filings at the SEC.</p>
 <p>Of the 15 deals of the sample for which a filing was found, 11 agreed with it (73 %): the filing names the same companies, the same amount and a date within 30 days. 4 differed. For 5 no filing was found; they count apart. Every difference is listed below and in <a href="https://github.com/qmalikGH/ai-money-wire/blob/main/docs/earlier-numbers.md">the numbers of the earlier deals</a>. How the check works: <a href="https://github.com/qmalikGH/ai-money-wire/blob/main/docs/earlier.md">the method</a>.</p>
 <p>The page shows what the lists say. It does not judge the deals. Nothing on this page is investment advice.</p>
+</section>
+<section class="card">
 <h2>Deals announced before 2026-12-01</h2>
 <div class="scroll">
 <table>
 <thead><tr><th>Announced</th><th>Companies</th><th class="number">Amount</th><th>Kind</th><th>Status in the list</th><th>List</th><th>Check</th></tr></thead>
 <tbody>
-<tr><td class="day">2026-11-24</td><td>provider: Dell Technologies; buyer: Various AI developers</td><td class="number">$132.3 billion</td><td>chip purchase</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>agrees, <a href="https://www.sec.gov/Archives/edgar/data/1571996/0001571996-26-000050.txt">filing</a></td></tr>
-<tr><td class="day">2026-11-23</td><td>provider: Applied Digital; buyer: Undisclosed hyperscaler (Applied Digital)</td><td class="number">$5.4 billion</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>agrees, <a href="https://www.sec.gov/Archives/edgar/data/1144879/0001493152-26-054002.txt">filing</a></td></tr>
-<tr><td class="day">2026-11-19</td><td>provider: Various compute providers; buyer: Anthropic</td><td class="number">$900.9 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-11-04</td><td>provider: Riot Platforms; buyer: Anthropic</td><td class="number">$28 billion</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-10-26</td><td>provider: SpaceX; buyer: Anthropic</td><td class="number">$120.5 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-10-26</td><td>provider: Lambda; buyer: Anthropic</td><td class="number">$6.4 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-10-26</td><td>provider: Alphabet; buyer: Anthropic</td><td class="number">$121.3 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-10-26</td><td>provider: Broadcom; buyer: Anthropic</td><td class="number">$161.2 billion</td><td>chip purchase</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-09-25</td><td>provider: Nscale; financiers: Third Point, Nvidia, Apollo Global Management, Citadel, ADIC</td><td class="number">$3.36 billion</td><td>equity</td><td>confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-09-25</td><td>provider: Atlas Energy Solutions; buyer: Undisclosed frontier AI lab (Atlas Energy Solutions)</td><td class="number">not stated</td><td>build contract</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-09-24</td><td>provider: Akamai; buyer: Anthropic</td><td class="number">$11.6 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-09-17</td><td>provider: Crusoe; financiers: Atreides Management, Mubadala Capital, Valor Equity Partners</td><td class="number">$3.9 billion</td><td>equity</td><td>confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-09-10</td><td>provider: Oracle; buyer: Various AI developers</td><td class="number">$664 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>agrees, <a href="https://www.sec.gov/Archives/edgar/data/1341439/0001193125-26-387905.txt">filing</a></td></tr>
-<tr><td class="day">2026-09-08</td><td>provider: Qualcomm; buyer: Amazon</td><td class="number">$60 billion</td><td>chip purchase</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>agrees, <a href="https://www.sec.gov/Archives/edgar/data/804328/0001104659-26-105718.txt">filing</a></td></tr>
-<tr><td class="day">2026-09-02</td><td>provider: SB Energy; buyer: OpenAI, SoftBank</td><td class="number">$439 billion</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-08-31</td><td>provider: Lambda; buyer: Anthropic</td><td class="number">$34.9 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-08-26</td><td>provider: Nscale; buyer: Anthropic</td><td class="number">$44.6 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-08-19</td><td>provider: HIVE Digital Technologies; buyer: Undisclosed investment-grade enterprise customer (HIVE)</td><td class="number">$350 million</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-08-17</td><td>buyer: OpenAI; financiers: Nvidia</td><td class="number">$105 billion</td><td>backstop guarantee</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-08-17</td><td>provider: Duos Technologies; buyer: Axe Compute</td><td class="number">$500 million</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-08-11</td><td>provider: IBM; buyer: Together AI</td><td class="number">$240 million</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>no filing found</td></tr>
-<tr><td class="day">2026-08-11</td><td>provider: CoreWeave; buyer: Various AI developers</td><td class="number">$132.5 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-08-10</td><td>provider: Riot Platforms; buyer: Anthropic</td><td class="number">$9.1 billion</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-08-10</td><td>financiers: Nvidia, Apollo Global Management, BlackRock, Blackstone, Brookfield Asset Management, Goldman Sachs, KKR</td><td class="number">$500 billion</td><td>backstop guarantee</td><td>framework</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-08-04</td><td>provider: Volta Infra; buyer: Anthropic</td><td class="number">$10 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-08-04</td><td>provider: Sharon AI; buyer: Undisclosed global AI platform (Sharon AI)</td><td class="number">$373 million</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>agrees, <a href="https://www.sec.gov/Archives/edgar/data/2068385/0001493152-26-035925.txt">filing</a></td></tr>
-<tr><td class="day">2026-08-04</td><td>provider: Bitdeer; buyer: Volta Infra</td><td class="number">$4.7 billion</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-07-28</td><td>provider: Core Scientific; buyer: AMD</td><td class="number">$14 billion</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-07-27</td><td>buyer: OpenAI; financiers: Nvidia</td><td class="number">$250 billion</td><td>backstop guarantee</td><td>superseded</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-07-27</td><td>provider: Applied Digital; buyer: Undisclosed hyperscaler (Applied Digital)</td><td class="number">$20.2 billion</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-07-27</td><td>provider: Applied Digital; buyer: Various AI developers</td><td class="number">$41 billion</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>differs, <a href="https://www.sec.gov/Archives/edgar/data/1144879/0001144879-26-000044.txt">filing</a></td></tr>
-<tr><td class="day">2026-07-22</td><td>provider: Super Micro Computer; buyer: Various AI developers</td><td class="number">$60 billion</td><td>chip purchase</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-07-22</td><td>provider: AMD; buyer: Anthropic</td><td class="number">not stated</td><td>chip purchase</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-07-22</td><td>buyer: Anthropic; financiers: AMD</td><td class="number">$5 billion</td><td>compute equity</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-07-20</td><td>provider: IREN; buyer: Various AI developers</td><td class="number">$2.8 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-07-20</td><td>provider: Hut 8; buyer: Undisclosed investment-grade tenant (Hut 8)</td><td class="number">$9.8 billion</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-07-20</td><td>provider: Aligned Data Centers; financiers: AI Infrastructure Partnership, MGX, BlackRock, Macquarie Asset Management</td><td class="number">$40 billion</td><td>M&amp;A</td><td>confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>no filing found</td></tr>
-<tr><td class="day">2026-07-16</td><td>provider: Duos Technologies; buyer: Axe Compute</td><td class="number">$111 million</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-07-06</td><td>provider: TeraWulf; buyer: Anthropic</td><td class="number">$19 billion</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-06-22</td><td>provider: SpaceX; buyer: Reflection AI</td><td class="number">$6.3 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-06-18</td><td>provider: HIVE Digital Technologies; buyer: Cohere</td><td class="number">$220 million</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-06-05</td><td>provider: SpaceX; buyer: Alphabet</td><td class="number">$30 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>no filing found</td></tr>
-<tr><td class="day">2026-05-08</td><td>provider: Digi Power X; buyer: Cerebras</td><td class="number">$1.1 billion</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-05-07</td><td>provider: IREN; buyer: Nvidia</td><td class="number">$3.4 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>agrees, <a href="https://www.sec.gov/Archives/edgar/data/1878848/0001878848-26-000025.txt">filing</a></td></tr>
-<tr><td class="day">2026-05-06</td><td>provider: SpaceX; buyer: Anthropic</td><td class="number">$45 billion</td><td>cloud services</td><td>superseded</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>differs, <a href="https://www.sec.gov/Archives/edgar/data/2130357/000162828026074944/anthropicpbc-424b4.htm">filing</a></td></tr>
-<tr><td class="day">2026-05-06</td><td>provider: Hut 8; buyer: Undisclosed investment-grade tenant (Hut 8)</td><td class="number">$9.8 billion</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-04-25</td><td>provider: Related Digital; financiers: PIMCO, Related Digital, Blackstone</td><td class="number">$16.3 billion</td><td>project finance</td><td>confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-04-20</td><td>provider: Amazon; buyer: Anthropic</td><td class="number">$110 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>agrees, <a href="https://www.sec.gov/Archives/edgar/data/2130357/000162828026074944/anthropicpbc-424b4.htm">filing</a></td></tr>
-<tr><td class="day">2026-04-20</td><td>buyer: Anthropic; financiers: Amazon</td><td class="number">$25 billion</td><td>compute equity</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-04-15</td><td>buyer: CoreWeave; financiers: Jane Street</td><td class="number">$1 billion</td><td>compute equity</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-04-15</td><td>provider: CoreWeave; buyer: Jane Street</td><td class="number">$6 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-04-09</td><td>provider: CoreWeave; buyer: Meta Platforms</td><td class="number">$21 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>agrees, <a href="https://www.sec.gov/Archives/edgar/data/1769628/0001769628-26-000154.txt">filing</a></td></tr>
-<tr><td class="day">2026-03-31</td><td>provider: OpenAI; financiers: SoftBank, Andreessen Horowitz, D. E. Shaw, MGX, TPG, T. Rowe Price, Amazon, Nvidia, Microsoft</td><td class="number">$122 billion</td><td>equity</td><td>confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-03-31</td><td>provider: CoreWeave; financiers: MUFG, Morgan Stanley, Goldman Sachs, JPMorgan Chase, Blackstone</td><td class="number">$8.5 billion</td><td>debt</td><td>confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-02-12</td><td>provider: Anthropic; financiers: GIC, Coatue, D. E. Shaw, Dragoneer, Founders Fund, ICONIQ, MGX</td><td class="number">$30 billion</td><td>equity</td><td>confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-02-02</td><td>provider: Oracle; financiers: Bank of America, Citigroup, Deutsche Bank, Goldman Sachs, HSBC, JPMorgan Chase</td><td class="number">$25 billion</td><td>debt</td><td>confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-02-02</td><td>provider: Oracle; financiers: Bank of America, Citigroup, Deutsche Bank, Goldman Sachs, JPMorgan Chase</td><td class="number">$20 billion</td><td>equity</td><td>confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>agrees, <a href="https://www.sec.gov/Archives/edgar/data/1341439/000119312526032654/d60756d424b5.htm">filing</a></td></tr>
-<tr><td class="day">2026-01-12</td><td>provider: SB Energy; financiers: OpenAI, SoftBank</td><td class="number">$1 billion</td><td>equity</td><td>confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>not checked</td></tr>
-<tr><td class="day">2026-01-06</td><td>provider: xAI; financiers: Valor Equity Partners, Fidelity, Qatar Investment Authority, Nvidia, Cisco</td><td class="number">$20 billion</td><td>equity</td><td>confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>no filing found</td></tr>
-<tr><td class="day">2025-11-18</td><td>buyer: Anthropic; financiers: Microsoft, Nvidia</td><td class="number">$15 billion</td><td>compute equity</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>differs, <a href="https://www.sec.gov/Archives/edgar/data/1045810/000104581025000230/nvda-20251026.htm">filing</a></td></tr>
-<tr><td class="day">2025-11-18</td><td>provider: Microsoft; buyer: Anthropic</td><td class="number">$47.2 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>agrees, <a href="https://www.sec.gov/Archives/edgar/data/2130357/000162828026074944/anthropicpbc-424b4.htm">filing</a></td></tr>
-<tr><td class="day">2025-11-03</td><td>provider: IREN; buyer: Microsoft</td><td class="number">$9.7 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2025-11-03</td><td>provider: Dell Technologies; buyer: IREN</td><td class="number">$5.8 billion</td><td>chip purchase</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2025-10-23</td><td>provider: Alphabet; buyer: Anthropic</td><td class="number">not stated</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2025-10-21</td><td>provider: Meta Platforms, Blue Owl Capital; financiers: Blue Owl Capital, PIMCO, Morgan Stanley</td><td class="number">$27 billion</td><td>JV</td><td>confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>not checked</td></tr>
-<tr><td class="day">2025-10-16</td><td>provider: Oracle; buyer: Meta Platforms</td><td class="number">$20 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2025-09-30</td><td>provider: CoreWeave; buyer: Meta Platforms</td><td class="number">$14.2 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>agrees, <a href="https://www.sec.gov/Archives/edgar/data/1769628/0001769628-25-000050.txt">filing</a></td></tr>
-<tr><td class="day">2025-09-25</td><td>provider: CoreWeave; buyer: OpenAI</td><td class="number">$6.5 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2025-09-22</td><td>buyer: OpenAI; financiers: Nvidia</td><td class="number">$100 billion</td><td>compute equity</td><td>loi mou</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2025-09-10</td><td>provider: Oracle; buyer: OpenAI</td><td class="number">$300 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>no filing found</td></tr>
-<tr><td class="day">2025-09-08</td><td>provider: Nebius; buyer: Microsoft</td><td class="number">$17.4 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2025-08-20</td><td>provider: Vantage Data Centers; financiers: JPMorgan Chase, MUFG</td><td class="number">$22 billion</td><td>project finance</td><td>not confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>not checked</td></tr>
-<tr><td class="day">2025-07-22</td><td>provider: xAI; financiers: Valor Equity Partners</td><td class="number">$12 billion</td><td>debt</td><td>not confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>not checked</td></tr>
-<tr><td class="day">2025-05-14</td><td>provider: CoreWeave; buyer: OpenAI</td><td class="number">$4 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2025-03-28</td><td>provider: Galaxy Digital; buyer: CoreWeave</td><td class="number">$15 billion</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2025-03-10</td><td>provider: CoreWeave; buyer: OpenAI</td><td class="number">$11.9 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2025-01-21</td><td>provider: Oracle; buyer: OpenAI; financiers: SoftBank, MGX</td><td class="number">$500 billion</td><td>build contract</td><td>framework</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
-<tr><td class="day">2024-11-22</td><td>buyer: Anthropic; financiers: Amazon</td><td class="number">$4 billion</td><td>compute equity</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>differs, <a href="https://www.sec.gov/Archives/edgar/data/1018724/000101872425000004/amzn-20241231.htm">filing</a></td></tr>
+<tr id="deal-dell-ai-backlog-fq3-fy2027"><td class="day">2026-11-24</td><td>provider: Dell Technologies; buyer: Various AI developers</td><td class="number">$132.3 billion</td><td>chip purchase</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>agrees, <a href="https://www.sec.gov/Archives/edgar/data/1571996/0001571996-26-000050.txt">filing</a></td></tr>
+<tr id="deal-apld-hyperscaler-lease-150mw-2026-11"><td class="day">2026-11-23</td><td>provider: Applied Digital; buyer: Undisclosed hyperscaler (Applied Digital)</td><td class="number">$5.4 billion</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>agrees, <a href="https://www.sec.gov/Archives/edgar/data/1144879/0001493152-26-054002.txt">filing</a></td></tr>
+<tr id="deal-anthropic-total-commitments-2026-09"><td class="day">2026-11-19</td><td>provider: Various compute providers; buyer: Anthropic</td><td class="number">$900.9 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-riot-anthropic-corsicana-lease-2026-11"><td class="day">2026-11-04</td><td>provider: Riot Platforms; buyer: Anthropic</td><td class="number">$28 billion</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-spacex-anthropic-compute-arrangements-2026-10"><td class="day">2026-10-26</td><td>provider: SpaceX; buyer: Anthropic</td><td class="number">$120.5 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-anthropic-lambda-cloud-2026-05"><td class="day">2026-10-26</td><td>provider: Lambda; buyer: Anthropic</td><td class="number">$6.4 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-anthropic-google-csp-hosting-2026-03"><td class="day">2026-10-26</td><td>provider: Alphabet; buyer: Anthropic</td><td class="number">$121.3 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-anthropic-broadcom-tpu-leases-2026"><td class="day">2026-10-26</td><td>provider: Broadcom; buyer: Anthropic</td><td class="number">$161.2 billion</td><td>chip purchase</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-nscale-pre-ipo-2026"><td class="day">2026-09-25</td><td>provider: Nscale; financiers: Third Point, Nvidia, Apollo Global Management, Citadel, ADIC</td><td class="number">$3.36 billion</td><td>equity</td><td>confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>not checked</td></tr>
+<tr id="deal-atlas-energy-frontier-ai-lab-2026-09"><td class="day">2026-09-25</td><td>provider: Atlas Energy Solutions; buyer: Undisclosed frontier AI lab (Atlas Energy Solutions)</td><td class="number">not stated</td><td>build contract</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-akamai-anthropic-cloud-2026-09"><td class="day">2026-09-24</td><td>provider: Akamai; buyer: Anthropic</td><td class="number">$11.6 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-crusoe-series-f"><td class="day">2026-09-17</td><td>provider: Crusoe; financiers: Atreides Management, Mubadala Capital, Valor Equity Partners</td><td class="number">$3.9 billion</td><td>equity</td><td>confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>not checked</td></tr>
+<tr id="deal-oracle-total-rpo-2026-09"><td class="day">2026-09-10</td><td>provider: Oracle; buyer: Various AI developers</td><td class="number">$664 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>agrees, <a href="https://www.sec.gov/Archives/edgar/data/1341439/0001193125-26-387905.txt">filing</a></td></tr>
+<tr id="deal-qualcomm-amazon-custom-silicon-2026-09"><td class="day">2026-09-08</td><td>provider: Qualcomm; buyer: Amazon</td><td class="number">$60 billion</td><td>chip purchase</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>agrees, <a href="https://www.sec.gov/Archives/edgar/data/804328/0001104659-26-105718.txt">filing</a></td></tr>
+<tr id="deal-sb-energy-contracted-backlog-2026-09"><td class="day">2026-09-02</td><td>provider: SB Energy; buyer: OpenAI, SoftBank</td><td class="number">$439 billion</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-anthropic-lambda-cloud-2026-08"><td class="day">2026-08-31</td><td>provider: Lambda; buyer: Anthropic</td><td class="number">$34.9 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-nscale-anthropic-monarch-lease-2026-08"><td class="day">2026-08-26</td><td>provider: Nscale; buyer: Anthropic</td><td class="number">$44.6 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-hive-buzzhpc-gpu-cloud-2026-08"><td class="day">2026-08-19</td><td>provider: HIVE Digital Technologies; buyer: Undisclosed investment-grade enterprise customer (HIVE)</td><td class="number">$350 million</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-nvidia-openai-sb-energy-ohio-2026-08"><td class="day">2026-08-17</td><td>buyer: OpenAI; financiers: Nvidia</td><td class="number">$105 billion</td><td>backstop guarantee</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-duos-axe-compute-expansion-2026-08"><td class="day">2026-08-17</td><td>provider: Duos Technologies; buyer: Axe Compute</td><td class="number">$500 million</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-ibm-together-ai-cloud-2026-08"><td class="day">2026-08-11</td><td>provider: IBM; buyer: Together AI</td><td class="number">$240 million</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>no filing found</td></tr>
+<tr id="deal-coreweave-backlog-2026-08"><td class="day">2026-08-11</td><td>provider: CoreWeave; buyer: Various AI developers</td><td class="number">$132.5 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-riot-anthropic-rockdale-lease-2026-08"><td class="day">2026-08-10</td><td>provider: Riot Platforms; buyer: Anthropic</td><td class="number">$9.1 billion</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-nvidia-compute-financing-platforms-2026-08"><td class="day">2026-08-10</td><td>financiers: Nvidia, Apollo Global Management, BlackRock, Blackstone, Brookfield Asset Management, Goldman Sachs, KKR</td><td class="number">$500 billion</td><td>backstop guarantee</td><td>framework</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-volta-anthropic-tydal-compute-2026-08"><td class="day">2026-08-04</td><td>provider: Volta Infra; buyer: Anthropic</td><td class="number">$10 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-sharonai-cloud-agreement-2026-08"><td class="day">2026-08-04</td><td>provider: Sharon AI; buyer: Undisclosed global AI platform (Sharon AI)</td><td class="number">$373 million</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>agrees, <a href="https://www.sec.gov/Archives/edgar/data/2068385/0001493152-26-035925.txt">filing</a></td></tr>
+<tr id="deal-bitdeer-volta-tydal-lease-2026-08"><td class="day">2026-08-04</td><td>provider: Bitdeer; buyer: Volta Infra</td><td class="number">$4.7 billion</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-core-scientific-amd-2026-07"><td class="day">2026-07-28</td><td>provider: Core Scientific; buyer: AMD</td><td class="number">$14 billion</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-nvidia-openai-backstop-talks-2026-07"><td class="day">2026-07-27</td><td>buyer: OpenAI; financiers: Nvidia</td><td class="number">$250 billion</td><td>backstop guarantee</td><td>superseded</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-apld-hyperscaler-leases-2026-07"><td class="day">2026-07-27</td><td>provider: Applied Digital; buyer: Undisclosed hyperscaler (Applied Digital)</td><td class="number">$20.2 billion</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-apld-contracted-backlog-fy2026"><td class="day">2026-07-27</td><td>provider: Applied Digital; buyer: Various AI developers</td><td class="number">$41 billion</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>differs, <a href="https://www.sec.gov/Archives/edgar/data/1144879/0001144879-26-000044.txt">filing</a></td></tr>
+<tr id="deal-smci-record-orders-fq4-2026"><td class="day">2026-07-22</td><td>provider: Super Micro Computer; buyer: Various AI developers</td><td class="number">$60 billion</td><td>chip purchase</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-amd-anthropic-gpu-deployment-2026-07"><td class="day">2026-07-22</td><td>provider: AMD; buyer: Anthropic</td><td class="number">not stated</td><td>chip purchase</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-amd-anthropic-equity-2026-07"><td class="day">2026-07-22</td><td>buyer: Anthropic; financiers: AMD</td><td class="number">$5 billion</td><td>compute equity</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-iren-ai-cloud-contracts-2026-07"><td class="day">2026-07-20</td><td>provider: IREN; buyer: Various AI developers</td><td class="number">$2.8 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-hut8-beacon-point-phase2-2026-07"><td class="day">2026-07-20</td><td>provider: Hut 8; buyer: Undisclosed investment-grade tenant (Hut 8)</td><td class="number">$9.8 billion</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-aligned-acquisition"><td class="day">2026-07-20</td><td>provider: Aligned Data Centers; financiers: AI Infrastructure Partnership, MGX, BlackRock, Macquarie Asset Management</td><td class="number">$40 billion</td><td>M&amp;A</td><td>confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>no filing found</td></tr>
+<tr id="deal-duos-axe-compute-columbus-2026-07"><td class="day">2026-07-16</td><td>provider: Duos Technologies; buyer: Axe Compute</td><td class="number">$111 million</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-terawulf-anthropic-lease-2026-07"><td class="day">2026-07-06</td><td>provider: TeraWulf; buyer: Anthropic</td><td class="number">$19 billion</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-spacex-reflection-colossus2-2026-06"><td class="day">2026-06-22</td><td>provider: SpaceX; buyer: Reflection AI</td><td class="number">$6.3 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-hive-buzzhpc-bell-cohere-2026-06"><td class="day">2026-06-18</td><td>provider: HIVE Digital Technologies; buyer: Cohere</td><td class="number">$220 million</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-spacex-google-colossus2-2026-06"><td class="day">2026-06-05</td><td>provider: SpaceX; buyer: Alphabet</td><td class="number">$30 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>no filing found</td></tr>
+<tr id="deal-digi-power-x-cerebras-colocation-2026-05"><td class="day">2026-05-08</td><td>provider: Digi Power X; buyer: Cerebras</td><td class="number">$1.1 billion</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-iren-nvidia-cloud-2026-05"><td class="day">2026-05-07</td><td>provider: IREN; buyer: Nvidia</td><td class="number">$3.4 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>agrees, <a href="https://www.sec.gov/Archives/edgar/data/1878848/0001878848-26-000025.txt">filing</a></td></tr>
+<tr id="deal-spacex-anthropic-colossus1-2026-05"><td class="day">2026-05-06</td><td>provider: SpaceX; buyer: Anthropic</td><td class="number">$45 billion</td><td>cloud services</td><td>superseded</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>differs, <a href="https://www.sec.gov/Archives/edgar/data/2130357/000162828026074944/anthropicpbc-424b4.htm">filing</a></td></tr>
+<tr id="deal-hut8-beacon-point-phase1-2026-05"><td class="day">2026-05-06</td><td>provider: Hut 8; buyer: Undisclosed investment-grade tenant (Hut 8)</td><td class="number">$9.8 billion</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-stargate-saline-financing"><td class="day">2026-04-25</td><td>provider: Related Digital; financiers: PIMCO, Related Digital, Blackstone</td><td class="number">$16.3 billion</td><td>project finance</td><td>confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>not checked</td></tr>
+<tr id="deal-anthropic-aws-commitment-2026-04"><td class="day">2026-04-20</td><td>provider: Amazon; buyer: Anthropic</td><td class="number">$110 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>agrees, <a href="https://www.sec.gov/Archives/edgar/data/2130357/000162828026074944/anthropicpbc-424b4.htm">filing</a></td></tr>
+<tr id="deal-amazon-anthropic-investment-2026-04"><td class="day">2026-04-20</td><td>buyer: Anthropic; financiers: Amazon</td><td class="number">$25 billion</td><td>compute equity</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-jane-street-coreweave-equity-2026-04"><td class="day">2026-04-15</td><td>buyer: CoreWeave; financiers: Jane Street</td><td class="number">$1 billion</td><td>compute equity</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-jane-street-coreweave-cloud-2026-04"><td class="day">2026-04-15</td><td>provider: CoreWeave; buyer: Jane Street</td><td class="number">$6 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-meta-coreweave-expansion-2026-04"><td class="day">2026-04-09</td><td>provider: CoreWeave; buyer: Meta Platforms</td><td class="number">$21 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>agrees, <a href="https://www.sec.gov/Archives/edgar/data/1769628/0001769628-26-000154.txt">filing</a></td></tr>
+<tr id="deal-openai-122b-round"><td class="day">2026-03-31</td><td>provider: OpenAI; financiers: SoftBank, Andreessen Horowitz, D. E. Shaw, MGX, TPG, T. Rowe Price, Amazon, Nvidia, Microsoft</td><td class="number">$122 billion</td><td>equity</td><td>confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>not checked</td></tr>
+<tr id="deal-coreweave-ddtl4"><td class="day">2026-03-31</td><td>provider: CoreWeave; financiers: MUFG, Morgan Stanley, Goldman Sachs, JPMorgan Chase, Blackstone</td><td class="number">$8.5 billion</td><td>debt</td><td>confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>not checked</td></tr>
+<tr id="deal-anthropic-series-g"><td class="day">2026-02-12</td><td>provider: Anthropic; financiers: GIC, Coatue, D. E. Shaw, Dragoneer, Founders Fund, ICONIQ, MGX</td><td class="number">$30 billion</td><td>equity</td><td>confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>not checked</td></tr>
+<tr id="deal-oracle-25b-bonds"><td class="day">2026-02-02</td><td>provider: Oracle; financiers: Bank of America, Citigroup, Deutsche Bank, Goldman Sachs, HSBC, JPMorgan Chase</td><td class="number">$25 billion</td><td>debt</td><td>confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>not checked</td></tr>
+<tr id="deal-oracle-20b-atm"><td class="day">2026-02-02</td><td>provider: Oracle; financiers: Bank of America, Citigroup, Deutsche Bank, Goldman Sachs, JPMorgan Chase</td><td class="number">$20 billion</td><td>equity</td><td>confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>agrees, <a href="https://www.sec.gov/Archives/edgar/data/1341439/000119312526032654/d60756d424b5.htm">filing</a></td></tr>
+<tr id="deal-sb-energy-equity"><td class="day">2026-01-12</td><td>provider: SB Energy; financiers: OpenAI, SoftBank</td><td class="number">$1 billion</td><td>equity</td><td>confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>not checked</td></tr>
+<tr id="deal-xai-series-e"><td class="day">2026-01-06</td><td>provider: xAI; financiers: Valor Equity Partners, Fidelity, Qatar Investment Authority, Nvidia, Cisco</td><td class="number">$20 billion</td><td>equity</td><td>confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>no filing found</td></tr>
+<tr id="deal-msft-nvda-anthropic-investment-2025-11"><td class="day">2025-11-18</td><td>buyer: Anthropic; financiers: Microsoft, Nvidia</td><td class="number">$15 billion</td><td>compute equity</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>differs, <a href="https://www.sec.gov/Archives/edgar/data/1045810/000104581025000230/nvda-20251026.htm">filing</a></td></tr>
+<tr id="deal-anthropic-azure-commitment-2025-11"><td class="day">2025-11-18</td><td>provider: Microsoft; buyer: Anthropic</td><td class="number">$47.2 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>agrees, <a href="https://www.sec.gov/Archives/edgar/data/2130357/000162828026074944/anthropicpbc-424b4.htm">filing</a></td></tr>
+<tr id="deal-iren-microsoft-gb300-2025-11"><td class="day">2025-11-03</td><td>provider: IREN; buyer: Microsoft</td><td class="number">$9.7 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-iren-dell-gpu-purchase-2025-11"><td class="day">2025-11-03</td><td>provider: Dell Technologies; buyer: IREN</td><td class="number">$5.8 billion</td><td>chip purchase</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-google-anthropic-tpu-2025-10"><td class="day">2025-10-23</td><td>provider: Alphabet; buyer: Anthropic</td><td class="number">not stated</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-meta-blueowl-hyperion-jv"><td class="day">2025-10-21</td><td>provider: Meta Platforms, Blue Owl Capital; financiers: Blue Owl Capital, PIMCO, Morgan Stanley</td><td class="number">$27 billion</td><td>JV</td><td>confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>not checked</td></tr>
+<tr id="deal-meta-oracle-cloud-2025-10"><td class="day">2025-10-16</td><td>provider: Oracle; buyer: Meta Platforms</td><td class="number">$20 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-meta-coreweave-initial-2025-09"><td class="day">2025-09-30</td><td>provider: CoreWeave; buyer: Meta Platforms</td><td class="number">$14.2 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>agrees, <a href="https://www.sec.gov/Archives/edgar/data/1769628/0001769628-25-000050.txt">filing</a></td></tr>
+<tr id="deal-coreweave-openai-expansion-2025-09"><td class="day">2025-09-25</td><td>provider: CoreWeave; buyer: OpenAI</td><td class="number">$6.5 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-nvidia-openai-loi-2025-09"><td class="day">2025-09-22</td><td>buyer: OpenAI; financiers: Nvidia</td><td class="number">$100 billion</td><td>compute equity</td><td>loi mou</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-openai-oracle-stargate-2025-09"><td class="day">2025-09-10</td><td>provider: Oracle; buyer: OpenAI</td><td class="number">$300 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>no filing found</td></tr>
+<tr id="deal-nebius-microsoft-2025-09"><td class="day">2025-09-08</td><td>provider: Nebius; buyer: Microsoft</td><td class="number">$17.4 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-vantage-frontier-loan"><td class="day">2025-08-20</td><td>provider: Vantage Data Centers; financiers: JPMorgan Chase, MUFG</td><td class="number">$22 billion</td><td>project finance</td><td>not confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>not checked</td></tr>
+<tr id="deal-xai-colossus2-debt"><td class="day">2025-07-22</td><td>provider: xAI; financiers: Valor Equity Partners</td><td class="number">$12 billion</td><td>debt</td><td>not confirmed</td><td><a href="https://carbonneutraldatacenter.com/tracker">AI data center buildout and funding tracker</a></td><td>not checked</td></tr>
+<tr id="deal-coreweave-openai-expansion-2025-05"><td class="day">2025-05-14</td><td>provider: CoreWeave; buyer: OpenAI</td><td class="number">$4 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-galaxy-coreweave-helios-2025-03"><td class="day">2025-03-28</td><td>provider: Galaxy Digital; buyer: CoreWeave</td><td class="number">$15 billion</td><td>capacity lease</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-coreweave-openai-initial-2025-03"><td class="day">2025-03-10</td><td>provider: CoreWeave; buyer: OpenAI</td><td class="number">$11.9 billion</td><td>cloud services</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-stargate-framework-2025-01"><td class="day">2025-01-21</td><td>provider: Oracle; buyer: OpenAI; financiers: SoftBank, MGX</td><td class="number">$500 billion</td><td>build contract</td><td>framework</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>not checked</td></tr>
+<tr id="deal-amazon-anthropic-investment-2024-11"><td class="day">2024-11-22</td><td>buyer: Anthropic; financiers: Amazon</td><td class="number">$4 billion</td><td>compute equity</td><td>binding</td><td><a href="https://www.regardsofwallstreet.com/data/ai-deals">AI Compute Deal Ledger</a></td><td>differs, <a href="https://www.sec.gov/Archives/edgar/data/1018724/000101872425000004/amzn-20241231.htm">filing</a></td></tr>
 </tbody>
 </table>
 </div>
+</section>
+<section class="card">
 <h2>The sample</h2>
 <p>The 20 deals of the sample, in the order they were drawn. The quote shows what the filing says. A program found it word for word in the filing.</p>
 <div class="scroll">
@@ -176,6 +314,7 @@ footer { border-top: 1px solid #d0d0d0; margin-top: 2rem; padding-top: 0.5rem; }
 </tbody>
 </table>
 </div>
+</section>
 </main>
 <footer>
 <p><a href="https://github.com/qmalikGH/ai-money-wire/blob/main/docs/ai-deal-rule.md">The rule</a> · <a href="https://github.com/qmalikGH/ai-money-wire/blob/main/docs/extraction-numbers.md">The numbers</a> · <a href="https://github.com/qmalikGH/ai-money-wire">The code</a> · <a href="legal.html">Legal notice</a> · <a href="privacy.html">Privacy</a></p>
