@@ -52,9 +52,9 @@ The 19 files of the spec's table "The tables, and the files they replace", in th
 | 1 | Claude creates the project "ai-money-wire" (free plan, eu-central-1) through the Supabase connector. Q creates three secret keys in the dashboard (local, GitHub, cloud) and stores them: the GitHub secrets `SUPABASE_SECRET_KEY` and `SUPABASE_URL`, the form for the cloud environment, his `.env`. Claude asks for the host and the key of the cloud environment with its tools, and first sends one request from the cloud session. If it does not get through, Claude stops and asks Q | done on 2026-12-13: the project exists, Q stored the keys, and a request from the cloud session got status 200 |
 | 2 | The migration, `database/tables.py`, the store, and their tests | done on 2026-12-13: the migration is applied (18 tables, Row Level Security on each, the security advisor reports only "RLS enabled, no policy" as information), 33 tests in `tests/test_database.py`, and a trial of the store against the real database passed every line (below). The tables are empty again |
 | 3 | The programs, one link of the chain after the other: Collector, answers, fields, deals, the request log, the daily run, the page, the numbers files and the check programs. After each link every test passes | done on 2026-12-13: every program reads and writes through the store, 773 tests and the linter pass, a test finds no program that names one of the 19 files (below) |
-| 4 | `database/check.py`, a trial load, the page built from the database and compared byte for byte, a rehearsal `daily.run hand` in the cloud session | next |
-| 5 | The documents | open |
-| 6 | Right before the pull request: merge `main`, empty the tables, load afresh from the files on `main`, compare, write the copy, run every check, delete the 19 files. Check with `gh api` that no daily run is queued or in progress before telling Q the pull request can be merged | open |
+| 4 | `database/check.py`, a trial load, the page built from the database and compared byte for byte, a rehearsal `daily.run hand` in the cloud session | done on 2026-12-13 (below). The database still holds the trial load and the rows of the rehearsal; the copy in `data/` was put back to the commit, so `database.check` reports rule 6 until step 6 |
+| 5 | The documents | next |
+| 6 | Right before the pull request: merge `main`, empty the tables, load afresh from the files on `main`, compare, write the copy and commit it (the commit of the load: it holds the files and the copy, criterion 3), run every check, delete the 19 files in the next commit and take `deals.csv` out of nothing else. Then the rehearsal of criterion 7, `daily.run hand`, and its row in `data/` committed. Check with `gh api` that no daily run is queued or in progress before telling Q the pull request can be merged | open |
 | 7 | After the merge: the first run on GitHub. Claude reads its row in `data/daily_runs.csv` and compares the page on the web with the committed file | open |
 
 ### How it is checked
@@ -94,6 +94,13 @@ The 19 files of the spec's table "The tables, and the files they replace", in th
 - **The numbers files** come out byte for byte, apart from the sentences that named a moved file: `docs/earlier-numbers.md`, `docs/fresh-sample-numbers.md`, `docs/sources-numbers.md` and `docs/fields-numbers.md` now name the table. No number changed. Criterion 5 asks for byte for byte; Q hears of it in the summary.
 - **Found on the way:** `sources/backfill.py` did not give the daily run's chain its client for the deals, which it needs; fixed.
 - **Until step 6** the check of package 010 reports `earlier/data/deals.csv` as a file it does not know: the file leaves with the others.
+
+## What step 4 found
+
+- **The trial load** wrote the 13,227 rows of the 19 files in 27 seconds. `database.check` then printed "ok" on every line but one: the line of the publishable key is "not checked" in a cloud session, because the network sends the secret key in place of any key (a wrong key got status 200).
+- **Criterion 2, through the connector instead:** every one of the 18 tables has Row Level Security on and no policy, the role `anon` sees 0 of the 13,227 rows, and the security advisor reports only "RLS enabled, no policy" (18 times, level INFO).
+- **Criterion 5:** `page.build` and the five programs of the numbers files, run against the database, changed no file. `page.check`, `deals.check`, `extraction.check`, `fresh_sample.check` and `daily.check` printed no "FAILED" (`extraction.check` one "not checked": the cuts are not in the cache of a new session). Of the other checks, `earlier.check` reports `earlier/data/deals.csv` until step 6, and `sources.check` the 4.58 of 4 dollars that the status of spec 011 already names.
+- **The rehearsal** `daily-20261213T194324Z` ended as "nothing new": 1 request to the SEC, 0 dollars, every check of the run "ok", and afterwards the copy matched the database (13,231 rows). Its row is gone with the load of step 6; the rehearsal of criterion 7 follows that load.
 
 ## Supabase project
 
