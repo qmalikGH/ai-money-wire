@@ -31,6 +31,7 @@ from collector import collect
 from collector.files import RUN_LOG_NAME as COLLECTOR_RUN_LOG_NAME
 from daily import check, commit, run
 from daily.files import RUN_COLUMNS
+from deals.files import SEC_LIST_ADDRESS
 from extraction.files import (
     NAME_CHECK_LOG_NAME,
     RUN_LOG_NAME,
@@ -88,6 +89,7 @@ class FakeFields:
     def __init__(self):
         self.fail = ""
         self.asked = []
+        self.fields = FIELDS_A
 
     def ask(self, params):
         self.asked.append(params["messages"][0]["content"])
@@ -95,7 +97,7 @@ class FakeFields:
             raise ServiceFailed(self.fail)
         return Reply(
             stop_reason="end_turn",
-            text=json.dumps(FIELDS_A),
+            text=json.dumps(self.fields),
             tokens_in=1000,
             tokens_out=200,
         )
@@ -126,6 +128,7 @@ class World:
             single=self.single,
             rebuild=self.rebuild,
             checks=lambda: list(self.failed_checks),
+            deals_client=lambda: self.client("deals", "deals"),
             collector_data=folder / "collector",
             collector_cache=folder / "collector-cache",
             extraction_data=folder / "extraction",
@@ -134,6 +137,8 @@ class World:
             fields_instructions=folder / "fields.md",
             party_check=folder / "party.md",
             run_log=folder / "daily" / "runs.csv",
+            deals_data=folder / "deals",
+            earlier_deals=folder / "earlier-deals.csv",
             built=(folder / "page.txt",),
             pause=self.clock.sleep,
         )
@@ -315,6 +320,7 @@ def test_a_second_run_fetches_nothing_asks_nothing_and_changes_only_the_logs(wor
     assert (len(world.batches.sent), len(world.names.asked)) == (sent, asked)
     assert row["outcome"] == "nothing new"
     assert (row["fetched"], row["answered"], row["cost"]) == (0, 0, 0)
+    assert (row["new_deals"], row["joined_deals"]) == (0, 0)
 
 
 # The fields of the rows (spec 009, criterion 9)
@@ -702,6 +708,91 @@ def test_when_the_service_takes_no_batch_the_run_goes_to_no_further_day(world):
     assert world.run()["answered"] == 3
 
 
+# The deals (spec 012, criterion 7)
+
+
+def deals_of(world):
+    return read_rows(world.folder / "deals" / "deals.csv")
+
+
+def omega_fields():
+    """The fields of filing A, with a company that is listed with the SEC."""
+    return fields_answer(
+        **(json.loads(json.dumps(FIELDS_A)) | {"other_party": "Omega Cloud Inc."})
+    )
+
+
+def test_a_run_puts_each_new_row_into_a_deal_and_logs_how_many(world):
+    row = world.run()
+
+    assert [(d["deal"], d["companies"], d["filings"]) for d in deals_of(world)] == [
+        (A, "Alpha and a leading AI laboratory", "1")
+    ]
+    filings = read_rows(world.folder / "deals" / "deal-filings.csv")
+    assert [(f["deal"], f["accession"]) for f in filings] == [(A, A)]
+    # The filer has its number from the daily index. The other party is not
+    # named, so it has no key, and the SEC's list is not needed
+    companies = read_rows(world.folder / "deals" / "companies.csv")
+    assert [(c["name"], c["key"]) for c in companies] == [("Alpha", "cik-1")]
+    assert SEC_LIST_ADDRESS not in world.sec.requests
+    assert (row["new_deals"], row["joined_deals"]) == (1, 0)
+    assert "1 new deals, 0 deals with a new filing" in run.summary(row)
+
+
+def test_a_new_name_costs_one_request_for_the_secs_list_and_the_next_run_none(world):
+    world.single.fields = omega_fields()
+    titles = {"0": {"cik_str": 77, "ticker": "OMG", "title": "OMEGA CLOUD INC"}}
+    world.sec.answers[SEC_LIST_ADDRESS] = (200, json.dumps(titles).encode())
+
+    row = world.run()
+
+    assert world.sec.requests.count(SEC_LIST_ADDRESS) == 1
+    # The six requests of the run, and the list
+    assert row["sec_requests"] == 7
+    companies = read_rows(world.folder / "deals" / "companies.csv")
+    assert ("Omega Cloud Inc.", "cik-77", "SEC list") in [
+        (c["name"], c["key"], c["by"]) for c in companies
+    ]
+    assert deals_of(world)[0]["companies"] == "Alpha and Omega Cloud Inc."
+
+    world.sec.requests.clear()
+    row = world.run()
+    assert SEC_LIST_ADDRESS not in world.sec.requests
+    assert (row["new_deals"], row["joined_deals"]) == (0, 0)
+
+
+def test_when_the_sec_refuses_its_list_the_rows_wait_for_the_next_run(world):
+    world.single.fields = omega_fields()
+    world.sec.answers[SEC_LIST_ADDRESS] = (403, None)
+
+    row = world.run()
+
+    assert "new rows wait for their deals" in row["note"]
+    assert row["outcome"] == "published"
+    assert deals_of(world) == []
+    assert not (world.folder / "deals" / "companies.csv").exists()
+
+    titles = {"0": {"cik_str": 77, "ticker": "OMG", "title": "OMEGA CLOUD INC"}}
+    world.sec.answers[SEC_LIST_ADDRESS] = (200, json.dumps(titles).encode())
+    row = world.run()
+
+    assert row["note"] == ""
+    assert (row["new_deals"], len(deals_of(world))) == (1, 1)
+
+
+def test_after_a_refusal_in_the_run_the_list_is_not_asked_for(world):
+    world.single.fields = omega_fields()
+    world.sec.answers[SEC_LIST_ADDRESS] = (403, None)
+    world.run()
+    world.sec.requests.clear()
+
+    done, requests, wait = run.put_into_deals(world.parts, refused=True)
+
+    assert world.sec.requests == []
+    assert (done, requests) == ({"new_deals": 0, "joined_deals": 0}, 0)
+    assert "wait for their deals" in wait
+
+
 # The SEC says no
 
 
@@ -822,6 +913,7 @@ def test_the_run_commits_data_logs_the_numbers_file_and_the_page(repository):
         "collector/data/filings-2026-12.csv",
         "extraction/data/answers-2026-12.csv",
         "extraction/data/pending-haiku-2026-12-11.json",
+        "deals/data/deals.csv",
         "docs/extraction-numbers.md",
         "page/site/index.html",
     ]

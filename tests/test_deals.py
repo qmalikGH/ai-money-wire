@@ -4,6 +4,7 @@ import json
 from decimal import Decimal
 
 from collector.files import read_rows, write_rows
+from deals import check
 from deals.companies import (
     add_names,
     earlier_names,
@@ -283,7 +284,7 @@ def write_folders(tmp_path):
 def test_a_run_puts_the_rows_into_deals_and_a_second_run_changes_nothing(tmp_path):
     folders = write_folders(tmp_path)
     done = update(folders, empty_list)
-    assert done == {"new_deals": 2, "joined": 0}
+    assert done == {"new_deals": 2, "joined_deals": 0}
     filings = read_rows(folders.deals / "deal-filings.csv")
     assert [(row["accession"], row["deal"]) for row in filings] == [
         ("a1", "a1"),
@@ -296,7 +297,7 @@ def test_a_run_puts_the_rows_into_deals_and_a_second_run_changes_nothing(tmp_pat
         ("a3", "Filer Two Corp and a customer", "1"),
     ]
     files = {path.name: path.read_bytes() for path in sorted(folders.deals.iterdir())}
-    assert update(folders, no_list) == {"new_deals": 0, "joined": 0}
+    assert update(folders, no_list) == {"new_deals": 0, "joined_deals": 0}
     assert {
         path.name: path.read_bytes() for path in sorted(folders.deals.iterdir())
     } == files
@@ -314,7 +315,7 @@ def test_a_new_filing_joins_its_deal_and_the_run_counts_it(tmp_path):
     answers[3]["quote_check"] = "found"
     write_rows(answers, path, list(answers[0]))
     # The same filer, a party not named and the same amount: the deal of a3
-    assert update(folders, no_list) == {"new_deals": 0, "joined": 1}
+    assert update(folders, no_list) == {"new_deals": 0, "joined_deals": 1}
     filings = read_rows(folders.deals / "deal-filings.csv")
     assert filings[-1]["deal"] == "a3"
 
@@ -326,4 +327,88 @@ def test_a_filing_without_fields_stays_a_deal_of_its_own(tmp_path):
     answers = read_rows(path)
     answers[3]["quote_check"] = "found"
     write_rows(answers, path, list(answers[0]))
-    assert update(folders, no_list) == {"new_deals": 1, "joined": 0}
+    assert update(folders, no_list) == {"new_deals": 1, "joined_deals": 0}
+
+
+# The check of the package (deals.check)
+
+
+def test_the_check_passes_on_the_files_a_run_wrote(tmp_path):
+    folders = write_folders(tmp_path)
+    update(folders, empty_list)
+
+    for criterion in (
+        check.criterion_1,
+        check.criterion_2,
+        check.criterion_3,
+        check.criterion_4,
+    ):
+        ok, detail = criterion(folders)
+        assert ok, detail
+    assert check.names_from_sources(folders) == []
+
+
+def test_the_check_finds_a_row_of_the_page_without_a_deal(tmp_path):
+    folders = write_folders(tmp_path)
+    update(folders, empty_list)
+    path = folders.extraction / "answers-2026-12.csv"
+    answers = read_rows(path)
+    answers[3]["quote_check"] = "found"
+    write_rows(answers, path, list(answers[0]))
+
+    ok, detail = check.criterion_1(folders)
+
+    assert not ok and "1 rows have no deal: a4" in detail
+
+
+def test_the_check_finds_a_key_for_a_party_not_named(tmp_path):
+    folders = write_folders(tmp_path)
+    update(folders, empty_list)
+    path = folders.deals / "companies.csv"
+    companies = read_rows(path)
+    companies.append({"name": "a customer", "key": "name-a-customer", "shown": "x"})
+    write_rows(companies, path, ["name", "key", "shown", "by"])
+
+    ok, detail = check.criterion_2(folders)
+
+    assert not ok and "an unnamed party or a private person has a key" in detail
+    # Nor does the name come from a filing, the fields or an earlier list
+    assert check.names_from_sources(folders) == []
+
+
+def test_the_check_finds_a_name_from_no_known_source(tmp_path):
+    folders = write_folders(tmp_path)
+    update(folders, empty_list)
+    path = folders.deals / "companies.csv"
+    companies = read_rows(path)
+    companies.append({"name": "Someone Else", "key": "name-someone-else"})
+    write_rows(companies, path, ["name", "key", "shown", "by"])
+
+    assert check.names_from_sources(folders) == ["Someone Else"]
+
+
+def test_the_check_finds_deals_that_differ_from_the_deals_made_once_more(tmp_path):
+    folders = write_folders(tmp_path)
+    update(folders, empty_list)
+    path = folders.deals / "deal-filings.csv"
+    filings = read_rows(path)
+    filings[1]["deal"] = "a2"
+    write_rows(filings, path, list(filings[0]))
+
+    ok, detail = check.criterion_3(folders)
+
+    assert not ok and "differ from the deals made once more" in detail
+
+
+def test_the_check_wants_each_deal_of_several_filings_in_the_results(tmp_path):
+    folders = write_folders(tmp_path)
+    update(folders, empty_list)
+    results = tmp_path / "deals.md"
+    results.write_text("\n".join(check.READING_HEADINGS))
+
+    ok, detail = check.criterion_5(folders, results)
+    assert not ok and "1 deals with more than one filing are not named" in detail
+
+    results.write_text("\n".join(check.READING_HEADINGS) + "\nDeal a1: right")
+    ok, detail = check.criterion_5(folders, results)
+    assert ok, detail

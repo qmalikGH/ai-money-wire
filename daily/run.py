@@ -31,6 +31,10 @@ What a run does:
    one request per filing, answered at once, each quote and the name of the
    other party checked for the name of a person. Not if the run stopped
    early, or if the month has cost its budget.
+   Then it puts the rows of the page into deals, without the model (spec
+   012). A name the file of names does not hold may need the SEC's list of
+   companies, one request. If the SEC refused a request in this run, or
+   refuses the list, the new rows wait for their deals until the next run.
 5. It adds its row to daily/data/runs.csv.
    A run that found nothing new, while the newest filing day it knows is
    more than five days old, ends as "no filing day" (spec 009). It shows as
@@ -81,6 +85,15 @@ from daily.files import (
     STOPS_THE_SCHEDULE,
     WAITING,
 )
+from deals.files import (
+    COMPANIES_NAME,
+    DEAL_FILINGS_NAME,
+    DEALS_NAME,
+)
+from deals.files import DATA_FOLDER as DEALS_DATA_FOLDER
+from deals.files import sec_client as deals_sec_client
+from deals.group import Folders, ListMissing, fetch_sec_list, update
+from earlier.files import DEALS_PATH as EARLIER_DEALS_PATH
 from extraction import report
 from extraction.answer import answer_run, day_filings, is_settled, pending_path
 from extraction.files import DATA_FOLDER as EXTRACTION_DATA_FOLDER
@@ -91,7 +104,6 @@ from extraction.files import (
     RUN_LOG_NAME,
     answer_cost,
     answers_path,
-    append_row,
     checksum,
     read_rows,
     spent_in_month,
@@ -116,6 +128,7 @@ from page import build as page_build
 from source_check.sec_client import (
     PROJECT_FOLDER,
     ContactStringMissing,
+    RunEnded,
     SecClient,
     read_contact_string,
 )
@@ -160,6 +173,8 @@ class Parts:
     rebuild: Callable[[], None]
     # Runs the tests and the check programs. Returns the names of those that failed
     checks: Callable[[], list[str]]
+    # For the SEC's list of companies, when a new name needs it (spec 012)
+    deals_client: Callable[[], SecClient]
     collector_data: Path = COLLECTOR_DATA_FOLDER
     collector_cache: Path = COLLECTOR_CACHE_FOLDER
     extraction_data: Path = EXTRACTION_DATA_FOLDER
@@ -168,6 +183,8 @@ class Parts:
     fields_instructions: Path = FIELDS_INSTRUCTIONS_PATH
     party_check: Path = PARTY_CHECK_PATH
     run_log: Path = RUN_LOG_PATH
+    deals_data: Path = DEALS_DATA_FOLDER
+    earlier_deals: Path = EARLIER_DEALS_PATH
     # The files that rebuild writes
     built: tuple[Path, ...] = (
         report.NUMBERS_PATH,
@@ -262,8 +279,12 @@ def new_client(make: Callable[[], SecClient], parts: Parts) -> tuple[SecClient, 
     return client, client.refusals
 
 
+# How the note of a run starts when the SEC refused a request
+REFUSED = "the SEC refused a request"
+
+
 def refused_on(day: str) -> str:
-    return f"the SEC refused a request on {day}, so the run stopped there"
+    return f"{REFUSED} on {day}, so the run stopped there"
 
 
 def answer_day(day: str, parts: Parts, read_notes: dict) -> str:
@@ -386,25 +407,68 @@ def ask_for_fields(now: datetime, parts: Parts) -> tuple[str, str]:
         label_instructions_path=parts.instructions,
     )
     if client.refusals > remembered:
-        return "", "the SEC refused a request for the fields of a row"
+        return "", f"{REFUSED} for the fields of a row"
     if row and row["note"]:
         # The service gave no answer. The next run asks again
         return "", "the service gave no answer for the fields of a row"
     return "", ""
 
 
+# The deals of the rows of the page (spec 012)
+
+
+def put_into_deals(parts: Parts, refused: bool) -> tuple[dict, int, str]:
+    """Puts the rows of the page into deals, without the model.
+
+    Returns how many deals are new and how many got a new filing, the
+    requests it sent to the SEC, and why the rows wait for their deals, or "".
+    After a refusal in this run it sends no request: if a new name needs the
+    SEC's list, nothing changes, and the next run puts the rows into deals.
+    """
+    clients = []
+
+    def load_list() -> dict[str, str]:
+        if refused:
+            raise ListMissing("the SEC refused a request in this run")
+        client, _ = new_client(parts.deals_client, parts)
+        clients.append(client)
+        return fetch_sec_list(client)
+
+    folders = Folders(
+        deals=parts.deals_data,
+        collector=parts.collector_data,
+        extraction=parts.extraction_data,
+        fields=parts.fields_data,
+        instructions=parts.instructions,
+        earlier_deals=parts.earlier_deals,
+    )
+    try:
+        done, wait = update(folders, load_list), ""
+    except (ListMissing, RunEnded):
+        done = {"new_deals": 0, "joined_deals": 0}
+        wait = (
+            "the SEC's list of companies was not read, so new rows wait for their deals"
+        )
+    return done, sum(client.requests_sent for client in clients), wait
+
+
 # The files a run may change, and how they are put back
 
 
 def data_files(parts: Parts) -> list[Path]:
-    """The filings, the days listed, the answers and fields for filing days, and
-    what rebuild writes."""
+    """The filings, the days listed, the answers and fields for filing days, the
+    company names and the deals, and what rebuild writes."""
     return sorted(
         [
             *parts.collector_data.glob("filings-*.csv"),
             *parts.collector_data.glob(LISTED_DAYS_NAME),
             *parts.extraction_data.glob("answers-????-??.csv"),
             *parts.fields_data.glob("fields-????-??.csv"),
+            *(
+                path
+                for name in (COMPANIES_NAME, DEALS_NAME, DEAL_FILINGS_NAME)
+                for path in parts.deals_data.glob(name)
+            ),
             *(path for path in parts.built if path.exists()),
         ]
     )
@@ -562,6 +626,8 @@ def daily_run(
         "fetched": 0,
         "answered": 0,
         "new_rows": 0,
+        "new_deals": 0,
+        "joined_deals": 0,
         "failed": 0,
         "sec_requests": 0,
         "cost": 0,
@@ -576,7 +642,7 @@ def daily_run(
             outcome=RESTING,
             note="the run before failed. A run started by hand works again",
         )
-        append_row(row, parts.run_log, RUN_COLUMNS)
+        write_rows([*runs, row], parts.run_log, RUN_COLUMNS)
         return row
 
     data, notes = remember(data_files(parts)), remember(pending_notes(parts))
@@ -586,9 +652,12 @@ def daily_run(
         outcome, note = handle_days(days, now, parts, notes)
         if not outcome and not note:
             outcome, note = ask_for_fields(now, parts)
+        deals, deal_requests, wait = put_into_deals(parts, note.startswith(REFUSED))
+        note = ". ".join(part for part in (note, wait) if part)
         done = counts(sizes_before, shown_before, parts)
         with_fields = done.pop("fields")
-        row.update(done, note=note)
+        done["sec_requests"] += deal_requests
+        row.update(done | deals, note=note)
         row.update(cost_by_form(answers_before, parts))
         if outcome:
             row["outcome"] = outcome
@@ -602,8 +671,10 @@ def daily_run(
             if too_long:
                 row["outcome"] = NO_FILING_DAY
                 row["note"] = ". ".join(part for part in (note, too_long) if part)
-        # The page reads this log, so the row is written before the page is built
-        append_row(row, parts.run_log, RUN_COLUMNS)
+        # The page reads this log, so the row is written before the page is built.
+        # The whole log is written, so a column added by a spec is added to the
+        # rows of earlier runs too, empty
+        write_rows([*runs, row], parts.run_log, RUN_COLUMNS)
         parts.rebuild()
         failed = parts.checks()
         if failed:
@@ -646,7 +717,8 @@ def summary(row: dict) -> str:
     return (
         f"Run {row['run']}, started by {row['started_by']}: {row['first_day']} to "
         f"{row['last_day']}, {row['fetched']} filings fetched, {row['answered']} "
-        f"answered, {row['new_rows']} new rows for the page, {row['failed']} failed, "
+        f"answered, {row['new_rows']} new rows for the page, {row['new_deals']} new "
+        f"deals, {row['joined_deals']} deals with a new filing, {row['failed']} failed, "
         f"{row['sec_requests']} requests to the SEC, {row['cost']} dollars. "
         f"Outcome: {row['outcome']}. {row['note']}"
     )
@@ -702,6 +774,7 @@ def main(argv: list[str] | None = None) -> int:
         single=SingleService(),
         rebuild=rebuild,
         checks=run_checks,
+        deals_client=lambda: deals_sec_client("daily", contact_string),
     )
     row = daily_run(args[0], datetime.now(UTC), parts)
     print(summary(row))

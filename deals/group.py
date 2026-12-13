@@ -309,22 +309,20 @@ def update(
     new = {deals[a] for a in deals if a not in before}
     return {
         "new_deals": len(new - old_deals),
-        "joined": len(new & old_deals),
+        "joined_deals": len(new & old_deals),
     }
 
 
-def sec_list_from(make_client: Callable[[], SecClient]) -> Callable[[], dict[str, str]]:
-    """Loads the SEC's list of companies when it is first needed, one request."""
+class ListMissing(Exception):
+    """The SEC's list of companies could not be read. Nothing was written."""
 
-    def load() -> dict[str, str]:
-        response = make_client().fetch(SEC_LIST_ADDRESS)
-        if response.status != 200:
-            raise RuntimeError(
-                f"The SEC's list of companies answered {response.status}"
-            )
-        return sec_list(response.body)
 
-    return load
+def fetch_sec_list(client: SecClient) -> dict[str, str]:
+    """The SEC's list of companies with a ticker, one request."""
+    response = client.fetch(SEC_LIST_ADDRESS)
+    if response.status != 200:
+        raise ListMissing(f"The SEC's list of companies answered {response.status}")
+    return sec_list(response.body)
 
 
 def main() -> int:
@@ -335,12 +333,14 @@ def main() -> int:
     except ContactStringMissing as problem:
         print(problem, file=sys.stderr)
         return 2
-    done = update(Folders(), sec_list_from(lambda: sec_client("deals", contact_string)))
+    done = update(
+        Folders(), lambda: fetch_sec_list(sec_client("deals", contact_string))
+    )
     deals = read_rows(DATA_FOLDER / DEALS_NAME)
     several = sum(int(deal["filings"]) > 1 for deal in deals)
     print(
         f"{len(deals)} deals, {several} of them with more than one filing. "
-        f"{done['new_deals']} new deals, {done['joined']} deals got a new filing."
+        f"{done['new_deals']} new deals, {done['joined_deals']} deals got a new filing."
     )
     return 0
 

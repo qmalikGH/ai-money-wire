@@ -23,6 +23,10 @@ RUN_COLUMNS = [
     "fetched",
     "answered",
     "new_rows",
+    # Deals that are new, and deals that got a new filing, in this run (spec
+    # 012). Empty in the rows of runs before spec 012
+    "new_deals",
+    "joined_deals",
     # Filings not fetched and answers that failed in this run
     "failed",
     "sec_requests",
