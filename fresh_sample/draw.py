@@ -83,6 +83,9 @@ class DrawStopped(Exception):
 # What the sample is drawn from
 
 
+SAMPLE_FORMS = ("8-K", "8-K/A")
+
+
 def december_answers() -> tuple[str, str, list[dict], dict[str, dict]]:
     """The chosen model, the checksum of its instructions, its answers for the
     four days of December, and the filings of the Collector."""
@@ -95,6 +98,9 @@ def december_answers() -> tuple[str, str, list[dict], dict[str, dict]]:
         answer
         for answer in read_answers(model, measurement["instructions"])
         if filings[answer["accession"]]["day"] in SAMPLE_DAYS
+        # Spec 007 drew from the 8-Ks. The 6-Ks and 10-Qs of these days came
+        # with spec 011, after the draw.
+        and filings[answer["accession"]]["form"] in SAMPLE_FORMS
     ]
     return model, measurement["instructions"], answers, filings
 

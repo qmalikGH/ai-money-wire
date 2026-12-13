@@ -4,6 +4,8 @@ Everything it stores stays in collector/data:
 
 - filings-YYYY-MM.csv: one file per month, one row per filing
 - runs.csv: the run log, one row per run
+- listed-days.csv: each day the Collector listed, with the forms it listed
+  (spec 011)
 - requests-YYYY-MM.csv: the request log, one row per request to the SEC,
   one file per month since spec 008
 
@@ -39,8 +41,18 @@ FILING_COLUMNS = [
     "documents",
     # The characters of plain text in the cut
     "characters",
+    # For a 10-Q, which goes through the filter of spec 011: the characters of
+    # its main document before the filter. Empty for the other forms
+    "main_characters",
 ]
+# The forms the Collector lists. The 6-K and the 10-Q since spec 011
+FORMS = ("8-K", "8-K/A", "6-K", "6-K/A", "10-Q", "10-Q/A")
+# The forms whose main document goes through the filter of spec 011
+FILTERED_FORMS = ("10-Q", "10-Q/A")
+
 RUN_COLUMNS = ["run", "day", "listed", "fetched", "failed", "requests", "note"]
+LISTED_DAYS_NAME = "listed-days.csv"
+LISTED_DAYS_COLUMNS = ["day", "forms"]
 
 
 def sec_client(program: str, contact_string: str) -> SecClient:
@@ -70,6 +82,20 @@ def request_log_rows(data_folder: Path) -> list[dict]:
 def month_path(day: str, data_folder: Path = DATA_FOLDER) -> Path:
     """The file of the month a day belongs to, for example filings-2026-12.csv."""
     return Path(data_folder) / f"filings-{day[:7]}.csv"
+
+
+def listed_forms(day: str, data_folder: Path = DATA_FOLDER) -> str:
+    """The forms the day was last listed with, for example "8-K 8-K/A 6-K", or ""."""
+    rows = read_rows(Path(data_folder) / LISTED_DAYS_NAME)
+    return next((row["forms"] for row in rows if row["day"] == day), "")
+
+
+def note_listed(day: str, data_folder: Path = DATA_FOLDER) -> None:
+    """Notes that the day was listed with the forms the Collector lists now."""
+    path = Path(data_folder) / LISTED_DAYS_NAME
+    rows = [row for row in read_rows(path) if row["day"] != day]
+    rows.append({"day": day, "forms": " ".join(FORMS)})
+    write_rows(sorted(rows, key=lambda row: row["day"]), path, LISTED_DAYS_COLUMNS)
 
 
 def text_folder(cache_folder: Path) -> Path:

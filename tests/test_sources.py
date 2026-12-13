@@ -62,3 +62,50 @@ def test_the_limit_is_sixty_thousand_characters():
     line = "We lease a site for $1 million. " + "z" * 968
     kept = kept_paragraphs("\n".join([line] * 100))
     assert len(kept) <= MAX_CHARACTERS
+
+
+# The cost of each form in the log of the daily run (spec 011)
+
+
+def test_the_daily_run_splits_the_cost_of_new_answers_by_form(tmp_path):
+    from types import SimpleNamespace
+
+    from collector.files import FILING_COLUMNS, write_rows
+    from daily.run import cost_by_form, stored_answers
+    from extraction.files import answer_cost
+
+    parts = SimpleNamespace(
+        collector_data=tmp_path / "collector",
+        extraction_data=tmp_path / "extraction",
+        fields_data=tmp_path / "fields",
+    )
+    for folder in vars(parts).values():
+        folder.mkdir()
+    filings = [
+        {"accession": "a", "form": "8-K"},
+        {"accession": "b", "form": "6-K/A"},
+        {"accession": "c", "form": "10-Q"},
+    ]
+    write_rows(filings, parts.collector_data / "filings-2026-12.csv", FILING_COLUMNS)
+    columns = ["accession", "model", "tokens_in", "tokens_out"]
+    old = {"accession": "a", "model": "haiku", "tokens_in": "9000", "tokens_out": "9"}
+    answers = parts.extraction_data / "answers-2026-12.csv"
+    write_rows([old], answers, columns)
+    before = stored_answers(parts)
+
+    new = [
+        {"accession": "b", "model": "haiku", "tokens_in": "1000", "tokens_out": "10"},
+        {"accession": "c", "model": "haiku", "tokens_in": "2000", "tokens_out": "20"},
+    ]
+    write_rows([old, *new], answers, columns)
+    fields = [
+        {"accession": "c", "model": "sonnet", "tokens_in": "500", "tokens_out": "50"}
+    ]
+    write_rows(fields, parts.fields_data / "fields-2026-12.csv", columns)
+
+    cost = cost_by_form(before, parts)
+    assert cost["cost_8k"] == 0
+    assert cost["cost_6k"] == round(answer_cost("haiku", 1000, 10, True), 4)
+    assert cost["cost_10q"] == round(
+        answer_cost("haiku", 2000, 20, True) + answer_cost("sonnet", 500, 50, False), 4
+    )

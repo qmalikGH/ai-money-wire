@@ -261,8 +261,10 @@ def cut_of(
     if response.status != 200:
         status = "no answer" if response.status is None else f"status {response.status}"
         return [], f"filing not fetched: {status}"
-    docs, reason = check_submission(
-        accession, response.body.decode("utf-8", errors="replace")
+    docs, reason, _ = check_submission(
+        accession,
+        response.body.decode("utf-8", errors="replace"),
+        filing.get("form", "8-K"),
     )
     # The complete submission holds every exhibit and picture, often megabytes.
     path_in_cache(address, client.cache_folder).unlink(missing_ok=True)

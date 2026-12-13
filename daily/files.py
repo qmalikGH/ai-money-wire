@@ -28,6 +28,12 @@ RUN_COLUMNS = [
     "sec_requests",
     # Dollars for the answers and the checks for names of this run
     "cost",
+    # Of these, the dollars for the labels and the fields of the filings of
+    # each form, each with its amendment (spec 011). The checks for names are
+    # not split. Empty in the rows of runs before spec 011
+    "cost_8k",
+    "cost_6k",
+    "cost_10q",
     # How the run ended, one of the values below
     "outcome",
     "note",

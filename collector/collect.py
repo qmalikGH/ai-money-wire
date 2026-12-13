@@ -1,4 +1,4 @@
-"""Collect the 8-K and 8-K/A filings of one filing day (spec 003).
+"""Collect the filings of one filing day (spec 003, spec 011).
 
 Usage:
     python -m collector.collect 2026-12-01
@@ -11,15 +11,21 @@ What a run does:
    quarter. A day without a file in the listing is a day the SEC took no
    filings, or one whose index is not out yet, so no address is guessed. The
    listing grows every day, so it is fetched anew in every run.
-3. It reads the daily index of the day and lists every filing of form 8-K or
-   8-K/A once, with the CIK and the company name of the first filer listed.
+3. It reads the daily index of the day and lists every filing of the forms
+   in FORMS once, with the CIK and the company name of the first filer
+   listed: the 8-K, and since spec 011 the 6-K and the 10-Q, each with its
+   amendment (/A). It notes in listed-days.csv that the day was listed with
+   these forms. A day listed before spec 011 holds only 8-Ks, so it counts
+   as not complete and is listed again.
    The SEC writes the daily index in several orders. The Collector reads the
    one sorted by company name, "company.YYYYMMDD.idx": since 2026-12-07 it
    is the only one the SEC puts out for a day (decided by Q on 2026-12-12).
 4. It fetches each listed filing that is not stored as fetched yet: one
    request for the complete submission. It checks what came back, keeps the
-   plain text of the cut (the main document and the press releases, exhibits
-   99) in collector/cache/text and the cut itself in collector/cache/cuts,
+   plain text of the cut in collector/cache/text and the cut itself in
+   collector/cache/cuts. The cut of an 8-K or a 6-K is the main document and
+   the press releases (exhibits 99). The cut of a 10-Q is the paragraphs of
+   its main document that the filter of spec 011 keeps (sources/filter.py),
    and deletes the complete submission, which is much larger. A filing that fails is stored as failed, with the reason,
    and the next run for the day fetches it again.
 5. It writes the rows of the day into the file of the month and adds one row
@@ -37,19 +43,21 @@ from pathlib import Path
 from collector.files import (
     DATA_FOLDER,
     FILING_COLUMNS,
+    FILTERED_FORMS,
+    FORMS,
     RUN_COLUMNS,
     RUN_LOG_NAME,
     append_row,
+    listed_forms,
     month_path,
+    note_listed,
     read_rows,
     sec_client,
     store_cut,
     text_folder,
     write_rows,
 )
-from labelled_set.fetch import cut
 from source_check.filings import readable_text, submission_address
-from source_check.length import MAIN_TYPES
 from source_check.sec_client import (
     ContactStringMissing,
     RunEnded,
@@ -58,8 +66,8 @@ from source_check.sec_client import (
     read_contact_string,
 )
 from source_check.text import Document, split_submission
+from sources.filter import kept_paragraphs
 
-FORMS = ("8-K", "8-K/A")
 # Spec 003 collects from this day on. November 2026 was counted in package 002.
 FIRST_DAY = "2026-12-01"
 DAILY_INDEX = "https://www.sec.gov/Archives/edgar/daily-index"
@@ -102,7 +110,7 @@ def daily_index_address(day: str) -> str:
 
 
 def listed_filings(day: str, index_text: str) -> list[dict]:
-    """Every 8-K and 8-K/A in the daily index of the day, once each, by accession number.
+    """Every filing of FORMS in the daily index of the day, once each, by accession number.
 
     A line of the daily index holds the company name, the form, the CIK, the
     day and the file name, for example
@@ -132,7 +140,7 @@ def listed_filings(day: str, index_text: str) -> list[dict]:
             },
         )
     if not filings:
-        raise ValueError(f"The daily index of {day} lists no 8-K. Is it complete?")
+        raise ValueError(f"The daily index of {day} lists none of the forms.")
     return [filings[accession] for accession in sorted(filings)]
 
 
@@ -170,17 +178,59 @@ def list_day(
         return [], str(problem)
 
 
-def check_submission(accession: str, submission: str) -> tuple[list[Document], str]:
-    """The cut of a complete submission, and what is wrong with it. No reason: it passed."""
+def main_types(form: str) -> tuple[str, str]:
+    """The types a main document of the form can have: the form and its amendment."""
+    base = form.removesuffix("/A")
+    return base, base + "/A"
+
+
+def cut(docs: list[Document], form: str) -> list[Document]:
+    """The cut of a filing of the form.
+
+    A 10-Q: its main document, reduced to the paragraphs the filter keeps.
+    Any other form: the main document and the press releases (exhibits 99).
+    """
+    main = main_types(form)
+    if form in FILTERED_FORMS:
+        first = [d for d in docs if d.type in main][:1]
+        return [Document(d.type, d.file_name, kept_paragraphs(d.text)) for d in first]
+    return [d for d in docs if d.type in main or d.type.startswith("EX-99")]
+
+
+def main_characters(docs: list[Document], form: str) -> int:
+    """The characters of the main document of a filing, before any filter."""
+    return next((len(d.text) for d in docs if d.type in main_types(form)), 0)
+
+
+def check_submission(
+    accession: str, submission: str, form: str = "8-K"
+) -> tuple[list[Document], str, int]:
+    """The cut of a complete submission, what is wrong with it, and the characters
+    of its main document. No reason: it passed."""
     found = ACCESSION_IN_FILE.search(submission)
     if not found or found.group(1) != accession:
-        return [], "the accession number in the file is not the one asked for"
-    docs = cut(split_submission(submission))
-    if not any(d.type in MAIN_TYPES for d in docs):
-        return docs, "no main document of type 8-K or 8-K/A"
+        return [], "the accession number in the file is not the one asked for", 0
+    docs = split_submission(submission)
+    whole = main_characters(docs, form)
+    docs = cut(docs, form)
+    if not any(d.type in main_types(form) for d in docs):
+        return (
+            docs,
+            "no main document of type {} or {}".format(*main_types(form)),
+            whole,
+        )
     if sum(len(d.text) for d in docs) == 0:
-        return docs, "the cut holds no text"
-    return docs, ""
+        if form in FILTERED_FORMS:
+            return docs, "the filter kept no paragraph", whole
+        return docs, "the cut holds no text", whole
+    return docs, "", whole
+
+
+def is_complete(day: str, stored_of_day: list[dict], data_folder: Path) -> bool:
+    """True if the day was listed with the forms of FORMS and each filing is fetched."""
+    if listed_forms(day, data_folder) != " ".join(FORMS):
+        return False
+    return bool(stored_of_day) and all(r["status"] == "fetched" for r in stored_of_day)
 
 
 def failed_row(filing: dict, reason: str) -> dict:
@@ -190,6 +240,7 @@ def failed_row(filing: dict, reason: str) -> dict:
         "reason": reason,
         "documents": "",
         "characters": "",
+        "main_characters": "",
     }
 
 
@@ -202,8 +253,8 @@ def fetch_filing(client: SecClient, filing: dict) -> dict:
         reason = "no answer" if response.status is None else f"status {response.status}"
         return failed_row(filing, reason)
 
-    docs, reason = check_submission(
-        accession, response.body.decode("utf-8", errors="replace")
+    docs, reason, whole = check_submission(
+        accession, response.body.decode("utf-8", errors="replace"), filing["form"]
     )
     # The complete submission holds every exhibit and picture, often megabytes.
     # Only the plain text of the cut is kept.
@@ -222,6 +273,8 @@ def fetch_filing(client: SecClient, filing: dict) -> dict:
         "reason": "",
         "documents": " ".join(d.type for d in docs),
         "characters": sum(len(d.text) for d in docs),
+        # Only for a filtered form: how long its main document was
+        "main_characters": whole if filing["form"] in FILTERED_FORMS else "",
     }
 
 
@@ -261,7 +314,7 @@ def collect_day(
     stored = read_rows(path)
     stored_of_day = [row for row in stored if row["day"] == day]
 
-    if stored_of_day and all(row["status"] == "fetched" for row in stored_of_day):
+    if is_complete(day, stored_of_day, data_folder):
         return log_run(
             client,
             day,
@@ -273,6 +326,7 @@ def collect_day(
     listed, problem = list_day(client, day, keep_listing)
     if problem:
         return log_run(client, day, data_folder, problem)
+    note_listed(day, data_folder)
 
     fetched_before = {
         row["accession"]: row for row in stored_of_day if row["status"] == "fetched"

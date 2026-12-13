@@ -23,10 +23,11 @@ from datetime import datetime
 from itertools import pairwise
 from pathlib import Path
 
-from collector.collect import daily_index_address
+from collector.collect import daily_index_address, main_types
 from collector.files import (
     DATA_FOLDER,
     RUN_LOG_NAME,
+    listed_forms,
     read_rows,
     request_log_rows,
     sec_client,
@@ -36,16 +37,17 @@ from source_check.check import (
     repeated_addresses,
     requests_per_run,
 )
-from source_check.length import MAIN_TYPES
 from source_check.sec_client import ContactStringMissing, read_contact_string
 
-# A line of the daily index for an 8-K or 8-K/A, read with a pattern of its
-# own and not with the Collector's code, so a mistake there shows up here.
-# In the index sorted by company name, the form stands after the name and
-# before the CIK: "EXAMPLE CORP   8-K   1234567   20261201   edgar/data/...".
+# A line of the daily index for a form the Collector lists, read with a
+# pattern of its own and not with the Collector's code, so a mistake there
+# shows up here. In the index sorted by company name, the form stands after
+# the name and before the CIK: "EXAMPLE CORP   8-K   1234567   20261201   edgar/data/...".
 INDEX_LINE = re.compile(
-    r".*\s(?:8-K|8-K/A)\s+\d+\s+(\d{8})\s+edgar/data/\d+/(\S+)\.txt\s*"
+    r".*\s(8-K|8-K/A|6-K|6-K/A|10-Q|10-Q/A)\s+\d+\s+(\d{8})\s+edgar/data/\d+/(\S+)\.txt\s*"
 )
+# The forms of a day that was listed before spec 011 and not again since
+FORMS_BEFORE_011 = ("8-K", "8-K/A")
 
 COUNT_COLUMNS = ("listed", "fetched", "failed", "requests")
 
@@ -61,24 +63,39 @@ def stored_filings(data_folder: Path = DATA_FOLDER) -> list[dict]:
 # Criterion 1
 
 
-def index_accessions(day: str, index_text: str) -> set[str]:
-    """The accession numbers of the 8-K and 8-K/A filed on the day."""
+def index_accessions(
+    day: str, index_text: str, forms: tuple[str, ...] = FORMS_BEFORE_011
+) -> set[str]:
+    """The accession numbers of the filings of the forms filed on the day."""
     found = set()
     for line in index_text.splitlines():
         match = INDEX_LINE.fullmatch(line)
-        if match and match.group(1) == day.replace("-", ""):
-            found.add(match.group(2))
+        if match and match.group(1) in forms and match.group(2) == day.replace("-", ""):
+            found.add(match.group(3))
     return found
 
 
-def day_matches_index(day: str, stored: list[str], index_text: str) -> tuple[bool, str]:
+def forms_text(forms: tuple[str, ...]) -> str:
+    """For example "8-K and 8-K/A", or "8-K, 8-K/A, 6-K and 6-K/A"."""
+    return (
+        " and ".join([", ".join(forms[:-1]), forms[-1]]) if len(forms) > 1 else forms[0]
+    )
+
+
+def day_matches_index(
+    day: str,
+    stored: list[str],
+    index_text: str,
+    forms: tuple[str, ...] = FORMS_BEFORE_011,
+) -> tuple[bool, str]:
     """The stored filings of a day are exactly those of its daily index, each once."""
-    expected = index_accessions(day, index_text)
+    expected = index_accessions(day, index_text, forms)
     once = len(stored) == len(set(stored))
     missing = expected - set(stored)
     extra = set(stored) - expected
     detail = (
-        f"{day}: {len(stored)} stored, {len(expected)} 8-K and 8-K/A in the daily index"
+        f"{day}: {len(stored)} stored, {len(expected)} {forms_text(forms)} "
+        "in the daily index"
     )
     if not once:
         detail += ", a filing is stored twice"
@@ -102,8 +119,11 @@ def filings_complete(rows: list[dict]) -> tuple[bool, str]:
     for row in rows:
         accession = row["accession"]
         if row["status"] == "fetched":
-            if not any(t in MAIN_TYPES for t in row["documents"].split()):
-                problems.append(f"{accession}: no main document of type 8-K or 8-K/A")
+            main = main_types(row.get("form", "8-K"))
+            if not any(t in main for t in row["documents"].split()):
+                problems.append(
+                    f"{accession}: no main document of type {main[0]} or {main[1]}"
+                )
             if not row["characters"].isdigit() or int(row["characters"]) == 0:
                 problems.append(f"{accession}: the cut holds no text")
         elif row["status"] == "failed":
@@ -195,7 +215,10 @@ def main() -> int:
                 result = (False, f"{day}: daily index, status {index.status}")
             else:
                 stored = [row["accession"] for row in rows if row["day"] == day]
-                result = day_matches_index(day, stored, index.body.decode("latin-1"))
+                forms = tuple(listed_forms(day).split()) or FORMS_BEFORE_011
+                result = day_matches_index(
+                    day, stored, index.body.decode("latin-1"), forms
+                )
             results.append(("1 day as in its daily index", result))
     results.append(("1 each filing once", each_once(rows)))
     results.append(("2 every filing fetched or failed", filings_complete(rows)))
