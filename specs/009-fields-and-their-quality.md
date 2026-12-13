@@ -215,6 +215,7 @@ Decided by Q on 2026-12-13, after the reference was recorded. The parts "T13" to
 - The count of the reference: 85 filings, not 86, and 14 for writing the instructions, not 15. One filing of the measurement set is also a row of December and counts once. The test set stays at 71.
 - The check for names reads the quotes and names of the rows of the page. Those of the measurement are not shown on the page, and Claude read them before their commit, as in package 004 (In scope 3, criterion 4).
 - The budget of the fields: Claude Sonnet 5.5 is measured on the test set although the part for the fields then goes above 5 dollars. The whole package stays at or below 13 dollars. The second reading cost 6.52 of its 8 dollars. Decided by Q on 2026-12-13, after Claude Haiku 5.5 failed T13 with the status and Claude Opus 5.5 passed with all five fields.
+- The fields of the rows stored before this package (In scope 9) are asked with Claude Sonnet 5.5 for about 1.6 dollars. They count in the daily run's budget of 15 dollars a month, as the fields of every row of the page do (criterion 13), and not in the 13 dollars of the package. Decided by Q on 2026-12-13.
 
 ## New concepts
 
