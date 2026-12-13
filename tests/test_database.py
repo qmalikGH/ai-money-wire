@@ -16,6 +16,8 @@ from urllib.parse import parse_qsl, urlsplit
 import pytest
 
 from collector.files import write_rows
+from database.export import export
+from database.load import file_rows, load
 from database.store import (
     STAND_IN_KEY,
     FolderStore,
@@ -510,3 +512,75 @@ def request_row(run, bytes="100"):
 
 def sent(row):
     return {column: (value if value != "" else None) for column, value in row.items()}
+
+
+# The load and the copy
+
+
+def files_at(root: Path) -> None:
+    """The 19 files with a header each, two filings, and a note of a batch that waits."""
+    for spec in TABLES:
+        for name in spec.files:
+            write_rows([], root / name, list(spec.columns))
+    write_rows(
+        [filing("a", "2026-12-01"), filing("b", "2026-12-02")],
+        root / "collector/data/filings-2026-12.csv",
+        list(table("filings").columns),
+    )
+    write_rows(
+        [request_row("collect-2", bytes="1")],
+        root / "collector/data/requests-2026-12.csv",
+        list(table("sec_requests").columns),
+    )
+    early = dict(request_row("answer-1"), sent_at="2026-12-13T09:00:00.000+00:00")
+    write_rows(
+        [early],
+        root / "extraction/data/requests-2026-12.csv",
+        list(table("sec_requests").columns),
+    )
+    note = {"batch": "msgbatch_1", "accessions": ["a"], "in_part": []}
+    (root / "extraction/data/pending-haiku-2026-12-10.json").write_text(
+        json.dumps(note)
+    )
+
+
+def test_the_load_writes_every_file_into_its_table(tmp_path):
+    files_at(tmp_path / "repository")
+    store = FolderStore(tmp_path / "database")
+    counts = load(store, file_rows(tmp_path / "repository"))
+    assert counts["filings"] == 2
+    assert counts["sec_requests"] == 2
+    assert len(counts) == len(TABLES)
+    # The request logs as one table, in the order they were sent
+    assert [row["run"] for row in store.rows("sec_requests")] == [
+        "answer-1",
+        "collect-2",
+    ]
+    [pending] = store.rows("pending_batches")
+    assert (pending["model"], pending["filings"]) == ("haiku", "2026-12-10")
+    assert json.loads(pending["note"])["batch"] == "msgbatch_1"
+
+
+def test_the_load_writes_only_into_empty_tables(tmp_path):
+    files_at(tmp_path / "repository")
+    store = FolderStore(tmp_path / "database")
+    load(store, file_rows(tmp_path / "repository"))
+    with pytest.raises(StoreError, match="only into empty tables"):
+        load(store, file_rows(tmp_path / "repository"))
+    assert len(store.rows("sec_requests")) == 2
+
+
+def test_the_copy_holds_every_table_as_the_files_did(tmp_path):
+    files_at(tmp_path / "repository")
+    store = FolderStore(tmp_path / "database")
+    load(store, file_rows(tmp_path / "repository"))
+    counts = export(store, tmp_path / "data")
+    assert sorted(path.stem for path in (tmp_path / "data").glob("*.csv")) == sorted(
+        spec.name for spec in TABLES
+    )
+    assert counts["filings"] == 2
+    filings = (tmp_path / "data" / "filings.csv").read_bytes()
+    assert (
+        filings
+        == (tmp_path / "repository/collector/data/filings-2026-12.csv").read_bytes()
+    )

@@ -57,7 +57,7 @@ def make_client(tmp_path):
     folder, and start it some seconds after the fake clock's zero.
     """
 
-    def make(statuses=(), max_requests=1500, log_path=None, started_at=0.0):
+    def make(statuses=(), max_requests=1500, log_path=None, started_at=0.0, store=None):
         clock = FakeClock()
         clock.seconds = started_at
         sec = FakeSec(clock, statuses)
@@ -72,6 +72,7 @@ def make_client(tmp_path):
             # The temporary folder stands for the project, so no test reads
             # the request logs of this repository
             project_folder=tmp_path,
+            store=store,
         )
         return client, sec
 

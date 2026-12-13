@@ -27,7 +27,16 @@ from decimal import Decimal
 from pathlib import Path
 from urllib.parse import quote, urlencode
 
-from database.tables import LOCK, TABLES, Table, key_of, sorted_rows, table, text_row
+from database.tables import (
+    LOCK,
+    TABLES,
+    Table,
+    key_of,
+    sorted_rows,
+    table,
+    text_of,
+    text_row,
+)
 
 # A lock older than this is left over from a run that stopped, and is taken
 # (spec 014, criterion 9)
@@ -100,15 +109,23 @@ class SupabaseStore:
 
     # Reading
 
-    def rows(self, name: str) -> list[dict[str, str]]:
-        """Every row of a table, page by page, in the order a program gets them."""
+    def rows(
+        self, name: str, at_least: dict[str, str] | None = None
+    ) -> list[dict[str, str]]:
+        """Every row of a table, page by page, in the order a program gets them.
+
+        With at_least, only the rows whose column holds at least that value,
+        for example {"sent_at": "2026-12-12T10:00:00.000+00:00"}.
+        """
         spec = table(name)
         order = "id" if spec.in_writing_order else ",".join(spec.key)
+        where = [(column, f"gte.{value}") for column, value in (at_least or {}).items()]
         found: list[dict] = []
         total = None
         while total is None or len(found) < total:
             query = [
                 ("select", ",".join(spec.columns)),
+                *where,
                 ("order", order),
                 ("limit", str(PAGE_ROWS)),
                 ("offset", str(len(found))),
@@ -286,13 +303,19 @@ class FolderStore:
     def path(self, name: str) -> Path:
         return self.folder / f"{name}.csv"
 
-    def rows(self, name: str) -> list[dict[str, str]]:
+    def rows(
+        self, name: str, at_least: dict[str, str] | None = None
+    ) -> list[dict[str, str]]:
         spec = table(name)
         path = self.path(name)
         if not path.exists():
             return []
         with path.open(newline="", encoding="utf-8") as file:
             found = [text_row(spec, row) for row in csv.DictReader(file)]
+        for column, value in (at_least or {}).items():
+            # As text: a time is always written in UTC to the millisecond
+            value = text_of(spec.type_of(column), value)
+            found = [row for row in found if row[column] >= value]
         return sorted_rows(spec, found)
 
     def replace(self, tables: dict[str, list[dict]]) -> None:
