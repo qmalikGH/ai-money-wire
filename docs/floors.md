@@ -1,6 +1,6 @@
 # The floors of the AI stack
 
-The rule that puts each company of the data on one floor of the AI stack (spec 015, "The floors"). The start page draws the floors as planes on top of each other and each company as a dot on its floor. Claude places every company under this rule, by hand, with one sentence why (spec 015, "Who places a company on its floor"). The placements are the table `company_floors` in the database, copied to `data/company_floors.csv`.
+The rule that puts each company of the data on one floor of the AI stack (spec 015, "The floors"). The page "Stack" of the report, the start page, shows who pays whom from floor to floor, and each floor with its companies. Claude places every company under this rule, by hand, with one sentence why (spec 015, "Who places a company on its floor"). The placements are the table `company_floors` in the database, copied to `data/company_floors.csv`.
 
 ## The seven floors
 

@@ -4,7 +4,7 @@ The design of the page, newest first: the report of 2026-12-14, then the results
 
 ## The report of 2026-12-14
 
-On 2026-12-14 Q set spec 015 aside for the design of the page: "Ignoriere die Spec komplett. Beachtet ihr nicht. Es sei denn, es geht um irgendwelche sicherheitskritischen Sachen." He had seen two previews outside the repository, a globe and a first dashboard, and asked for a report like one of Power BI: pages instead of one long page, a flat map instead of a globe, clear words for "filing", "list" and "deal", and an answer to the question which company receives the most money in all. The report is `page/site/dashboard.html`, built by `page/dashboard.py`, with its script `page/site/dashboard.js`, written by hand. The main page `index.html` and the explorer of spec 015 stay as they are until Q decides.
+On 2026-12-14 Q set spec 015 aside for the design of the page: "Ignoriere die Spec komplett. Beachtet ihr nicht. Es sei denn, es geht um irgendwelche sicherheitskritischen Sachen." He had seen two previews outside the repository, a globe and a first dashboard, and asked for a report like one of Power BI: pages instead of one long page, a flat map instead of a globe, clear words for "filing", "list" and "deal", and an answer to the question which company receives the most money in all. The report is built by `page/dashboard.py`, with its script `page/site/dashboard.js`, written by hand. On the same evening Q decided that it becomes the start page, `page/site/index.html`, and that the explorer of spec 015 goes. The page of all filings, the start page until then, is `page/site/filings.html`, unchanged; the header of every page links to its sections. The details of each floor, company and deal, which the explorer had shown in its panel, are `page/details.py`, and the report opens them in a drawer.
 
 ### Rules that stay
 
@@ -35,7 +35,7 @@ The page is 666 KB, 109 KB compressed; the script 50 KB, 15 KB compressed.
 ### How it was checked
 
 - `tests/test_dashboard.py` counts the sums again from the data block of the page and from the facts of the build, checks that every deal of the tables is in the data once, with the amount of its list, that every deal, company and floor has its detail and every deal a link to its source, that every point lies on the map, that the page holds no `style` attribute and no button of its own, and that the check refuses a second block of data.
-- `python -m page.check` checks for `dashboard.html` that the browser runs and fetches nothing but its script (criterion 7), the policy and the words of the script (015-7), and that every link to a part of a page finds it.
+- `python -m page.check` checks for the start page that the browser runs and fetches nothing but its script (criterion 7), the policy and the words of the script (015-7), that every link to a part of a page finds it, and that the detail of each company names its seat and where it comes from, or says that it is not on the map (015-13).
 - In Chromium, at 1440 by 900 and at 390 pixels: no page scrolls on the large screen, none scrolls sideways on the phone, no error, and no request to another address. Clicked through: Oracle in the ranking, its lines on the map, New York in the cities, the zoom, the floors as dollars, a deal and a company in the drawer, and "Show only its deals".
 
 ### Screenshots
@@ -60,9 +60,10 @@ On a phone:
 
 ### Open
 
-- Q looks at the report and decides whether it becomes the start page, and what becomes of the explorer (`page/site/explorer.html`).
+- Decided by Q on 2026-12-14: the report is the start page, and the explorer is removed. The privacy notice now says that the start page runs one script of the site.
+- Q's view of the report as start page, on 2026-12-14: it shows too much at once, its charts are not good enough, and the first page, three figures and two charts, is dull next to the map of the earlier previews. The next package reworks how the report presents the data.
 - The other pages (All filings, Method, Earlier deals) get the same header and look in a package of their own.
-- A detailed map with streets and data centres, for example MapLibre with tiles served from this site, needs the places of data centres first, which the data does not have yet.
+- A detailed map, for example MapLibre with tiles served from this site, is the package after that. Places where the money lands, such as data centres, are not in the data yet.
 - Not checked: Safari and Firefox.
 
 ## Map and design: results of package 013

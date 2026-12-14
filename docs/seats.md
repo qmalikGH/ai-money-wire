@@ -1,6 +1,6 @@
 # The seats of the companies
 
-The rule that gives each company of the data its seat and puts the seat on the map (spec 015, "In scope", 8). On the start page each floor of the AI stack is a map of the world, and each company stands as a dot at its seat on the map of its floor (`docs/floors.md`). The seats are the table `company_seats` in the database, copied to `data/company_seats.csv`.
+The rule that gives each company of the data its seat and puts the seat on the map (spec 015, "In scope", 8). On the map of the start page, the report, each company stands at its seat. Until 2026-12-14 the start screen of spec 015 drew each floor of the AI stack as a map of the world (`docs/floors.md`). The seats are the table `company_seats` in the database, copied to `data/company_seats.csv`.
 
 ## Where a seat comes from
 
@@ -11,7 +11,7 @@ A seat is the city of a company's head office.
 
 Claude gave the 47 seats of 2026-12-14 from what is publicly known about each company and checked them with a web search on the same day. The search changed four of them: Lambda stands in San Jose, Crusoe in Denver, Aligned Data Centers in Plano and Reflection AI in Brooklyn.
 
-A company that has no row yet stands under "No seat yet" beside its floor. This is the case for a new company of the daily run until its seat is fetched or Claude gives it, and for a company whose head office Claude could not find.
+A company that has no row yet is not on the map, and its detail says so. This is the case for a new company of the daily run until its seat is fetched or Claude gives it, and for a company whose head office Claude could not find.
 
 ## From a seat to a point
 
@@ -30,7 +30,7 @@ The files of the Census Bureau are works of the United States government, and Na
 1. Where the row names a place of the lists in the column `listed_as`, that place.
 2. In the United States, the postcode: the inner point of its ZIP area. A postcode that is no ZIP area, such as one of a post office box, takes the mean of the areas with the same first three digits.
 3. Elsewhere, and in the United States without a postcode: the place of Natural Earth with the city's name in the seat's country, the largest if there are several.
-4. Otherwise no point: the company stands under "No seat yet", until Claude names a place of the lists in `listed_as`, with one sentence why.
+4. Otherwise no point: the company is not on the map, until Claude names a place of the lists in `listed_as`, with one sentence why.
 
 Where the lists do not hold the city of the SEC, such as Herzliya, Kasukabe or Schiphol Airport, Claude names the nearest place of the lists in `listed_as`. The row still says "SEC", because the address is the SEC's, and the panel of the company says where on the map it stands.
 
@@ -46,7 +46,7 @@ A seat is the address of the head office, nothing more.
 
 ## The daily run
 
-After it has put the rows of a day into deals, the daily run fetches the seat of each new company with the SEC's number: at most 20 requests a run, and none after a refusal of the SEC in the same run. A new company without the SEC's number stands under "No seat yet" until Claude gives its seat, as it stands under "Not placed yet" until Claude places it.
+After it has put the rows of a day into deals, the daily run fetches the seat of each new company with the SEC's number: at most 20 requests a run, and none after a refusal of the SEC in the same run. A new company without the SEC's number is not on the map until Claude gives its seat, as it stands under "Not placed yet" until Claude places it.
 
 ## Without a seat on 2026-12-14
 
@@ -72,6 +72,6 @@ For these 17 companies, Claude found no public source that names the city of the
 
 ## How the seats are checked
 
-- `python -m page.check`, line "015-13 the seats": every row keeps the rule (`problems_of()` in `deals/seats.py`), the panel of each company names its seat and where it comes from or says that it has none yet, and the overview counts the companies under "No seat yet". A company without a row fails nothing, so that a new company does not stop the daily run. The line says how many companies with the SEC's number have no seat yet: criterion 13 of spec 015 holds when it says 0.
+- `python -m page.check`, line "015-13 the seats": every row keeps the rule (`problems_of()` in `deals/seats.py`), the detail of each company on the start page names its seat and where it comes from, or says that it is not on the map. A company without a row fails nothing, so that a new company does not stop the daily run. The line says how many companies with the SEC's number have no seat yet: criterion 13 of spec 015 holds when it says 0.
 - `tests/test_seats.py`: the lists, the chain of `point_of()`, the reading of the SEC's answer, the fetch with its limit and its stop at a refusal, and the seats of the repository.
-- `tests/test_explorer.py`: each company with a seat stands near the point of its seat on the map of its floor, the others under "No seat yet".
+- `tests/test_dashboard.py`: every point lies on the map, a company without a point is not on it, and the detail of each company names its seat and where it comes from.
