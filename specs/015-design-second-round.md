@@ -1,10 +1,10 @@
 # 015 Design, second round: the explorer
 
-Status: approved by Q on 2026-12-13
+Status: approved by Q on 2026-12-13. Changed with his approval on 2026-12-14: the map comes into this package, with the seats of the companies ("Decisions needed", from "The map" to "The size of the page")
 
 ## Goal
 
-The start page becomes an explorer on one screen: the AI stack of seven floors drawn in space, a panel that shows what the visitor selects, down to the quote and the filing at the SEC, and the newest deals of filings as tiles. It has one calm look that Q picks from three variants, and every number on it can be recomputed.
+The start page becomes an explorer on one screen: the AI stack of seven floors drawn in space, each floor a map of the world with every company at its seat, a panel that shows what the visitor selects, down to the quote and the filing at the SEC, and the newest deals of filings as tiles. It has one calm look that Q picks from three variants, and every number on it can be recomputed.
 
 ## Context
 
@@ -18,6 +18,8 @@ Q then worked out a direction in a chat outside this repository, from screenshot
 - The four levels of the draft become four states of one screen: nothing selected (the stack), a floor, a company, a deal.
 - The look has a dark ground and one accent colour. It has one statement and one focus per screen, a large calm heading, and a typewriter font only for small labels and numbers. Depth comes from light, not from lines. Motion explains something, and none plays on a device set to reduce motion. Detail comes on click.
 - The map of the companies is a second view and a package of its own.
+
+On 2026-12-14 Q looked at two previews of the start screen, the floors as plain planes with dots in bands. He found them hard to read and asked for a version with a real map of the world, keeping the floors. Claude built it as a private preview, with seats that Claude had placed from memory and nobody had checked. Q found it "much better" and asked how the seats of the companies are found, and those of new companies. Of the three answers Claude gave, he chose the one in which the seats come by themselves from public lists. This changes the spec in the decisions from "The map" to "The size of the page", in "In scope" 8, in "Out of scope" and in criteria 3, 12 and 13.
 
 The screenshots Q collected gave the structure, which the brief says in words. They are not style references. Q attached one of them for the look. It is another company's page, and it is not committed to this public repository.
 
@@ -40,7 +42,7 @@ The work comes in the order of the brief. It has two points where Q looks before
 2. **Three variants of the look.** All three show the same small piece of the page: one floor with its dots and a wire, the panel with a deal selected, and two tiles. Each variant has its own ground, accent colour, fonts of the device and spacing. Claude shows them to Q as screenshots, `docs/design/015-variant-a.png` to `015-variant-c.png`. **Q picks one.** His pick goes into `docs/design.md` as the colours, sizes and spacing that every page uses.
 3. **The start screen** (`index.html`), in the look Q picked and with the real data:
    - **The top:** the name, a large heading of one sentence, the time of the last run, and links to "All filings", "Method" and "Earlier deals".
-   - **The stack**, in the centre: the seven floors as planes seen from above at an angle. Each company is a dot on its floor, and each deal that names two companies and who pays is a wire between their dots. A click on a floor lifts it out and lights its dots. A click on a company lights only its wires. A click on a wire selects its deal.
+   - **The stack**, in the centre: the seven floors as maps of the world, seen from the front at an angle and stacked with space between them. Each company is a dot at its seat on its floor (8), or under "No seat yet" beside its floor, and each deal that names two companies and who pays is a wire between their dots. A click on a floor lifts it out and lights its dots. A click on a company lights only its wires. A click on a wire selects its deal.
    - **The panel**, on the right. It always shows what is selected:
      - Nothing selected: the stack in numbers, with one bar of dots per floor, one dot per company.
      - A floor: its companies, and its deals to and from each other floor as bars of dots, one dot per deal.
@@ -57,13 +59,19 @@ The work comes in the order of the brief. It has two points where Q looks before
    - It follows every link between pages and every link to a panel.
    - The new programs get tests.
 7. **A results document**, `docs/design.md`, updated: the look Q picked, as colours, sizes and spacing; what was built; the rule of the floors in short; and screenshots of the start screen and of "All filings" on a computer and a phone.
+8. **The seats** (added on 2026-12-14). A written rule, `docs/seats.md`, says where a company's seat comes from, which lists turn it into a point on the map, and what a seat is not. A table `company_seats` in the database holds each company's key, the city, the state or country, the postcode, who gave the seat ("SEC" or "Claude") and, for Claude, one sentence why. Its copy is `data/company_seats.csv`. It holds no street and no phone number.
+   - For each key with the SEC's number, a program `deals/seats.py` fetches the business address from the SEC's JSON service, one request per company.
+   - For each key without, Claude gives the seat by hand, with one sentence why, as for the floors.
+   - Three public lists turn a seat into a point, committed in `page/geo/` in a reduced form, with the program that reduces them: the Census Bureau's list of ZIP areas for the United States, the populated places of Natural Earth for the rest of the world, and the land of Natural Earth for the map itself.
+   - The daily run fetches the address of each new company with the SEC's number. A company whose seat no list places stands under "No seat yet" beside its floor, until Claude names a place of the lists for it.
 
 ## Out of scope
 
-- The map, and the switch between stack and map: a package of its own after this one ("Decisions needed")
+- A switch between the stack and a flat map: since 2026-12-14 each floor of the stack is the map ("Decisions needed", "The map")
+- Where the money of a deal lands, such as the place of a data centre: a seat is the address of a company's head office
 - A picture one can turn, and any library for 3D
 - A search field
-- Any change to the data, the labels, the fields, the deals, the company names or the rule of what counts as an AI deal
+- Any change to the data, the labels, the fields, the deals, the company names or the rule of what counts as an AI deal. The table `company_seats` is new (In scope 8); no table that exists changes
 - Fonts, images or anything else fetched from another server
 - A judgment of the deals, such as a sentence about money going in a circle
 - Placing companies by the model or by the SEC's industry codes
@@ -74,7 +82,7 @@ The work comes in the order of the brief. It has two points where Q looks before
 
 1. `docs/floors.md` names the seven floors, what puts a company on each, and what decides for a company that fits two. Every key of the table `companies` has a row in `company_floors`, with a floor of the rule and one sentence why.
 2. `docs/design/` holds the three variants as screenshots, and `docs/design.md` names the one Q picked, with its colours, sizes and spacing. Every colour in the style sheet of the site is one of these colours. Text and its ground differ in contrast by at least 4.5 to 1, and large text by at least 3 to 1 (the level AA of the Web Content Accessibility Guidelines). `page.check` computes both.
-3. In the stack, each company with a key stands as one dot on the floor of its row in `company_floors`, or under "Not placed yet". Each deal that names two companies and who pays stands as one wire between their dots. No other wire is drawn.
+3. In the stack, each company with a key stands as one dot on the floor of its row in `company_floors`, or under "Not placed yet". On its floor it stands near the point of its seat, or under "No seat yet" beside the floor when no list places its seat. Each deal that names two companies and who pays stands as one wire between their dots. No other wire is drawn.
 4. Every floor, company and deal in the stack has a panel, and every deal of the tiles has one too. Every number in a panel and on a tile can be recomputed from the tables, and `page.check` recomputes each one.
 5. The panel of a deal of a filing shows each field with its quote and links every filing of the deal to the SEC. It shows only fields and quotes that the table of every filing shows for the same filing, so no page shows anything about a person that the page of package 013 does not. The panel of a deal of a list links to the list and to the deal's row on "Earlier deals".
 6. Every floor, dot, wire and tile is a link to its panel on the same page, and without a script that link shows the panel. Every link from one page of the site to another, or to a panel, leads to something that exists.
@@ -83,7 +91,8 @@ The work comes in the order of the brief. It has two points where Q looks before
 9. Nothing that the page of package 013 shows is lost. Every filing with its label, quote and link stands on "All filings", and every measurement stands on "Method".
 10. On a screen 390 pixels wide, nothing on the start page or on "All filings" is cut off, no text overlaps, and the page does not scroll sideways. Claude takes screenshots at 1440 and at 390 pixels and puts them into `docs/design.md`. Q looked at the start screen on the branch before the other pages were built, and he looks at the published page after the merge.
 11. A test fails while a committed page differs from what the build writes from the copy in `data/`. A daily run that changes no data changes no page.
-12. The package costs no dollars for the model and sends no request to the SEC. `python -m page.check`, `python -m database.check` and `python -m daily.check` end no line in "FAILED".
+12. The package costs no dollars for the model. It sends requests to the SEC only for the seats: one to `data.sec.gov` per company with the SEC's number, at most 120 in the package and at most 20 in a daily run, under the rules of `CLAUDE.md`, "Talking to the SEC". `python -m page.check`, `python -m database.check` and `python -m daily.check` end no line in "FAILED". (Until 2026-12-14 this criterion said that the package sends no request to the SEC.)
+13. `docs/seats.md` says where a seat comes from and what it is not. Every key of the table `companies` with the SEC's number has a row in `company_seats` that says "SEC" and holds the city, the state or country and the postcode of its business address as the SEC's JSON service gives them. Every other row says "Claude" and has one sentence why. No row holds a street or a phone number. The point of each seat is computed from the files in `page/geo/` by the rule in `docs/seats.md`, and the panel of each company names its seat and where it comes from, or says that it has none yet.
 
 ## How to check
 
@@ -96,12 +105,15 @@ Claude runs these and shows the output. Q looks at the screenshots of the varian
 | 2 | The screenshots `docs/design/015-variant-a.png` to `015-variant-c.png` and the section on the look in `docs/design.md` | Three variants, and Q's pick with its colours, sizes and spacing |
 | 10 | The screenshots in `docs/design.md` | The start screen with nothing, a floor, a company and a deal selected, and "All filings", on a computer and a phone |
 | 12 | `.venv/bin/python -m daily.check` | No line ends in "FAILED" |
+| 12, 13 | `.venv/bin/python -m page.check`, `.venv/bin/pytest` and the table `sec_requests` | The lines on the seats "ok"; the requests of `deals.seats` at least one second apart |
 
 ## Decisions needed
 
 Each decision holds the recommended choice already. One "yes" approves them all.
 
 No new dependency, service or tool. The table `company_floors` is a new table in the database of package 014. The screenshots use the browser that is in the cloud environment already. The script is a file of our own, not a library.
+
+Added on 2026-12-14: two new sources of data, the Census Bureau's list of ZIP areas and Natural Earth, both in the public domain, each read once and committed ("From a place to a point on the map"). The table `company_seats` is new. Reading the Census list needed the host `www2.census.gov` in the cloud environment, which Q allowed on 2026-12-14.
 
 ### A script on the start page
 
@@ -121,7 +133,7 @@ For the pages of this package, criterion 7 of this spec takes their place. Specs
 
 ### How the stack is drawn
 
-**Recommended:** an isometric picture in SVG, at a fixed angle, which the Python build draws as the map of 013 is drawn now. There is no dependency, every line can be reviewed, and `page.check` can count the dots and wires in it.
+**Recommended**, changed on 2026-12-14: each floor is a map of the world, drawn in SVG as a sheet seen from the front at a fixed angle, the sheets stacked with space between them. The Python build draws it as the map of 013 is drawn now. There is no dependency, every line can be reviewed, and `page.check` can count the dots and wires in it. Until 2026-12-14 this row recommended plain planes without a map, in isometric view.
 
 **Alternative:** real 3D with a library such as three.js, committed as a file. The picture can then be turned, but it is a dependency (`CLAUDE.md`, "How we work", rule 6: "Ask before adding a dependency, a service or a tool") with far more code than Q can review.
 
@@ -220,11 +232,56 @@ The dollars stand in the panel, not in the width of the wire. A wire stands for 
 
 ### The map
 
-**Recommended:** a package of its own after this one, with the switch between stack and map. This package draws no map and shows no switch. The map needs a step of its own that finds each company's seat. The SEC's JSON service has the business address for the 98 keys with the SEC's number, and the other 64 need another source. A company's seat is also not where the money lands, since the data centres stand elsewhere, and the page has to say so.
+Changed on 2026-12-14. Until then this row recommended a package of its own after this one, with a switch between stack and map, and Q approved that on 2026-12-13.
 
-**This puts off a wish of Q's:** on 2026-12-13 Q named a globe or a world map that shows where the companies come from as his own idea for this round.
+**Recommended:** the map in this package, as the floors of the stack. Each of the seven floors is a map of the world, and each company stands at its seat on its floor ("How the stack is drawn"). There is no switch, because the stack is the map.
 
-**Alternative:** the map in this package, as the second view next to the stack.
+**This goes against a plan Q approved:** this row recommended the map as a package of its own on 2026-12-13, and Q said yes. It follows his wish of 2026-12-14 for a real world map with the floors, and the cut of the packages of 2026-12-12, which had "Map and design" as one package (`docs/roadmap.md`, "How the packages are cut").
+
+**Alternative:** this package ends without a map, and the map with the seats becomes package 016.
+
+### Where a company's seat comes from
+
+**Recommended:**
+
+- For the 98 keys with the SEC's number: the business address from the SEC's JSON service, `https://data.sec.gov/submissions/CIK##########.json`, one request per company, through the project's client for the SEC: at most one request a second, every request in the table `sec_requests`, the cache, and the rule for a refusal. The table keeps the city, the state or country and the postcode, and no street and no phone number. Claude does not overrule the SEC's address.
+- For the 64 keys without it, such as OpenAI, funds and foreign firms: Claude gives the seat by hand, with one sentence why, as for the floors.
+
+**This goes against two rules of this spec as Q approved it:** criterion 12 said "sends no request to the SEC"; the package now sends about 98, once. "Out of scope" said "Any change to the data"; a table is added, and no table that exists changes.
+
+**Alternative:** Claude gives all 162 seats by hand, and the package sends no request to the SEC.
+
+### From a place to a point on the map
+
+**Recommended:**
+
+- In the United States, the postcode becomes the inner point of its ZIP area, from the Census Bureau's Gazetteer file of ZIP Code Tabulation Areas (2024, about 33,800 areas, in the public domain). A postcode that is no ZIP area, such as one of a post office box, takes the mean of the areas with the same first three digits.
+- Elsewhere, the city and the country become a place of the populated places of Natural Earth (version 5.1.2, 7,342 places, in the public domain).
+- The land of the map comes from Natural Earth too, in its coarsest scale, instead of the copy in the npm package world-atlas that the preview used.
+- Reduced copies of the three lists are committed in `page/geo/`, with the program that reduces them. The page loads nothing from another address.
+- A seat that no list places stands under "No seat yet" beside its floor, until Claude names a place of the lists for it, with one sentence why.
+
+**New sources of data** (`CLAUDE.md`, "How we work", rule 6: "Ask before adding a dependency, a service or a tool"): this row is the question. Reading the Census list once needs the host `www2.census.gov` in the cloud environment. The daily run on GitHub needs no host for it.
+
+**Alternative:** Natural Earth alone. Of the 64 places of the preview, 18 are not among its places, such as Redmond, Menlo Park, Mountain View, Sunnyvale, Palo Alto and Armonk, so about one new company of the United States in four would wait for Claude.
+
+### New companies in the daily run
+
+**Recommended:** after the step that puts the rows into deals, the run fetches the business address of each company with the SEC's number that has no seat yet: at most 20 requests a run, and none after a refusal in the same run. A new company without the SEC's number stands under "No seat yet" until Claude gives its seat, as it stands under "Not placed yet" until Claude places it.
+
+**Alternative:** no new step in the daily run. Claude fetches the seats when he places the floors.
+
+### What the page says about a seat
+
+**Recommended:** the panel of a company names its seat and where it comes from: "from the SEC's record of its business address", or "placed by Claude" with the sentence why. The overview says that a seat is the address of a company's head office, not the place where the money of a deal lands: data centres stand elsewhere.
+
+**Alternative:** the place alone, without where it comes from.
+
+### The size of the page
+
+**Recommended:** rule 7 of `page.check` stays ("nothing fetched", which refuses the SVG tag `use`, decided in spec 013). Each floor therefore carries its own drawing of the land. The start page grows from 551 to about 793 kilobytes, and from 69 to about 135 kilobytes in the compressed form in which GitHub Pages sends it.
+
+**Alternative:** rule 7 allows `<use href="#…">` for a part of the same page, and the land is drawn once. The page is smaller, but a rule of spec 013 changes.
 
 ### Other decisions
 
@@ -246,6 +303,9 @@ None.
 - **Floor:** one layer of the AI stack, such as "Cloud & computing". Each company stands on one floor, and a deal between two companies is a wire between their dots.
 - **Panel:** the part of the explorer on the right that always shows what is selected: the stack, a floor, a company or a deal. The four states take the place of the four levels of the draft.
 - **Isometric:** a way of drawing in space at a fixed angle, in which lines of the same length stay the same length. The picture looks three-dimensional and can still be drawn as SVG.
+- **Seat:** the city of a company's head office, as the SEC's record of its business address gives it, or as Claude gives it for a company without the SEC's number.
+- **ZIP Code Tabulation Area:** the area of a US postcode as the Census Bureau draws it. Its inner point stands for the postcode on the map.
+- **Natural Earth:** a public collection of maps of the world, in the public domain, made by volunteers and kept on GitHub.
 - **Content Security Policy:** a line in a page that tells the browser from where it may load scripts, styles and pictures and where it may connect. The browser refuses everything else, even if a script asks for it.
 - **The address of a selection:** the part of a page's address after `#`. A link to `#cik-1018724` opens that company's panel. The style sheet can show a part of the page when the address names it, without a script.
 - **Reduce motion:** a setting of phones and computers for people whom moving pictures bother. A style sheet can ask for it and then move nothing.
