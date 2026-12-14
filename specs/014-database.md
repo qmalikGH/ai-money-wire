@@ -1,6 +1,6 @@
 # 014 Database
 
-Status: approved by Q on 2026-12-13
+Status: done, criterion 2 checked in the database and not with a request: the role `anon` of the publishable key sees no row of any table, but no request with the publishable key was sent, because the network of a cloud session puts its secret key into every request to the database
 
 ## Goal
 

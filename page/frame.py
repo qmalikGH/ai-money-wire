@@ -29,8 +29,12 @@ SOURCES_RESULTS = f"{REPOSITORY}/blob/main/docs/sources.md"
 DEALS_RESULTS = f"{REPOSITORY}/blob/main/docs/deals.md"
 
 # The pages of the site. The workflow writes the page of the legal notice when
-# it publishes the site, because the legal notice is kept as a secret.
+# it publishes the site, because the legal notice is kept as a secret. The
+# start page is the report that Q asked for on 2026-12-14 (page/dashboard.py).
+# The page of all filings, with the map, the counts and the method of package
+# 013, was the start page until then.
 HOME_PAGE = "index.html"
+FILINGS_PAGE = "filings.html"
 PRIVACY_PAGE = "privacy.html"
 # The deals from before the main page starts, from public lists (spec 010)
 EARLIER_PAGE = "earlier.html"
@@ -216,7 +220,7 @@ def link(address: str, text: str) -> str:
     return f'<a href="{escape(address)}">{escape(text)}</a>'
 
 
-# The sections of the main page that the header links to, by their ids
+# The sections of the page of all filings that the header links to, by their ids
 SECTIONS = [
     ("map", "Map"),
     ("deals", "Deals"),
@@ -228,8 +232,9 @@ SECTIONS = [
 def header_part(page: str = "", updated: str = "") -> list[str]:
     """The top of every page: the name, the links to the sections, the last update.
 
-    On the main page "page" is "", so its links stay on the page. Elsewhere
-    they lead to the sections of the main page.
+    On the page of all filings "page" is "", so its links stay on the page.
+    Elsewhere they lead to the sections of that page. The name leads to the
+    start page.
     """
     links = "".join(
         f'<a href="{escape(page)}#{name}">{escape(text)}</a>' for name, text in SECTIONS
@@ -245,8 +250,8 @@ def header_part(page: str = "", updated: str = "") -> list[str]:
 
 
 def back_part() -> list[str]:
-    """The top of every page but the first, linked to the main page."""
-    return header_part(HOME_PAGE)
+    """The top of the other pages, linked to the sections of all filings."""
+    return header_part(FILINGS_PAGE)
 
 
 def card(lines: list[str], name: str = "", kind: str = "") -> list[str]:

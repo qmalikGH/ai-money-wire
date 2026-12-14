@@ -1,0 +1,163 @@
+key,floor,why,by
+cik-1002047,chips,NetApp sells data storage systems and buys PEAK:AIO.,Claude
+cik-1018724,cloud,"Amazon rents out computing through Amazon Web Services in its deals, and also buys chips and invests in Anthropic and OpenAI.",Claude
+cik-1045810,chips,"Nvidia makes AI chips and invests in OpenAI, xAI and others with the money of that business.",Claude
+cik-1048695,models,"F5 sells software and devices that deliver and protect applications, and buys Zenity, a maker of security software for AI agents.",Claude
+cik-1065521,money,"SoftBank Group, an investment holding company, invests in OpenAI and SB Energy and finances Stargate with OpenAI.",Claude
+cik-1071321,data-centres,"Turkcell, through TDC Veri Hizmetleri, builds three hyperscale data centres, for which the Turkish state gives incentives.",Claude
+cik-107140,outside,"John Wiley & Sons is a publisher that licenses its content to train AI models, and publishing is its business.",Claude
+cik-1083301,data-centres,TeraWulf leases data centre capacity to Anthropic.,Claude
+cik-1086222,cloud,Akamai sells cloud services to Anthropic.,Claude
+cik-1089113,money,"HSBC, a bank, underwrites bonds of Oracle.",Claude
+cik-1144879,data-centres,Applied Digital builds data centres and leases them to a hyperscaler and other AI developers.,Claude
+cik-1159508,money,"Deutsche Bank, a bank, underwrites bonds of Oracle and sells its shares.",Claude
+cik-1167419,data-centres,Riot Platforms leases data centre capacity to Anthropic.,Claude
+cik-1181412,cloud,"SpaceX rents out computing to Anthropic, Google and Reflection AI, and leases GPU equipment from Apollo for it.",Claude
+cik-12927,outside,Boeing builds aircraft and sells Wisk Aero to Archer Aviation.,Claude
+cik-1326801,models,"Meta builds AI models and apps, which bring it most of its revenue, buys computing from CoreWeave and Oracle, and owns a data centre in a joint venture.",Claude
+cik-1341439,cloud,"Oracle rents out computing to OpenAI, Meta and other AI developers.",Claude
+cik-1375365,chips,Super Micro Computer sells AI servers to AI developers.,Claude
+cik-1378140,power,"Ocean Power Technologies assesses offshore data centres powered by wave, wind and solar energy for Stratum.",Claude
+cik-1393818,money,"Blackstone, an asset manager, lends to CoreWeave, invests in a Stargate data centre and backs a guarantee for AI infrastructure.",Claude
+cik-1396536,data-centres,Duos Technologies leases data centre capacity to Axe Compute.,Claude
+cik-1404912,money,"KKR, an asset manager, backs a guarantee for AI infrastructure.",Claude
+cik-1441816,models,MongoDB sells database software and buys Firebolt.,Claude
+cik-1446159,cloud,Axe Compute leases capacity in data centres of Duos Technologies to place computing there.,Claude
+cik-1477720,models,Asana sells software for work management and buys computing from Amazon Web Services to run it.,Claude
+cik-1513845,cloud,Nebius rents out computing to Microsoft.,Claude
+cik-1549084,cloud,ChronoScale provides GPU cloud services to Together AI.,Claude
+cik-1571996,chips,Dell sells AI servers to IREN and other AI developers.,Claude
+cik-1581760,models,Life360 sells an app for families and buys computing from Amazon Web Services to run it.,Claude
+cik-1603993,models,"AIOS Tech buys SmartCore, which develops a platform that brings large AI models together.",Claude
+cik-1640147,models,Snowflake sells a data platform as software and commits $390 million to an AI service provider for its AI products.,Claude
+cik-1652044,cloud,Alphabet rents out computing through Google Cloud to Anthropic and buys computing from SpaceX.,Claude
+cik-1665300,models,"Phunware sells software, here an AI concierge for a resort in Hawaii.",Claude
+cik-1668438,outside,"Integrated Media Technology forms a joint venture for low-carbon solutions at airports, seaports and logistics sites.",Claude
+cik-1697818,money,Amber International provides financial services and explores AI agents for institutional finance with HashKey Capital.,Claude
+cik-1720424,cloud,HIVE Digital Technologies rents out computing to Cohere and an enterprise customer.,Claude
+cik-1725123,cloud,Cango rents out GPU servers as bare-metal hosting.,Claude
+cik-1730168,chips,Broadcom sells chips to Anthropic.,Claude
+cik-1741489,outside,Elvictor Group recruits seafarers and sells shares to Quick Capital to launch an AI platform for that.,Claude
+cik-1769628,cloud,"CoreWeave rents out computing to Meta, OpenAI, Jane Street and other AI developers.",Claude
+cik-1782265,models,Gix Internet forms a joint venture to sell deliverz.ai's AI software for logistics.,Claude
+cik-1784970,models,"Next Technology Holding sells shares to fund, among others, research on AI; the data show no other business of it.",Claude
+cik-1807794,chips,Credo makes chips for electrical and optical connections in AI infrastructure and buys DustPhotonics.,Claude
+cik-1816431,outside,Quantum-Si makes instruments that sequence proteins and buys proteins from Absea.,Claude
+cik-1821468,models,17 Education & Technology sells software for education and works with Tencent Cloud on applications and cloud services.,Claude
+cik-1823945,money,"Blue Owl Capital, an asset manager, finances the Hyperion data centre in a joint venture with Meta.",Claude
+cik-1824502,outside,Archer Aviation builds electric air taxis and buys Wisk Aero from Boeing.,Claude
+cik-1829794,power,Empery Digital invests in a company that buys a property with Hunt Properties; the data show no other business of it.,Claude
+cik-1836833,outside,"Planet Labs sells satellite images, capacity and analytics to a defence customer, and satellites have no floor of the stack.",Claude
+cik-1839341,data-centres,Core Scientific leases data centre capacity to AMD.,Claude
+cik-1851003,models,Zeta Global sells marketing software and buys Tealium.,Claude
+cik-1854368,data-centres,Digi Power X leases data centre capacity to Cerebras.,Claude
+cik-1854445,models,Brightline Interactive sells its SpatialCore software platform and services to Metron.,Claude
+cik-1858681,money,"Apollo Global Management, an asset manager, buys GPU equipment to lease it to SpaceX and invests in Nscale, which is lending and investing.",Claude
+cik-1859392,data-centres,Galaxy Digital leases data centre capacity to CoreWeave.,Claude
+cik-1865506,power,Zeo Energy plans about 280 MW of solar generation and storage with Creekstone Energy.,Claude
+cik-1874252,models,Quantum Cyber's subsidiary Quantum Drones pays LightShift to bring applications of its control software for many agents to market.,Claude
+cik-1878848,cloud,"IREN rents out computing to Microsoft, Nvidia and other AI developers and buys servers from Dell for it.",Claude
+cik-1879403,cloud,"Stratum Holdings leases NVIDIA B300 GPUs to customers, and its remaining operations are GPU and AI infrastructure.",Claude
+cik-1880661,money,"TPG, an investment firm, takes part in an equity round of OpenAI.",Claude
+cik-1894525,models,"Apimeds Pharmaceuticals sells Digital Prizm the building and running of a software platform, which is its business in the deal.",Claude
+cik-1899123,data-centres,Bitdeer leases data centre capacity to Volta Infra.,Claude
+cik-1902733,models,"nCino sells banking software with AI, here to Rabobank.",Claude
+cik-1923891,power,Nano Nuclear Energy develops nuclear power and receives an equity investment from Tillman Digital Gateway.,Claude
+cik-1930510,outside,"VCI Global brings clients to GeoX Intelligence for a share of the revenue, as a consultant, and consulting has no floor of the stack.",Claude
+cik-1937926,money,"Brookfield Asset Management, an asset manager, backs a guarantee for AI infrastructure.",Claude
+cik-1947861,data-centres,Nature's Miracle Holding invests in the project company of a 10 MW AI data centre in Alberta; the data show no other business of it.,Claude
+cik-1951222,chips,SEALSQ makes chips for security and buys satellite capacity from WISeSat.Space.,Claude
+cik-1956166,models,PMA Graphene Technology buys a maker of AI models and cloud platforms for safety monitoring; the data show no other business of it.,Claude
+cik-1960847,models,Toppoint Holdings buys the developer of an AI operating system for businesses; the data show no other business of it.,Claude
+cik-19617,money,"JPMorgan Chase, a bank, lends to CoreWeave and Vantage Data Centers and underwrites bonds of Oracle.",Claude
+cik-1964789,data-centres,Hut 8 builds an AI data centre and leases it to a developer of frontier AI models.,Claude
+cik-1976663,models,"Nexscient collects and labels video to train a customer's AI model, a service to those who build models.",Claude
+cik-1984060,power,"Atlas Energy Solutions, an energy company, has a contract to build for a frontier AI lab, and the list does not say what.",Claude
+cik-2012383,money,"BlackRock, an asset manager, backs a guarantee for AI infrastructure and, through GIP, buys Aligned Data Centers.",Claude
+cik-2030763,models,DataMeds AI licenses an AI platform for care management from REBOOT Health AI for its own software.,Claude
+cik-2031750,money,"Ares Core Infrastructure Fund is a fund that makes loans, among others to data centres, and borrows from BNP Paribas for them.",Claude
+cik-2034520,models,GIBO makes AI animation and buys a set of equipment from Chinese Top Asset Management.,Claude
+cik-2098707,power,"Burtech Acquisition Corp II is formed to buy a company and, with Lia Invest, is to become a gas-to-power platform for AI data centres.",Claude
+cik-2109869,cloud,Exascale Labs contracts data centre capacity at three sites to place its servers there.,Claude
+cik-2110365,cloud,Nscale rents out computing to Anthropic and raises equity for it.,Claude
+cik-2130357,models,"Anthropic builds AI models and buys computing, chips and data centre capacity to train and run them.",Claude
+cik-2133037,data-centres,"SB Energy leases data centre capacity to OpenAI and SoftBank, which is what it sells in its deal.",Claude
+cik-2145470,outside,DS Smith makes packaging and signs agreements on its separation with International Paper.,Claude
+cik-2488,chips,"AMD sells chips to Anthropic, invests in it and leases data centre capacity from Core Scientific.",Claude
+cik-51143,cloud,"IBM sells cloud services to Together AI, which is its business in the deal.",Claude
+cik-51434,outside,International Paper makes paper and packaging and signs agreements with DS Smith.,Claude
+cik-64463,data-centres,Soluna builds data centres in Texas and runs them in joint ventures with Spring Lane Capital and Applied Digital.,Claude
+cik-67088,money,"MUFG, a bank, lends to CoreWeave and Vantage Data Centers.",Claude
+cik-70858,money,"Bank of America, a bank, underwrites bonds of Oracle and sells its shares.",Claude
+cik-783325,power,"WEC Energy Group, a utility, lets Oracle take a part of a power purchase agreement.",Claude
+cik-789019,cloud,"Microsoft rents out computing to Anthropic, buys computing from IREN and Nebius, and invests in OpenAI and Anthropic.",Claude
+cik-804328,chips,Qualcomm sells chips to Amazon.,Claude
+cik-831001,money,"Citigroup, a bank, underwrites bonds of Oracle and sells its shares.",Claude
+cik-858877,chips,Cisco makes networking equipment and invests in xAI with the money of that business.,Claude
+cik-886982,money,"Goldman Sachs, a bank, lends to CoreWeave, underwrites bonds of Oracle and backs a guarantee for AI infrastructure.",Claude
+cik-895421,money,"Morgan Stanley, a bank, lends to CoreWeave and places the bonds of Meta's Hyperion data centre.",Claude
+cik-932787,chips,STMicroelectronics makes chips and buys PICadvanced for optical connections in AI data centres.,Claude
+name-absea-biotechnology,outside,"Absea Biotechnology sells recombinant human proteins to Quantum-Si, and biotechnology has no floor of the stack.",Claude
+name-adic,money,"ADIC, an investor of Abu Dhabi, takes part in an equity round of Nscale.",Claude
+name-ai-infrastructure-partnership,money,The AI Infrastructure Partnership is a group of investors that buys Aligned Data Centers.,Claude
+name-aligned-data-centers,data-centres,"Aligned Data Centers builds and runs data centres, and a group of investors buys it.",Claude
+name-andreessen-horowitz,money,"Andreessen Horowitz, a venture capital firm, co-leads an equity round of OpenAI.",Claude
+name-atreides-management,money,"Atreides Management, an investment firm, co-leads an equity round of Crusoe.",Claude
+name-bitrock-ltd,data-centres,"BitRock develops a 10 MW AI data centre in Alberta, into whose project company Nature's Miracle invests.",Claude
+name-bnp-paribas,money,"BNP Paribas, a bank, raises the loan facility of Ares Core Infrastructure Fund.",Claude
+name-cerebras,chips,Cerebras makes AI chips and leases data centre capacity from Digi Power X.,Claude
+name-chinese-top-asset-management-holdings-limited,chips,"Chinese Top Asset Management sells GIBO a set of equipment for $51.8 million, which is its business in the deal.",Claude
+name-citadel,money,"Citadel, an investment firm, takes part in an equity round of Nscale.",Claude
+name-coatue,money,"Coatue, an investment firm, co-leads an equity round of Anthropic.",Claude
+name-cohere,models,Cohere builds AI models and buys computing from HIVE Digital Technologies to run them.,Claude
+name-creekstone-energy,power,Creekstone Energy plans about 280 MW of solar generation and storage with Zeo Energy.,Claude
+name-crusoe,data-centres,Crusoe builds data centres for AI and raises equity from investors for them.,Claude
+name-d-e-shaw,money,"D. E. Shaw, an investment firm, takes part in equity rounds of OpenAI and Anthropic.",Claude
+name-digital-prizm-pte-ltd,models,Digital Prizm orders a software platform from Apimeds Pharmaceuticals; the data show no other business of it.,Claude
+name-dragoneer,money,"Dragoneer, an investment firm, takes part in an equity round of Anthropic.",Claude
+name-dustphotonics-ltd,chips,"DustPhotonics develops silicon photonics chips for optical transceivers, and Credo buys it.",Claude
+name-easton-global-holdings-limited,money,"Easton Global Holdings sells Toppoint the holding company of an AI software developer, which it owned as an investment.",Claude
+name-fidelity,money,"Fidelity, an asset manager, takes part in an equity round of xAI.",Claude
+name-firebolt,models,"Firebolt builds an analytics engine for applications and AI agents, and MongoDB buys it.",Claude
+name-founders-fund,money,"Founders Fund, a venture capital firm, takes part in an equity round of Anthropic.",Claude
+name-geox-intelligence-pte-ltd,models,"GeoX Intelligence sells services to clients that VCI Global brings it; the data show no other business of it, and its deal was read as an AI deal.",Claude
+name-gic,money,"GIC, Singapore's sovereign wealth fund, co-leads an equity round of Anthropic.",Claude
+name-hashkey-capital,money,"HashKey Capital, an asset manager, explores AI agents for institutional finance with Amber International.",Claude
+name-hunt-properties-inc,power,"Hunt Properties, a property company, buys a property with Empery Digital, and property stands with land.",Claude
+name-iconiq,money,"ICONIQ, an investment firm, takes part in an equity round of Anthropic.",Claude
+name-jane-street,money,"Jane Street, a trading firm, invests in CoreWeave and buys computing from it, which it pays for from its trading.",Claude
+name-lambda,cloud,Lambda rents out computing to Anthropic.,Claude
+name-lanchuang-holdings-limited,money,Lanchuang Holdings is a shareholder that sells Lanchuang Technology to PMA Graphene Technology.,Claude
+name-lia-invest-llc,power,Lia Invest is sold to Burtech Acquisition Corp II to form a gas-to-power platform for AI data centres.,Claude
+name-macquarie-asset-management,money,"Macquarie Asset Management, an asset manager, sells Aligned Data Centers, which it owned as an investment.",Claude
+name-metron-inc,models,"Metron builds the AirCue model, which Brightline Interactive connects to its software platform.",Claude
+name-mgx,money,"MGX, an investment company of Abu Dhabi, invests in OpenAI, Anthropic, Aligned Data Centers and Stargate.",Claude
+name-ministry-of-industry-and-technology-of-the-republic-of-t-rkiye,outside,"The Ministry of Industry and Technology of Türkiye gives Turkcell incentives for its data centres, and a state has no floor of the stack.",Claude
+name-mubadala-capital,money,"Mubadala Capital, an investment firm, co-leads an equity round of Crusoe.",Claude
+name-openai,models,"OpenAI builds AI models and buys computing, chips and data centre capacity to train and run them.",Claude
+name-peak-aio,models,"PEAK:AIO makes file systems for fast data storage, which is software, and NetApp buys it.",Claude
+name-picadvanced,chips,"PICadvanced is a photonics specialist, and STMicroelectronics buys it.",Claude
+name-pimco,money,"PIMCO, an asset manager, buys bonds of a Stargate data centre and of Meta's Hyperion data centre.",Claude
+name-project-lightshift-inc,models,"Project LightShift makes a control platform for many agents, software for which Quantum Drones pays a royalty.",Claude
+name-qatar-investment-authority,money,"The Qatar Investment Authority, a sovereign wealth fund, takes part in an equity round of xAI.",Claude
+name-quick-capital-llc,money,"Quick Capital, an investor, commits to buy up to $5 million of shares of Elvictor Group.",Claude
+name-rabobank-netherlands,money,"Rabobank, a Dutch bank, becomes a customer of nCino's banking software.",Claude
+name-reboot-health-ai-inc,models,REBOOT Health AI licenses its AI platform for care management to DataMeds AI.,Claude
+name-reflection-ai,models,Reflection AI builds AI models and buys computing from SpaceX to train them.,Claude
+name-related-digital,data-centres,Related Digital develops a Stargate data centre in Saline Township and invests in it.,Claude
+name-rks-aviation-and-shipping-fzco,outside,RKS Aviation and Shipping works in aviation and shipping and forms a joint venture with Integrated Media Technology.,Claude
+name-sharon-ai,cloud,Sharon AI rents out computing to a global AI platform.,Claude
+name-smartcore-holdings-limited,models,"SmartCore develops a platform that brings large AI models together, and AIOS Tech buys it.",Claude
+name-spring-lane-capital,money,"Spring Lane Capital, an investor, restructures its partnership with Soluna at two data centres in Texas.",Claude
+name-starmet-ventures-inc,money,"Starmet Ventures finances the operating budget of a joint venture with Gix Internet, as an investor.",Claude
+name-t-rowe-price,money,"T. Rowe Price, an asset manager, takes part in an equity round of OpenAI.",Claude
+name-tealium-inc,models,"Tealium sells software for customer data, and Zeta Global buys it.",Claude
+name-tencent,cloud,Tencent Cloud works with 17 Education & Technology on applications and cloud services.,Claude
+name-third-point,money,"Third Point, an investment firm, leads an equity round of Nscale.",Claude
+name-tillman-digital-gateway,data-centres,Tillman Digital Gateway develops data centres of several gigawatts and invests in Nano Nuclear Energy for them.,Claude
+name-together-ai,cloud,Together AI runs a cloud for AI models and buys GPU computing from ChronoScale and IBM for it.,Claude
+name-valor-equity-partners,money,"Valor Equity Partners, an investment firm, leads equity rounds of Crusoe and xAI and arranges a loan for xAI.",Claude
+name-vantage-data-centers,data-centres,"Vantage Data Centers builds data centres, financed by JPMorgan and MUFG.",Claude
+name-volta-infra,cloud,Volta Infra rents out computing to Anthropic and leases data centre capacity from Bitdeer for it.,Claude
+name-wisesat-space-ag,outside,"WISeSat.Space sells satellite capacity to SEALSQ, and satellites have no floor of the stack.",Claude
+name-xai,models,xAI builds AI models and raises equity and loans for them.,Claude

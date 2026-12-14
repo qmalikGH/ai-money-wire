@@ -144,11 +144,11 @@ def status_pill(status: str) -> str:
     return f'<span class="pill {kind}">{escape(status)}</span>'
 
 
-def newest_deals(facts: list[dict]) -> list[dict]:
+def newest_deals(facts: list[dict], count: int = NEWEST_SHOWN) -> list[dict]:
     """The deals whose first filing is newest. Among those of one day, by deal."""
     ordered = sorted(facts, key=lambda fact: fact["deal"])
     ordered.sort(key=lambda fact: fact["day"], reverse=True)
-    return ordered[:NEWEST_SHOWN]
+    return ordered[:count]
 
 
 def newest_part(facts: list[dict]) -> list[str]:

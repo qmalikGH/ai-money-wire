@@ -19,7 +19,7 @@ def privacy_page() -> str:
         *back_part(),
         '<main class="text">',
         "<h1>Privacy notice</h1>",
-        "<p>As of 2026-12-06.</p>",
+        "<p>As of 2026-12-14.</p>",
         "<h2>Who is responsible</h2>",
         (
             f"<p>The person named in the {link(LEGAL_PAGE, 'legal notice')} "
@@ -29,10 +29,14 @@ def privacy_page() -> str:
         ),
         "<h2>What this site does not do</h2>",
         (
-            "<p>The site sets no cookie, runs no script and has no form. It makes "
-            "your browser load nothing from another address: no font, no picture, "
-            "no counter. The publisher collects no data about visitors and keeps "
-            "no statistics of visits.</p>"
+            "<p>The site sets no cookie and has no form. Its start page runs one "
+            "script, which is part of the site and comes from the same address. "
+            "It draws the charts and the map in your browser from the data in the "
+            "page. It stores nothing in your browser and sends nothing: the page "
+            "tells your browser not to let it connect to any address. The site "
+            "makes your browser load nothing from another address: no font, no "
+            "picture, no counter. The publisher collects no data about visitors "
+            "and keeps no statistics of visits.</p>"
         ),
         "<h2>What GitHub processes</h2>",
         (

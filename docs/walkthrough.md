@@ -83,12 +83,12 @@ These numbers compare the model with Claude, not with a person. That is what Q's
 
 ## 6. Publish
 
-`page/build.py` reads the filings, the answers and Q's labels, and writes one HTML file. Its function `table_rows` picks the answers "yes" and "borderline" whose quote was found, newest day first. The file is committed like every other file, and a test fails when the committed page is not what the build writes.
+`page/build.py` reads the filings, the answers and Q's labels, and writes the page of all filings. Its function `table_rows` picks the answers "yes" and "borderline" whose quote was found, newest day first. The file is committed like every other file, and a test fails when the committed page is not what the build writes.
 
 When a pull request is merged into `main`, the workflow `.github/workflows/page.yml` publishes the folder `page/site` as it is committed. It only adds the legal notice, from a secret. Nothing is built at GitHub, so the page on the web is the file in the repository.
 
 ```
-page/site/index.html
+page/site/filings.html
 <td>Hut 8 Corp.</td><td class="label model">yes</td><td class="label person">yes</td>
 ```
 

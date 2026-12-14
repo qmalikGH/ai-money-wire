@@ -1,0 +1,146 @@
+key,city,region,country,postcode,listed_as,by,why
+cik-1002047,SAN JOSE,CA,CA,95128,,SEC,
+cik-1018724,SEATTLE,WA,WA,98109,,SEC,
+cik-1045810,SANTA CLARA,CA,CA,95051,,SEC,
+cik-1048695,SEATTLE,WA,WA,98104,,SEC,
+cik-1065521,TOKYO,M0,Japan,105-7537,,SEC,
+cik-1071321,ISTANBUL,W8,Turkey,34854,,SEC,
+cik-107140,HOBOKEN,NJ,NJ,07030,,SEC,
+cik-1083301,EASTON,MD,MD,21601,,SEC,
+cik-1086222,CAMBRIDGE,MA,MA,02142,,SEC,
+cik-1089113,LONDON,X0,United Kingdom,E145HQ,,SEC,
+cik-1144879,DALLAS,TX,TX,75219,,SEC,
+cik-1159508,NEW YORK,NY,NY,10019,,SEC,
+cik-1167419,CASTLE ROCK,CO,CO,80104,,SEC,
+cik-1181412,STARBASE,TX,TX,78521,,SEC,
+cik-12927,ARLINGTON,VA,VA,,,SEC,
+cik-1326801,MENLO PARK,CA,CA,94025,,SEC,
+cik-1341439,AUSTIN,TX,TX,78741,,SEC,
+cik-1375365,SAN JOSE,CA,CA,95131,,SEC,
+cik-1378140,MONROE TOWNSHIP,NJ,NJ,08831,,SEC,
+cik-1393818,NEW YORK,NY,NY,10154,,SEC,
+cik-1396536,JACKSONVILLE,FL,FL,32256,,SEC,
+cik-1404912,NEW YORK,NY,NY,10001,,SEC,
+cik-1441816,NEW YORK,NY,NY,10019,,SEC,
+cik-1446159,MIAMI,FL,FL,33131,,SEC,
+cik-1477720,SAN FRANCISCO,CA,CA,94107,,SEC,
+cik-1513845,AMSTERDAM,P7,Netherlands,1076 ER,,SEC,
+cik-1549084,MENLO PARK,CA,CA,94025,,SEC,
+cik-1571996,ROUND ROCK,TX,TX,78682,,SEC,
+cik-1581760,SAN MATEO,CA,CA,94114,,SEC,
+cik-1603993,HUNGHOM,K3,Hong Kong,,Hong Kong,SEC,"Hung Hom, which the SEC writes HUNGHOM, is a part of Kowloon in Hong Kong, which the lists hold as the one place Hong Kong."
+cik-1640147,MENLO PARK,CA,CA,94025,,SEC,
+cik-1652044,MOUNTAIN VIEW,CA,CA,94043,,SEC,
+cik-1665300,AUSTIN,TX,TX,78701,,SEC,
+cik-1668438,ADELAIDE,C3,Australia,5000,,SEC,
+cik-1697818,SINGAPORE,U0,Singapore,,,SEC,
+cik-1720424,VANCOUVER,A1,"British Columbia, Canada",V6E 2M6,,SEC,
+cik-1725123,DALLAS,TX,TX,75204,,SEC,
+cik-1730168,PALO ALTO,CA,CA,94304,,SEC,
+cik-1741489,ATTIKI,J3,Greece,16672,Athens,SEC,"Attiki is the region around Athens, and the lists hold Athens as its place."
+cik-1769628,LIVINGSTON,NJ,NJ,07039,,SEC,
+cik-1782265,HERZELIA,L3,Israel,1467254,Tel Aviv-Yafo,SEC,"Herzliya, which the SEC writes Herzelia, is not among the listed places, and Tel Aviv-Yafo, about 12 kilometres south, is the nearest that is."
+cik-1784970,KASUKABE CITY,M0,Japan,344-0021,Tokyo,SEC,"Kasukabe in Saitama is not among the listed places, and Tokyo, about 35 kilometres south, is the nearest that is."
+cik-1807794,GRAND CAYMAN,E9,Cayman Islands,KY1-1104,George Town,SEC,"Grand Cayman is the island of George Town, the one listed place of the Cayman Islands."
+cik-1816431,BRANFORD,CT,CT,06405,,SEC,
+cik-1821468,BEIJING,F4,China,,,SEC,
+cik-1823945,NEW YORK,NY,NY,10022,,SEC,
+cik-1824502,SAN JOSE,CA,CA,95134,,SEC,
+cik-1829794,PFLUGERVILLE,TX,TX,78660,,SEC,
+cik-1836833,SAN FRANCISCO,CA,CA,94107,,SEC,
+cik-1839341,DOVER,DE,DE,19904,,SEC,
+cik-1851003,NEW YORK,NY,NY,10016,,SEC,
+cik-1854368,TORONTO,A6,"Ontario, Canada",M5C 1T4,,SEC,
+cik-1854445,ASHBURN,VA,VA,,Leesburg,SEC,"The SEC gives no postcode, and Ashburn is not among the listed places, so the seat stands at Leesburg, about 12 kilometres north-west."
+cik-1858681,NEW YORK,NY,NY,10019,,SEC,
+cik-1859392,NEW YORK,NY,NY,10282,,SEC,
+cik-1865506,DALLAS,TX,TX,75225,,SEC,
+cik-1874252,MAINZ,2M,Germany,,,SEC,
+cik-1878848,SYDNEY,C3,Australia,2000,,SEC,
+cik-1879403,CELEBRATION,FL,FL,34747,,SEC,
+cik-1880661,FORT WORTH,TX,TX,76102,,SEC,
+cik-1894525,MATAWAN,NJ,NJ,07747,,SEC,
+cik-1899123,SINGAPORE,U0,Singapore,,,SEC,
+cik-1902733,WILMINGTON,NC,NC,28405,,SEC,
+cik-1923891,NEW YORK,NY,NY,10018,,SEC,
+cik-1930510,KUALA LUMPUR,N8,Malaysia,55188,,SEC,
+cik-1937926,NEW YORK,NY,NY,,,SEC,
+cik-1947861,UPLAND,CA,CA,91786,,SEC,
+cik-1951222,GRAND-LANCY,V8,Switzerland,1212,Geneva,SEC,"Grand-Lancy is a part of Lancy, a town that borders Geneva."
+cik-1956166,KOWLOON,K3,Hong Kong,00000,Hong Kong,SEC,"Kowloon is a part of Hong Kong, which the lists hold as the one place Hong Kong."
+cik-1960847,AUDUBON,PA,PA,19403,,SEC,
+cik-19617,NEW YORK,NY,NY,10017,,SEC,
+cik-1964789,MIAMI,FL,FL,,,SEC,
+cik-1976663,LOS ANGELES,CA,CA,90067,,SEC,
+cik-1984060,AUSTIN,TX,TX,78730,,SEC,
+cik-2012383,NEW YORK,NY,NY,10001,,SEC,
+cik-2030763,TAMPA,FL,FL,33607,,SEC,
+cik-2031750,LOS ANGELES,CA,CA,90067,,SEC,
+cik-2034520,HONG KONG,K3,Hong Kong,999077,,SEC,
+cik-2098707,CORAL GABLES,FL,FL,33156,,SEC,
+cik-2109869,HOUSTON,TX,TX,77024,,SEC,
+cik-2110365,LONDON,X0,United Kingdom,W16 2HX,,SEC,
+cik-2130357,SAN FRANCISCO,CA,CA,94104,,SEC,
+cik-2133037,REDWOOD CITY,CA,CA,94065,,SEC,
+cik-2145470,LONDON,X0,United Kingdom,W2 1DL,,SEC,
+cik-2488,SANTA CLARA,CA,CA,95054,,SEC,
+cik-51143,ARMONK,NY,NY,10504,,SEC,
+cik-51434,MEMPHIS,TN,TN,38197,,SEC,
+cik-64463,ALBANY,NY,NY,12205,,SEC,
+cik-67088,TOKYO,M0,Japan,100-8330,,SEC,
+cik-70858,CHARLOTTE,NC,NC,28255,,SEC,
+cik-783325,MILWAUKEE,WI,WI,53201,,SEC,
+cik-789019,REDMOND,WA,WA,98052-6399,,SEC,
+cik-804328,SAN DIEGO,CA,CA,92121,,SEC,
+cik-831001,NEW YORK,NY,NY,10013,,SEC,
+cik-858877,SAN JOSE,CA,CA,95134-1706,,SEC,
+cik-886982,NEW YORK,NY,NY,10282,,SEC,
+cik-895421,NEW YORK,NY,NY,10036,,SEC,
+cik-932787,SCHIPHOL AIRPORT,P7,Netherlands,1118BH,Amsterdam,SEC,"Schiphol Airport lies about 15 kilometres south-west of Amsterdam, the nearest listed place."
+name-adic,Abu Dhabi,,United Arab Emirates,,,Claude,"ADIC, the Abu Dhabi Investment Council, is an investor of the government of Abu Dhabi."
+name-aligned-data-centers,Plano,TX,United States,75074,,Claude,"Aligned Data Centers has its head office in Plano, a suburb of Dallas, by its public profiles."
+name-andreessen-horowitz,Menlo Park,CA,United States,94025,,Claude,"Andreessen Horowitz has its head office in Menlo Park, California."
+name-atreides-management,Boston,MA,United States,,,Claude,Atreides Management is an investment firm of Boston.
+name-bnp-paribas,Paris,,France,,,Claude,BNP Paribas is a French bank with its head office in Paris.
+name-cerebras,Sunnyvale,CA,United States,94085,,Claude,"Cerebras has its head office in Sunnyvale, California."
+name-citadel,Miami,FL,United States,,,Claude,Citadel moved its head office from Chicago to Miami in 2022.
+name-coatue,New York,NY,United States,,,Claude,Coatue is an investment firm of New York.
+name-cohere,Toronto,,Canada,,,Claude,Cohere has its head office in Toronto.
+name-creekstone-energy,Salt Lake City,UT,United States,,,Claude,"Creekstone Energy has its head office in Salt Lake City, by its own press releases, and builds its data centre campus in Millard County, Utah."
+name-crusoe,Denver,CO,United States,,,Claude,"Crusoe has its head office in Denver, by its public profiles, and an office in San Francisco."
+name-d-e-shaw,New York,NY,United States,,,Claude,D. E. Shaw is an investment firm of New York.
+name-digital-prizm-pte-ltd,Singapore,,Singapore,,,Claude,The filing calls Digital Prizm a Singapore-based company.
+name-dragoneer,San Francisco,CA,United States,,,Claude,Dragoneer is an investment firm of San Francisco.
+name-dustphotonics-ltd,Modiin,,Israel,,Ramla,Claude,"DustPhotonics has its head office in Modiin, which is not among the listed places, and Ramla, about 15 kilometres west, is the nearest that is."
+name-fidelity,Boston,MA,United States,,,Claude,Fidelity Investments has its head office in Boston.
+name-founders-fund,San Francisco,CA,United States,,,Claude,Founders Fund is an investment firm of San Francisco.
+name-geox-intelligence-pte-ltd,Singapore,,Singapore,,,Claude,"The filing calls GeoX a company incorporated in Singapore, a city-state."
+name-gic,Singapore,,Singapore,,,Claude,GIC is the sovereign wealth fund of Singapore.
+name-hashkey-capital,Hong Kong,,Hong Kong S.A.R.,,,Claude,HashKey Capital is an investment firm of Hong Kong.
+name-iconiq,San Francisco,CA,United States,,,Claude,ICONIQ is an investment firm of San Francisco.
+name-jane-street,New York,NY,United States,,,Claude,Jane Street is a trading firm of New York.
+name-lambda,San Jose,CA,United States,95134,,Claude,"Lambda has its head office in San Jose, California, by its recent public profiles, while older ones still name San Francisco."
+name-macquarie-asset-management,Sydney,,Australia,,,Claude,Macquarie Asset Management belongs to Macquarie Group of Sydney.
+name-metron-inc,Reston,VA,United States,20190,,Claude,"Metron, Inc. has its head office in Reston, Virginia, by its public profiles."
+name-mgx,Abu Dhabi,,United Arab Emirates,,,Claude,MGX is an investment company of the government of Abu Dhabi.
+name-ministry-of-industry-and-technology-of-the-republic-of-t-rkiye,Ankara,,Turkey,,,Claude,"The ministries of Türkiye sit in its capital, Ankara."
+name-mubadala-capital,Abu Dhabi,,United Arab Emirates,,,Claude,"Mubadala Capital belongs to Mubadala, the investment company of the government of Abu Dhabi."
+name-openai,San Francisco,CA,United States,,,Claude,OpenAI has its head office in San Francisco.
+name-peak-aio,Manchester,,United Kingdom,,,Claude,"PEAK:AIO is a firm of Manchester by most of its public profiles, while some name Liverpool."
+name-picadvanced,Aveiro,,Portugal,,,Claude,"The filing calls PICadvanced Portugal-based, and its public profiles name Aveiro."
+name-pimco,Newport Beach,CA,United States,92660,,Claude,"PIMCO has its head office in Newport Beach, California."
+name-qatar-investment-authority,Doha,,Qatar,,,Claude,"The Qatar Investment Authority is the sovereign wealth fund of Qatar, in Doha."
+name-rabobank-netherlands,Utrecht,,Netherlands,,,Claude,Rabobank has its head office in Utrecht.
+name-reflection-ai,Brooklyn,NY,United States,11249,,Claude,"Reflection AI has its head office in Brooklyn, New York, by most of its public profiles."
+name-related-digital,New York,NY,United States,,,Claude,"Related Digital belongs to Related Companies of New York, while some profiles also name Dallas."
+name-rks-aviation-and-shipping-fzco,Dubai,,United Arab Emirates,,,Claude,FZCO is the form of a company of a free zone of Dubai.
+name-spring-lane-capital,Boston,MA,United States,,,Claude,Spring Lane Capital is an investment firm of Boston.
+name-t-rowe-price,Baltimore,MD,United States,,,Claude,T. Rowe Price has its head office in Baltimore.
+name-tealium-inc,San Diego,CA,United States,,,Claude,Tealium has its head office in San Diego.
+name-tencent,Shenzhen,,China,,,Claude,Tencent has its head office in Shenzhen.
+name-third-point,New York,NY,United States,,,Claude,Third Point is an investment firm of New York.
+name-together-ai,San Francisco,CA,United States,,,Claude,Together AI has its head office in San Francisco.
+name-valor-equity-partners,Chicago,IL,United States,,,Claude,Valor Equity Partners is an investment firm of Chicago.
+name-vantage-data-centers,Denver,CO,United States,,,Claude,"Vantage Data Centers has its head office in Denver, by its public profiles."
+name-wisesat-space-ag,Geneva,,Switzerland,,,Claude,"WISeSat.Space AG belongs to the WISeKey group of Geneva, as does SEALSQ, which filed the deal."
+name-xai,Palo Alto,CA,United States,94304,,Claude,"xAI has its head office in Palo Alto, California."

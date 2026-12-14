@@ -6,11 +6,13 @@ Usage:
 Reads the filings, the answers, the fields of each row, the deals and the
 logs from the database (spec 014), and the measurements from the files of
 the packages: the labels of a person in fresh_sample/data (spec 007) and the
-measurement of the fields in fields/data (spec 009). Writes
-page/site/index.html. Writes the privacy notice of page/privacy.py into
-page/site/privacy.html, and the page "Earlier deals" of page/earlier.py into
-page/site/earlier.html (spec 010). The top of the page, with the map of the
-deals, comes from page/overview.py and page/map.py (spec 013). It needs
+measurement of the fields in fields/data (spec 009). Writes the start page,
+the report of page/dashboard.py, into page/site/index.html, and the page of
+all filings into page/site/filings.html. Writes the privacy notice of
+page/privacy.py into page/site/privacy.html, and the page "Earlier deals" of
+page/earlier.py into page/site/earlier.html (spec 010). The top of the page
+of all filings, with the map of the deals, comes from page/overview.py and
+page/map.py (spec 013). It needs
 SUPABASE_URL and no key for the model. The pages hold no time of writing, so
 building again without new data changes nothing (criterion 1). A test builds
 the pages from the copy of the tables in data/ and compares them with the
@@ -50,6 +52,7 @@ from fields.values import AMOUNT_NONE, FIELDS, NOT_STATED
 from fresh_sample.files import LABELS_Q_PATH, ROW, SAMPLE_PATH
 from labelled_set.files import LABELS_CLAUDE_PATH, SET_PATH
 from page import overview as overview_part
+from page.dashboard import dashboard_page
 from page.earlier import earlier_page
 from page.frame import (
     DEALS_RESULTS,
@@ -57,7 +60,9 @@ from page.frame import (
     FIELDS_MEANING,
     FIELDS_NUMBERS,
     FIELDS_RESULTS,
+    FILINGS_PAGE,
     FILTER,
+    HOME_PAGE,
     METHOD,
     NAME,
     NUMBERS,
@@ -78,7 +83,10 @@ from source_check.crosscheck import index_page_address
 from source_check.report import percent
 
 FOLDER = Path(__file__).parent
-PAGE_PATH = FOLDER / "site" / "index.html"
+# The start page is the report that Q asked for on 2026-12-14. The page of all
+# filings was the start page until then
+DASHBOARD_PATH = FOLDER / "site" / HOME_PAGE
+FILINGS_PATH = FOLDER / "site" / FILINGS_PAGE
 PRIVACY_PATH = FOLDER / "site" / "privacy.html"
 EARLIER_PATH = FOLDER / "site" / EARLIER_PAGE
 
@@ -836,7 +844,7 @@ def render(
     forms: dict[str, int] | None = None,
     overview: dict | None = None,
 ) -> str:
-    """The main page. "overview" holds what the tiles, the map, the newest and
+    """The page of all filings. "overview" holds what the tiles, the map, the newest and
     the largest deals show (spec 013). Without it the page has none of them."""
     rows = rows_part(groups, with_fields=field_numbers is not None)
     deals = [
@@ -891,7 +899,7 @@ def render(
     return document(NAME, body)
 
 
-def build_page(
+def page_data(
     store,
     data_folder: Path = EXTRACTION_DATA_FOLDER,
     set_path: Path = SET_PATH,
@@ -900,7 +908,9 @@ def build_page(
     sample_path: Path = SAMPLE_PATH,
     labels_q_path: Path = LABELS_Q_PATH,
     fields_folder: Path = FIELDS_DATA_FOLDER,
-) -> str:
+) -> dict:
+    """What the page of all filings and the report read from the data and the
+    measurements."""
     measurement = read_measurement(
         data_folder, set_path, labels_path, instructions_path
     )
@@ -918,7 +928,30 @@ def build_page(
     if field_numbers:
         shown = tuple(f for f in FIELDS if field_numbers["fields"][f]["shown"])
     fields = read_fields(store)
-    facts = deal_facts(fields, shown, store)
+    return {
+        "model": model,
+        "measurement": measurement,
+        "answers": answers,
+        "filings": filings,
+        "check": check,
+        "field_numbers": field_numbers,
+        "shown": shown,
+        "fields": fields,
+        "facts": deal_facts(fields, shown, store),
+        "groups": deal_groups(
+            table_rows(answers, filings, check["labels"], fields, shown),
+            *read_deals(store),
+        ),
+        "missed": missed_deals(answers, filings, Path(fields_folder)),
+        "run_time": last_run(store.rows("answer_runs")),
+    }
+
+
+def build_page(store, **paths) -> str:
+    """The page of all filings. "paths" may name other files of the measurements, for tests."""
+    data = page_data(store, **paths)
+    answers, filings = data["answers"], data["filings"]
+    facts = data["facts"]
     names = company_names(store)
     overview = {
         "facts": facts,
@@ -927,28 +960,67 @@ def build_page(
         "keys": len(names),
     }
     return render(
-        MODELS[model][1],
-        deal_groups(
-            table_rows(answers, filings, check["labels"], fields, shown),
-            *read_deals(store),
-        ),
+        MODELS[data["model"]][1],
+        data["groups"],
         counts_per_day(answers, filings),
-        last_run(store.rows("answer_runs")),
-        accuracy(measurement, model),
-        check,
+        data["run_time"],
+        accuracy(data["measurement"], data["model"]),
+        data["check"],
         how_runs_start(store.rows("daily_runs")),
-        field_numbers,
-        read_in_part(answers, fields),
-        missed_deals(answers, filings, Path(fields_folder)),
+        data["field_numbers"],
+        read_in_part(answers, data["fields"]),
+        data["missed"],
         forms_read(answers, filings),
         overview,
     )
 
 
+def measured_of(data: dict) -> dict:
+    """How often the label and each shown field were right in the measurements,
+    as the panel of a deal says it."""
+    result = accuracy(data["measurement"], data["model"])
+    field_numbers = data["field_numbers"]
+    return {
+        "label_agree": sum(
+            result["counts"][(label, label)] for label in REFERENCE_LABELS
+        ),
+        "label_tests": result["filings"],
+        "field_tests": field_numbers["rows"] if field_numbers else 0,
+        "fields": {
+            FIELD_NAMES[field]: field_numbers["fields"][field]["agree"]
+            for field in data["shown"]
+        },
+    }
+
+
+def build_dashboard(store, **paths) -> str:
+    """The start page, the report that Q asked for on 2026-12-14: five pages
+    that filter each other."""
+    data = page_data(store, **paths)
+    forms = forms_read(data["answers"], data["filings"])
+    read = {
+        "forms": forms,
+        "filings": sum(forms.values()),
+        "labels": dict(Counter(answer_labels(data["answers"]).values())),
+        "rows": sum(len(group["rows"]) for group in data["groups"]),
+        "deals": len(data["groups"]),
+        "days": len(store.rows("listed_days")),
+        "run_time": data["run_time"],
+    }
+    return dashboard_page(
+        store,
+        data["facts"] + earlier_facts(store),
+        data["groups"],
+        measured_of(data),
+        read,
+    )
+
+
 def built_pages(store) -> list[tuple[Path, str]]:
-    """The three pages, each with the file it is written to."""
+    """The pages, each with the file it is written to."""
     return [
-        (PAGE_PATH, build_page(store)),
+        (DASHBOARD_PATH, build_dashboard(store)),
+        (FILINGS_PATH, build_page(store)),
         (PRIVACY_PATH, privacy_page()),
         (EARLIER_PATH, earlier_page(store)),
     ]
@@ -960,7 +1032,7 @@ def main() -> int:
     except StoreError as problem:
         print(f"{problem}. Nothing was written.", file=sys.stderr)
         return 1
-    PAGE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    FILINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
     for path, page in pages:
         path.write_text(page)
         print(f"written: {path.relative_to(FOLDER.parent)}")

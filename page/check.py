@@ -1,13 +1,16 @@
-"""Tests the page against criteria 2 to 9 of spec 005, criterion 8 of specs 007 and 009, criterion 6 of spec 010, and criteria 1 to 4 of spec 013.
+"""Tests the page against criteria 2 to 9 of spec 005, criterion 8 of specs 007 and 009, criterion 6 of spec 010, criteria 1 to 4 of spec 013, and criteria 1 and 7 of spec 015.
 
 Usage:
     python -m page.check
 
-Reads page/site/index.html as it is committed and compares it with the tables
-of the database (spec 014), with docs/extraction-numbers.md and with
-docs/fields-numbers.md. Reads page/site/earlier.html and compares it with the
-table earlier_deals and the files of the sample in earlier/data (spec 010). The tiles, the map, the newest and the largest deals of spec 013
-are checked in page.check_design. What the page must hold is written
+Reads page/site/filings.html, the page of all filings, as it is committed and
+compares it with the tables of the database (spec 014), with
+docs/extraction-numbers.md and with docs/fields-numbers.md. Reads
+page/site/earlier.html and compares it with the table earlier_deals and the
+files of the sample in earlier/data (spec 010). The tiles, the map, the newest
+and the largest deals of spec 013 are checked in page.check_design. The start
+page, page/site/index.html, is the report of 2026-12-14: it is checked for
+the rules of its script and for the seats in its details. What the page must hold is written
 here once more, as the spec says it, and not taken from page/build.py. So a
 mistake in the build shows here.
 
@@ -16,7 +19,9 @@ any rule failed. Needs SUPABASE_URL, and the key of the database where no
 proxy puts it in, as page.build does.
 """
 
+import base64
 import csv
+import hashlib
 import re
 import sys
 from collections import Counter
@@ -24,13 +29,18 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 from database.store import StoreError, open_store
+from deals import seats
+from deals.companies import shown_names
+from deals.floors import FLOOR_NAMES, NOT_PLACED, problems_of
+from deals.floors import counts as floor_counts
 from extraction.check import no_api_keys, no_contact_details, repository_files
 from extraction.files import MODELS, read_prices, read_rows
 from extraction.report import chosen_model, model_results, read_measurement
 from fresh_sample.files import LABELS_Q_PATH, SAMPLE_PATH
-from page.build import PAGE_PATH, read_answers, read_filings
+from page.build import DASHBOARD_PATH, FILINGS_PATH, read_answers, read_filings
 from page.check_design import design_results
 from page.earlier import read_names
+from page.places import point_of, read_lists, seat_text
 
 ROOT = Path(__file__).parent.parent
 NUMBERS_PATH = ROOT / "docs" / "extraction-numbers.md"
@@ -47,10 +57,44 @@ REPOSITORY = "https://github.com/qmalikGH/ai-money-wire"
 FILE_IN_REPOSITORY = REPOSITORY + "/blob/main/"
 # The pages of the site, which link to each other. The workflow writes the page
 # of the legal notice when it publishes the site, so it is not committed.
-SITE_FOLDER = PAGE_PATH.parent
+SITE_FOLDER = FILINGS_PATH.parent
 LEGAL_PAGE = "legal.html"
 EARLIER_PAGE = "earlier.html"
-SITE_PAGES = ["index.html", "privacy.html", LEGAL_PAGE, EARLIER_PAGE]
+SITE_PAGES = ["index.html", "filings.html", "privacy.html", LEGAL_PAGE, EARLIER_PAGE]
+# Spec 015, criterion 7: a page with a script runs one script, the site's own.
+# It holds none of these words and no address. The report that Q asked for on
+# 2026-12-14, the start page, keeps these rules, and holds its data in one
+# block of JSON, which the browser does not run. Each page with its script and
+# the id of its block of data
+SCRIPTS = {DASHBOARD_PATH.name: ("dashboard.js", "dashboard-data")}
+DATA_TYPE = "application/json"
+NOT_IN_SCRIPT = [
+    "fetch",
+    "XMLHttpRequest",
+    "WebSocket",
+    "EventSource",
+    "sendBeacon",
+    "import",
+    "eval",
+    "Function(",
+    "innerHTML",
+    "outerHTML",
+    "insertAdjacentHTML",
+    "document.write",
+    "cookie",
+    "localStorage",
+    "sessionStorage",
+    "indexedDB",
+]
+ADDRESS = re.compile(r"://|\bwww\.|\bhttps?:", re.IGNORECASE)
+# The Content Security Policy of a page with a script: scripts and pictures only
+# from the site's own address, only the page's own style block, no connection
+POLICY = (
+    "default-src 'none'; script-src 'self'; style-src '{style}'; "
+    "img-src 'self'; base-uri 'none'; form-action 'none'"
+)
+# A reference of a picture to a part of the page itself, which fetches nothing
+OWN_PART = re.compile(r"url\(#[A-Za-z][\w-]*\)")
 
 # The page "Earlier deals" of spec 010 and the data it shows
 EARLIER_PATH = SITE_FOLDER / EARLIER_PAGE
@@ -662,13 +706,56 @@ def person_column(
 # Criterion 7
 
 
-def nothing_fetched(page: Page) -> tuple[bool, str]:
-    """No script, no form, no frame, and no address the browser fetches by itself."""
-    problems = sorted({f"<{tag}>" for tag, _ in page.tags if tag in FETCHING_TAGS})
+def allowed_tags(page: Page, name: str, data: str = "") -> set[int]:
+    """The places among the tags of a page with a script that spec 015 allows.
+
+    One tag <script src="..."> with the page's own script and nothing
+    else in it, and one tag <meta> with the Content Security Policy. With
+    "data", also one tag <script type="application/json" id="..."> that holds
+    the page's data, which the browser does not run. A second one of any of
+    them is not allowed.
+    """
+    allowed, script, policy, block = set(), False, False, False
+    for place, (tag, attributes) in enumerate(page.tags):
+        if tag == "script" and attributes == {"src": name} and not script:
+            allowed.add(place)
+            script = True
+        elif (
+            data
+            and tag == "script"
+            and attributes == {"type": DATA_TYPE, "id": data}
+            and not block
+        ):
+            allowed.add(place)
+            block = True
+        elif (
+            tag == "meta"
+            and set(attributes) == {"http-equiv", "content"}
+            and attributes["http-equiv"] == "Content-Security-Policy"
+            and not policy
+        ):
+            allowed.add(place)
+            policy = True
+    return allowed
+
+
+def nothing_fetched(
+    page: Page, with_script: str = "", data: str = ""
+) -> tuple[bool, str]:
+    """No script, no form, no frame, and no address the browser fetches by itself.
+
+    With "with_script", the name of a script of the site, the page may run
+    that script and carry the Content Security Policy (spec 015, criterion 7),
+    and with "data" hold its data in one block of JSON. A picture may point
+    to a part of itself, such as url(#plate).
+    """
+    allowed = allowed_tags(page, with_script, data) if with_script else set()
+    tags = [entry for place, entry in enumerate(page.tags) if place not in allowed]
+    problems = sorted({f"<{tag}>" for tag, _ in tags if tag in FETCHING_TAGS})
     problems += sorted(
         {
             f"{name} in <{tag}>"
-            for tag, attributes in page.tags
+            for tag, attributes in tags
             for name in attributes
             if name in FETCHING_ATTRIBUTES or (name == "href" and tag != "a")
         }
@@ -684,7 +771,8 @@ def nothing_fetched(page: Page) -> tuple[bool, str]:
             f"url( in {name} of <{tag}>"
             for tag, attributes in page.tags
             for name, value in attributes.items()
-            if name != "style" and "url(" in (value or "").replace(" ", "").lower()
+            if name != "style"
+            and "url(" in OWN_PART.sub("", value or "").replace(" ", "").lower()
         }
     )
     links = [href or "" for _, href in page.links]
@@ -697,6 +785,52 @@ def nothing_fetched(page: Page) -> tuple[bool, str]:
         and (not href or href.partition("#")[0] not in ["", *SITE_PAGES])
     ]
     detail = f"{len(page.tags)} tags, {len(links)} links that the visitor clicks"
+    return result(problems, detail)
+
+
+def style_hash(style: str) -> str:
+    return (
+        "sha256-" + base64.b64encode(hashlib.sha256(style.encode()).digest()).decode()
+    )
+
+
+def script_rules(
+    page: Page, script: str, name: str, data: str = ""
+) -> tuple[bool, str]:
+    """Spec 015, criterion 7: a page with a script carries its Content Security
+    Policy, and its script holds none of the words of the spec and no address.
+    "script" is the text of the script, "name" its file, "data" the id of the
+    page's block of data, where it has one.
+
+    The policy allows the style block of the page by its hash, so a change to
+    the style that is not built again shows here.
+    """
+    problems = []
+    policies = [
+        attributes.get("content")
+        for tag, attributes in page.tags
+        if tag == "meta" and attributes.get("http-equiv") == "Content-Security-Policy"
+    ]
+    expected = POLICY.format(style=style_hash(page.style))
+    if policies != [expected]:
+        problems.append(f"the policy is {policies!r}, not {expected!r}")
+    scripts = [attributes for tag, attributes in page.tags if tag == "script"]
+    wanted = [{"type": DATA_TYPE, "id": data}] if data else []
+    if scripts != [*wanted, {"src": name}]:
+        problems.append(f"the scripts are {scripts!r}")
+    lowered = script.lower()
+    problems += [
+        f"the script holds {word!r}"
+        for word in NOT_IN_SCRIPT
+        if word.lower() in lowered
+    ]
+    if ADDRESS.search(script):
+        problems.append("the script holds an address")
+    detail = (
+        f"1 script, {name}, of {len(script.splitlines())} lines, without "
+        f"{len(NOT_IN_SCRIPT)} words and without an address; the policy with "
+        "the hash of the style"
+    )
     return result(problems, detail)
 
 
@@ -1232,9 +1366,116 @@ def earlier_results(main_page: Page, store) -> list[tuple[str, tuple[bool, str]]
     ]
 
 
+FLOORS_PATH = Path(__file__).parent.parent / "docs" / "floors.md"
+
+
+def floors_match(store, rule: str) -> tuple[bool, str]:
+    """Criterion 1 of spec 015: the rule names the seven floors, and every
+    company has a row with a floor of the rule and one sentence why.
+
+    A company without a row stands under "Not placed yet" and fails nothing,
+    so that a new company does not stop the daily run. The line says how many
+    wait for Claude: criterion 1 holds when it says 0.
+    """
+    missing = [
+        f"{name} ({key})"
+        for key, name in FLOOR_NAMES.items()
+        if f"| {name} | `{key}` |" not in rule
+    ]
+    if missing:
+        return False, "docs/floors.md does not name the floor " + ", ".join(missing)
+    rows = store.rows("company_floors")
+    company_rows = store.rows("companies")
+    problems = problems_of(rows, company_rows)
+    if problems:
+        return False, "; ".join(problems[:3])
+    waiting = floor_counts(rows, company_rows)[NOT_PLACED]
+    return True, (
+        f"{len(rows)} companies, each on one of the {len(FLOOR_NAMES)} floors, "
+        f"{waiting} not placed yet"
+    )
+
+
+SEATS_PATH = Path(__file__).parent.parent / "docs" / "seats.md"
+# What the detail of a company says when its seat has no point on the map
+NOT_ON_MAP = "so it is not on the map."
+# The sections of docs/seats.md that the code and the page refer to
+SEATS_SECTIONS = (
+    "## Where a seat comes from",
+    "## From a seat to a point",
+    "## What a seat is not",
+)
+
+
+def panel_text(html: str, panel: str) -> str | None:
+    """The text of the detail of the start page with this id, or None if it
+    has none."""
+    found = html.find(f' id="{panel}" tabindex="-1"')
+    if found < 0:
+        return None
+    start = html.rfind("<section", 0, found)
+    return Page(html[start : html.find("</section>", found)]).text
+
+
+def seats_match(store, rule: str, html: str) -> tuple[bool, str]:
+    """Criterion 13 of spec 015: docs/seats.md says where a seat comes from and
+    what it is not, every row of company_seats keeps the rule of
+    deals/seats.py, and the detail of each company on the start page names
+    its seat and where it comes from, or says that it is not on the map.
+    Since the start screen was removed on 2026-12-14, no overview counts the
+    companies without a point; the report counts them on its map.
+
+    A company without a row fails nothing, as for the floors: the line says
+    how many companies with the SEC's number have no seat yet, and criterion
+    13 holds when it says 0.
+    """
+    missing = [section for section in SEATS_SECTIONS if section not in rule]
+    if missing:
+        return False, "docs/seats.md has no section " + ", ".join(missing)
+    rows = store.rows("company_seats")
+    company_rows = store.rows("companies")
+    lists = read_lists()
+    problems = seats.problems_of(rows, company_rows, lists)
+    by_key = {row["key"]: row for row in rows}
+    keys = sorted(shown_names(company_rows))
+    unseated = 0
+    for key in keys:
+        text = panel_text(html, key)
+        if text is None:
+            problems.append(f"{key}: no panel")
+            continue
+        row = by_key.get(key)
+        point = point_of(row, lists) if row else None
+        wanted = []
+        if row:
+            source = (
+                "from the SEC's record of its business address."
+                if row["by"] == seats.BY_SEC
+                else "placed by Claude."
+            )
+            wanted.append(f"Its seat: {seat_text(row)}, {source}")
+        if point is None:
+            unseated += 1
+            wanted.append(NOT_ON_MAP)
+        elif row["listed_as"]:
+            wanted.append(f"On the map it stands at {row['listed_as']}.")
+        absent = [words for words in wanted if words not in text]
+        if absent:
+            problems.append(f"{key}: the panel does not say {absent[0]!r}")
+    if problems:
+        return False, "; ".join(problems[:3])
+    found = seats.counts(rows, company_rows, lists)
+    return True, (
+        f"{found['SEC']} seats of the SEC and {found['Claude']} of Claude, "
+        f"{found['on the map']} on the map, {unseated} not on it, "
+        f"{len(seats.wanted(rows, company_rows))} with the SEC's number not "
+        "fetched yet"
+    )
+
+
 def checked(store) -> list[tuple[str, tuple[bool, str]]]:
     """Every line of the check, with the page as it is committed."""
-    page = Page(PAGE_PATH.read_text())
+    page = Page(FILINGS_PATH.read_text())
     measurement = read_measurement()
     model = chosen_model(model_results(measurement, read_prices()))
     if model is None:
@@ -1265,10 +1506,20 @@ def checked(store) -> list[tuple[str, tuple[bool, str]]]:
     fetched = [
         (
             f"7 nothing the browser runs or fetches by itself, {name}",
-            nothing_fetched(other),
+            nothing_fetched(other, *SCRIPTS.get(name, ("", ""))),
         )
         for name, other in site.items()
     ]
+    for name, (script, data) in SCRIPTS.items():
+        if name in site:
+            fetched.append(
+                (
+                    f"015-7 the script and the policy of {name}",
+                    script_rules(
+                        site[name], (SITE_FOLDER / script).read_text(), script, data
+                    ),
+                )
+            )
     fetched.append(
         ("013-3 every link to a part of a page finds it", links_to_parts(site))
     )
@@ -1302,9 +1553,21 @@ def checked(store) -> list[tuple[str, tuple[bool, str]]]:
         *fields_results(page, page_rows, expected, answers, filings, store),
         *earlier_results(page, store),
         ("011-8 the count per form", forms_line_matches(page, answers, filings)),
+        (
+            "015-1 every company on a floor",
+            floors_match(store, FLOORS_PATH.read_text()),
+        ),
+        (
+            "015-13 the seats",
+            seats_match(
+                store,
+                SEATS_PATH.read_text(),
+                DASHBOARD_PATH.read_text(),
+            ),
+        ),
         *design_results(
             page,
-            PAGE_PATH.read_text(),
+            FILINGS_PATH.read_text(),
             stored_fields(store),
             shown_fields(),
             len(answers),

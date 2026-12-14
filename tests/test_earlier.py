@@ -229,7 +229,7 @@ def test_the_committed_page_is_what_the_build_writes():
 
 def test_the_page_passes_its_check_and_the_main_page_links_to_it():
     page = page_check.Page(earlier_page(COPY))
-    main_page = page_check.Page(build.PAGE_PATH.read_text())
+    main_page = page_check.Page(build.FILINGS_PATH.read_text())
     for name, (ok, detail) in page_check.earlier_results(main_page, COPY):
         assert ok, (name, detail)
     assert page_check.nothing_fetched(page)[0]

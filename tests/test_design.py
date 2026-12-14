@@ -370,7 +370,7 @@ def test_the_check_says_so_when_there_is_no_deal():
 
 
 def committed():
-    html = build.PAGE_PATH.read_text()
+    html = build.FILINGS_PATH.read_text()
     deals = check_design.filing_deals(
         check.stored_fields(COPY), check.shown_fields(), COPY
     )
@@ -429,6 +429,6 @@ def test_the_check_finds_a_wrong_tile_or_bar():
 
 
 def test_the_page_leaves_out_what_the_spec_leaves_out():
-    assert check_design.left_out(check.Page(build.PAGE_PATH.read_text()))[0]
+    assert check_design.left_out(check.Page(build.FILINGS_PATH.read_text()))[0]
     page = check.Page("<p>One loop on this map: a pays b.</p>")
     assert not check_design.left_out(page)[0]
