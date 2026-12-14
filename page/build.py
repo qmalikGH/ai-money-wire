@@ -50,6 +50,7 @@ from fields.values import AMOUNT_NONE, FIELDS, NOT_STATED
 from fresh_sample.files import LABELS_Q_PATH, ROW, SAMPLE_PATH
 from labelled_set.files import LABELS_CLAUDE_PATH, SET_PATH
 from page import overview as overview_part
+from page.dashboard import DASHBOARD_PAGE, dashboard_page
 from page.earlier import earlier_page
 from page.explorer import EXPLORER_PAGE, explorer_page
 from page.frame import (
@@ -84,6 +85,7 @@ PRIVACY_PATH = FOLDER / "site" / "privacy.html"
 EARLIER_PATH = FOLDER / "site" / EARLIER_PAGE
 # The start screen of spec 015, beside the main page until Q has looked at it
 EXPLORER_PATH = FOLDER / "site" / EXPLORER_PAGE
+DASHBOARD_PATH = FOLDER / "site" / DASHBOARD_PAGE
 
 # The answers the table shows, in this order within a filing day (spec 005)
 SHOWN_LABELS = ("yes", "borderline")
@@ -969,12 +971,12 @@ def build_page(store, **paths) -> str:
     )
 
 
-def build_explorer(store, **paths) -> str:
-    """The start screen of spec 015: the stack, its panels and the newest deals."""
-    data = page_data(store, **paths)
+def measured_of(data: dict) -> dict:
+    """How often the label and each shown field were right in the measurements,
+    as the panel of a deal says it."""
     result = accuracy(data["measurement"], data["model"])
     field_numbers = data["field_numbers"]
-    measured = {
+    return {
         "label_agree": sum(
             result["counts"][(label, label)] for label in REFERENCE_LABELS
         ),
@@ -985,12 +987,39 @@ def build_explorer(store, **paths) -> str:
             for field in data["shown"]
         },
     }
+
+
+def build_explorer(store, **paths) -> str:
+    """The start screen of spec 015: the stack, its panels and the newest deals."""
+    data = page_data(store, **paths)
     return explorer_page(
         store,
         data["facts"] + earlier_facts(store),
         data["groups"],
-        measured,
+        measured_of(data),
         data["run_time"],
+    )
+
+
+def build_dashboard(store, **paths) -> str:
+    """The report that Q asked for on 2026-12-14: five pages that filter each other."""
+    data = page_data(store, **paths)
+    forms = forms_read(data["answers"], data["filings"])
+    read = {
+        "forms": forms,
+        "filings": sum(forms.values()),
+        "labels": dict(Counter(answer_labels(data["answers"]).values())),
+        "rows": sum(len(group["rows"]) for group in data["groups"]),
+        "deals": len(data["groups"]),
+        "days": len(store.rows("listed_days")),
+        "run_time": data["run_time"],
+    }
+    return dashboard_page(
+        store,
+        data["facts"] + earlier_facts(store),
+        data["groups"],
+        measured_of(data),
+        read,
     )
 
 
@@ -1001,6 +1030,7 @@ def built_pages(store) -> list[tuple[Path, str]]:
         (PRIVACY_PATH, privacy_page()),
         (EARLIER_PATH, earlier_page(store)),
         (EXPLORER_PATH, build_explorer(store)),
+        (DASHBOARD_PATH, build_dashboard(store)),
     ]
 
 

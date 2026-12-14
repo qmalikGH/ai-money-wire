@@ -293,8 +293,8 @@ def test_the_tiles_show_the_twelve_newest_deals_of_filings(page):
 
 
 def test_the_start_screen_runs_its_own_script_and_carries_its_policy(page):
-    assert check.nothing_fetched(page, with_script=True)[0]
-    assert check.script_rules(page, SCRIPT)[0]
+    assert check.nothing_fetched(page, with_script="explorer.js")[0]
+    assert check.script_rules(page, SCRIPT, "explorer.js")[0]
     # Without the allowance of spec 015, the script and the policy are refused
     ok, detail = check.nothing_fetched(page)
     assert not ok and "<script>" in detail
@@ -302,7 +302,7 @@ def test_the_start_screen_runs_its_own_script_and_carries_its_policy(page):
 
 def test_the_check_finds_a_style_that_the_policy_does_not_allow(page):
     html = build.build_explorer(COPY).replace("--ground: #151412;", "--ground: #000;")
-    ok, detail = check.script_rules(check.Page(html), SCRIPT)
+    ok, detail = check.script_rules(check.Page(html), SCRIPT, "explorer.js")
     assert not ok and "the policy is" in detail
 
 
@@ -315,7 +315,7 @@ def test_the_check_finds_a_word_or_an_address_in_the_script(page):
         ("new Function('a');", "'Function('"),
         ('var a = "https://example.com";', "an address"),
     ]:
-        ok, detail = check.script_rules(page, SCRIPT + text)
+        ok, detail = check.script_rules(page, SCRIPT + text, "explorer.js")
         assert not ok and problem in detail, text
 
 
@@ -329,7 +329,9 @@ def test_the_check_allows_one_script_of_the_site_and_parts_of_the_page_only():
         ('<meta http-equiv="refresh" content="0">', "http-equiv in <meta>"),
         ('<svg><path fill="url(other.svg#p)"/></svg>', "url( in fill of <path>"),
     ]:
-        ok, detail = check.nothing_fetched(check.Page(html), with_script=True)
+        ok, detail = check.nothing_fetched(check.Page(html), with_script="explorer.js")
         assert not ok and problem in detail, html
     picture = '<svg><path fill="url(#plate)"/></svg>'
-    assert check.nothing_fetched(check.Page(policy + script + picture), True)[0]
+    assert check.nothing_fetched(check.Page(policy + script + picture), "explorer.js")[
+        0
+    ]

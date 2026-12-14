@@ -314,6 +314,7 @@ def test_the_committed_page_is_what_the_build_writes():
         "privacy.html",
         "earlier.html",
         "explorer.html",
+        "dashboard.html",
     ]
     for path, page in pages:
         assert path.read_text() == page, path.name

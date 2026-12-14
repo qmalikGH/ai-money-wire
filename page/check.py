@@ -8,7 +8,8 @@ of the database (spec 014), with docs/extraction-numbers.md and with
 docs/fields-numbers.md. Reads page/site/earlier.html and compares it with the
 table earlier_deals and the files of the sample in earlier/data (spec 010). The tiles, the map, the newest and the largest deals of spec 013
 are checked in page.check_design. The start screen of spec 015,
-page/site/explorer.html, is checked for the rules of its script. What the page must hold is written
+page/site/explorer.html, and the report of 2026-12-14, page/site/dashboard.html,
+are checked for the rules of their scripts. What the page must hold is written
 here once more, as the spec says it, and not taken from page/build.py. So a
 mistake in the build shows here.
 
@@ -60,10 +61,16 @@ LEGAL_PAGE = "legal.html"
 EARLIER_PAGE = "earlier.html"
 SITE_PAGES = ["index.html", "privacy.html", LEGAL_PAGE, EARLIER_PAGE]
 # Spec 015, criterion 7: the start screen runs one script, the site's own. It
-# holds none of these words and no address
+# holds none of these words and no address. The report that Q asked for on
+# 2026-12-14 keeps the same rules, and holds its data in one block of JSON,
+# which the browser does not run. Each page with its script and the id of its
+# block of data, where it has one
 SCRIPT_PAGE = "explorer.html"
-SCRIPT = "explorer.js"
-SCRIPT_PATH = SITE_FOLDER / SCRIPT
+SCRIPTS = {
+    "explorer.html": ("explorer.js", ""),
+    "dashboard.html": ("dashboard.js", "dashboard-data"),
+}
+DATA_TYPE = "application/json"
 NOT_IN_SCRIPT = [
     "fetch",
     "XMLHttpRequest",
@@ -702,18 +709,28 @@ def person_column(
 # Criterion 7
 
 
-def allowed_tags(page: Page) -> set[int]:
-    """The places among the tags of the start screen that spec 015 allows.
+def allowed_tags(page: Page, name: str, data: str = "") -> set[int]:
+    """The places among the tags of a page with a script that spec 015 allows.
 
-    One tag <script src="explorer.js"> and nothing else in it, and one tag
-    <meta> with the Content Security Policy. A second one of either is not
-    allowed.
+    One tag <script src="explorer.js"> (or the page's own script) and nothing
+    else in it, and one tag <meta> with the Content Security Policy. With
+    "data", also one tag <script type="application/json" id="..."> that holds
+    the page's data, which the browser does not run. A second one of any of
+    them is not allowed.
     """
-    allowed, script, policy = set(), False, False
+    allowed, script, policy, block = set(), False, False, False
     for place, (tag, attributes) in enumerate(page.tags):
-        if tag == "script" and attributes == {"src": SCRIPT} and not script:
+        if tag == "script" and attributes == {"src": name} and not script:
             allowed.add(place)
             script = True
+        elif (
+            data
+            and tag == "script"
+            and attributes == {"type": DATA_TYPE, "id": data}
+            and not block
+        ):
+            allowed.add(place)
+            block = True
         elif (
             tag == "meta"
             and set(attributes) == {"http-equiv", "content"}
@@ -725,14 +742,17 @@ def allowed_tags(page: Page) -> set[int]:
     return allowed
 
 
-def nothing_fetched(page: Page, with_script: bool = False) -> tuple[bool, str]:
+def nothing_fetched(
+    page: Page, with_script: str = "", data: str = ""
+) -> tuple[bool, str]:
     """No script, no form, no frame, and no address the browser fetches by itself.
 
-    With "with_script", the page may run the site's own script and carry the
-    Content Security Policy (spec 015, criterion 7). A picture may point to a
-    part of itself, such as url(#plate).
+    With "with_script", the name of a script of the site, the page may run
+    that script and carry the Content Security Policy (spec 015, criterion 7),
+    and with "data" hold its data in one block of JSON. A picture may point
+    to a part of itself, such as url(#plate).
     """
-    allowed = allowed_tags(page) if with_script else set()
+    allowed = allowed_tags(page, with_script, data) if with_script else set()
     tags = [entry for place, entry in enumerate(page.tags) if place not in allowed]
     problems = sorted({f"<{tag}>" for tag, _ in tags if tag in FETCHING_TAGS})
     problems += sorted(
@@ -777,9 +797,13 @@ def style_hash(style: str) -> str:
     )
 
 
-def script_rules(page: Page, script: str) -> tuple[bool, str]:
-    """Spec 015, criterion 7: the start screen carries its Content Security
+def script_rules(
+    page: Page, script: str, name: str, data: str = ""
+) -> tuple[bool, str]:
+    """Spec 015, criterion 7: a page with a script carries its Content Security
     Policy, and its script holds none of the words of the spec and no address.
+    "script" is the text of the script, "name" its file, "data" the id of the
+    page's block of data, where it has one.
 
     The policy allows the style block of the page by its hash, so a change to
     the style that is not built again shows here.
@@ -794,7 +818,8 @@ def script_rules(page: Page, script: str) -> tuple[bool, str]:
     if policies != [expected]:
         problems.append(f"the policy is {policies!r}, not {expected!r}")
     scripts = [attributes for tag, attributes in page.tags if tag == "script"]
-    if scripts != [{"src": SCRIPT}]:
+    wanted = [{"type": DATA_TYPE, "id": data}] if data else []
+    if scripts != [*wanted, {"src": name}]:
         problems.append(f"the scripts are {scripts!r}")
     lowered = script.lower()
     problems += [
@@ -805,7 +830,7 @@ def script_rules(page: Page, script: str) -> tuple[bool, str]:
     if ADDRESS.search(script):
         problems.append("the script holds an address")
     detail = (
-        f"1 script, {SCRIPT}, of {len(script.splitlines())} lines, without "
+        f"1 script, {name}, of {len(script.splitlines())} lines, without "
         f"{len(NOT_IN_SCRIPT)} words and without an address; the policy with "
         "the hash of the style"
     )
@@ -1484,17 +1509,20 @@ def checked(store) -> list[tuple[str, tuple[bool, str]]]:
     fetched = [
         (
             f"7 nothing the browser runs or fetches by itself, {name}",
-            nothing_fetched(other, with_script=name == SCRIPT_PAGE),
+            nothing_fetched(other, *SCRIPTS.get(name, ("", ""))),
         )
         for name, other in site.items()
     ]
-    if SCRIPT_PAGE in site:
-        fetched.append(
-            (
-                f"015-7 the script and the policy of {SCRIPT_PAGE}",
-                script_rules(site[SCRIPT_PAGE], SCRIPT_PATH.read_text()),
+    for name, (script, data) in SCRIPTS.items():
+        if name in site:
+            fetched.append(
+                (
+                    f"015-7 the script and the policy of {name}",
+                    script_rules(
+                        site[name], (SITE_FOLDER / script).read_text(), script, data
+                    ),
+                )
             )
-        )
     fetched.append(
         ("013-3 every link to a part of a page finds it", links_to_parts(site))
     )
