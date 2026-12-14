@@ -50,7 +50,6 @@ def test_every_key_with_one_floor_of_the_rule_and_a_sentence_has_no_problem():
 @pytest.mark.parametrize(
     ("rows", "problem"),
     [
-        ([row("cik-1")], "1 keys without a floor, such as name-beta"),
         ([row("cik-1"), row("name-beta"), row("cik-2")], "cik-2: not a key"),
         ([row("cik-1"), row("name-beta", "robots")], "name-beta: no floor of the rule"),
         ([row("cik-1"), row("name-beta", why="It makes chips")], "not one sentence"),
@@ -65,6 +64,8 @@ def test_the_rule_finds_each_kind_of_problem(rows, problem):
 
 
 def test_a_company_without_a_row_stands_under_not_placed_yet():
+    # A new company of the daily run is no problem: it waits for Claude
+    assert floors.problems_of([row("cik-1")], COMPANIES) == []
     found = floors.counts([row("cik-1")], COMPANIES)
     assert found["Chips & hardware"] == 1
     assert found[floors.NOT_PLACED] == 1
@@ -118,7 +119,7 @@ def test_the_check_finds_a_floor_the_rule_does_not_name(tmp_path):
     rule = check.FLOORS_PATH.read_text()
     assert check.floors_match(store, rule) == (
         True,
-        "2 companies, each on one of the 7 floors",
+        "2 companies, each on one of the 7 floors, 0 not placed yet",
     )
 
     ok, detail = check.floors_match(
@@ -127,16 +128,17 @@ def test_the_check_finds_a_floor_the_rule_does_not_name(tmp_path):
     assert not ok and "Power & land (power)" in detail
 
 
-def test_the_check_finds_a_company_without_a_floor(tmp_path):
+def test_the_check_counts_a_company_without_a_floor(tmp_path):
+    # It does not fail, so a new company does not stop the daily run; the
+    # line says how many wait, and criterion 1 holds when it says 0
     store = store_with(tmp_path, [row("cik-1")])
     ok, detail = check.floors_match(store, check.FLOORS_PATH.read_text())
-    assert not ok and "1 keys without a floor" in detail
+    assert ok and detail.endswith("1 not placed yet")
 
 
-def test_every_company_of_the_copy_stands_on_a_floor():
+def test_every_placement_of_the_copy_keeps_the_rule():
     rows = COPY.rows("company_floors")
     assert floors.problems_of(rows, COPY.rows("companies")) == []
-    assert floors.counts(rows, COPY.rows("companies"))[floors.NOT_PLACED] == 0
 
 
 def test_each_company_placed_on_little_information_is_listed_in_the_rule():

@@ -41,9 +41,11 @@ NOT_PLACED = "Not placed yet"
 def problems_of(rows: list[dict], company_rows: list[dict]) -> list[str]:
     """What is wrong with the placements, against the table companies.
 
-    Every key of the companies has one row, with a floor of the rule, one
+    Each row names a key of the companies, once, with a floor of the rule, one
     sentence why that ends in a full stop and holds no line break, and Claude
-    as the one who placed it. No row names a key the companies do not hold.
+    as the one who placed it. A key without a row is no problem: it stands
+    under "Not placed yet" until Claude places it (counts() says how many), so
+    a new company of the daily run does not stop the run.
     """
     keys = set(shown_names(company_rows))
     problems = []
@@ -62,9 +64,6 @@ def problems_of(rows: list[dict], company_rows: list[dict]) -> list[str]:
             problems.append(f"{key}: not one sentence why")
         if row["by"] != BY_CLAUDE:
             problems.append(f"{key}: not placed by Claude")
-    missing = sorted(keys - seen)
-    if missing:
-        problems.append(f"{len(missing)} keys without a floor, such as {missing[0]}")
     return problems
 
 
@@ -108,15 +107,10 @@ def placed(old: list[dict], new: list[dict]) -> list[dict]:
 def place(store, new: list[dict]) -> list[dict]:
     """Writes the placements into the table company_floors.
 
-    Stops before it writes anything if the table would break the rule, except
-    for keys that have no row yet: those stand under "Not placed yet".
+    Stops before it writes anything if the table would break the rule.
     """
     rows = placed(store.rows("company_floors"), new)
-    problems = [
-        problem
-        for problem in problems_of(rows, store.rows("companies"))
-        if "keys without a floor" not in problem
-    ]
+    problems = problems_of(rows, store.rows("companies"))
     if problems:
         raise StoreError("nothing placed: " + "; ".join(problems[:5]))
     store.replace({"company_floors": rows})

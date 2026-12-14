@@ -352,14 +352,13 @@ def test_the_problems_of_the_seats():
 # The seats of the repository
 
 
-def test_every_company_with_the_sec_number_has_the_seat_of_the_sec():
-    keys = shown_names(COPY.rows("companies"))
+def test_the_seat_of_a_company_with_the_sec_number_is_the_seat_of_the_sec():
+    # A key that the daily run has not fetched yet has no row: page.check
+    # counts it, and criterion 13 holds when it counts 0
     rows = {row["key"]: row for row in COPY.rows("company_seats")}
-    with_number = [key for key in keys if seats.cik_of(key)]
-    assert with_number and all(rows[key]["by"] == "SEC" for key in with_number)
-    assert all(
-        row["by"] == "Claude" for key, row in rows.items() if not seats.cik_of(key)
-    )
+    assert any(seats.cik_of(key) for key in rows)
+    for key, row in rows.items():
+        assert (row["by"] == "SEC") == bool(seats.cik_of(key)), key
 
 
 def test_the_seats_of_the_repository_break_no_rule_and_hold_no_street():

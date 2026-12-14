@@ -12,7 +12,7 @@ import pytest
 from test_extraction import COPY
 
 from deals.floors import FLOORS, NOT_PLACED
-from page import build, check, explorer, stack
+from page import build, check, explorer, places, stack
 
 SCRIPT = (Path(build.FOLDER) / "site" / "explorer.js").read_text()
 
@@ -77,8 +77,78 @@ def test_every_deal_that_names_two_companies_and_who_pays_is_one_wire(page):
     # A wire of a filing has the payer and the receiver of the deal's filing
     for wire in parts(page, "wire"):
         ends = [name for name in wire["class"].split() if name.startswith("of-")]
-        companies = [name for name in ends if not name.startswith("of-floor-")]
+        companies = [
+            name for name in ends if not name.startswith(("of-floor-", "of-flow-"))
+        ]
         assert len(companies) == 2, wire["href"]
+
+
+def test_each_wire_is_in_one_stream_and_each_stream_has_its_panel(page):
+    wires_in: dict[str, set[str]] = {}
+    for wire in parts(page, "wire"):
+        flows = [name for name in wire["class"].split() if name.startswith("of-flow-")]
+        assert len(flows) == 1, wire["href"]
+        wires_in.setdefault(flows[0].removeprefix("of-"), set()).add(wire["href"][1:])
+    assert set(wires_in) <= panel_ids(page)
+    # The map version draws no bands: the streams are the list of the overview
+    assert parts(page, "flow") == []
+
+
+def dot_centres(page: check.Page) -> dict[str, tuple[float, float]]:
+    """The middle of the dot of each company, by its key."""
+    centres = {}
+    key = None
+    for tag, attributes in page.tags:
+        if tag == "a" and attributes.get("class", "").split()[:1] == ["dot"]:
+            key = attributes["href"][1:]
+        elif tag == "circle" and attributes.get("class") == "core" and key:
+            centres[key] = (float(attributes["cx"]), float(attributes["cy"]))
+            key = None
+    return centres
+
+
+def seats_on_the_map() -> dict[str, tuple[float, float]]:
+    """The latitude and longitude of each seat that the lists of page/geo/
+    place, by its key."""
+    lists = places.read_lists()
+    points = {
+        row["key"]: places.point_of(row, lists) for row in COPY.rows("company_seats")
+    }
+    return {key: point[:2] for key, point in points.items() if point}
+
+
+def test_a_company_with_a_seat_stands_near_it_on_the_map_of_its_floor(page):
+    seats = seats_on_the_map()
+    keys = {row["key"] for row in COPY.rows("companies")}
+    assert set(seats) <= keys
+    floors = {row["key"]: row["floor"] for row in COPY.rows("company_floors")}
+    index = {floor: number for number, (floor, _) in enumerate(FLOORS)}
+    centres = dot_centres(page)
+    east_edge = stack.LEFT + stack.SHIFT + stack.MAP_WIDTH
+    for key in keys:
+        x, y = centres[key]
+        floor_top = stack.sheet_top(index[floors[key]])
+        if key in seats:
+            seat = stack.lay(index[floors[key]], *stack.map_point(*seats[key]))
+            # A crowd of one city spreads around it, never by more than this
+            assert abs(x - seat[0]) < 40 and abs(y - seat[1]) < 25, key
+        else:
+            # Under "No seat yet", right of the map of its floor
+            assert x > east_edge and floor_top < y < floor_top + stack.GAP, key
+
+
+def test_every_floor_shows_the_map_of_the_world_on_its_sheet(page):
+    lands = [
+        attributes
+        for tag, attributes in page.tags
+        if tag == "path" and attributes.get("class") == "land"
+    ]
+    assert [land["clip-path"] for land in lands] == [
+        f"url(#edge-{floor})" for floor, _ in reversed(FLOORS)
+    ]
+    # The same coast lines on every floor, one sheet lower each time
+    assert len({land["d"].count("M") for land in lands}) == 1
+    assert not [tag for tag, _ in page.tags if tag == "use"]
 
 
 def test_a_wire_shows_where_it_comes_from_and_whether_the_deal_is_final(page):
@@ -88,25 +158,28 @@ def test_a_wire_shows_where_it_comes_from_and_whether_the_deal_is_final(page):
         assert ("listed" in names) == wire["href"].startswith("#earlier-")
 
 
-def test_each_dot_stays_on_the_strip_that_the_floor_above_leaves_free():
-    assert max(stack.ROWS) + stack.DOT < stack.STRIP
-    assert max(stack.TOP_ROWS) < stack.SIDE - stack.CORNER
-    # The places do not depend on a selection: they come from the keys alone
-    one = stack.dot_places(2, ["a", "b", "c"])
-    assert one == stack.dot_places(2, ["a", "b", "c"])
-    assert len(set(one.values())) == 3
+def test_dots_of_one_city_stand_apart_around_it():
+    # Three companies at one seat: the first takes the seat, the others the
+    # first free places around it
+    one = stack.spread([("a", 100, 50), ("b", 100, 50), ("c", 100, 50)])
+    assert one["a"] == (100, 50)
+    assert one == stack.spread([("a", 100, 50), ("b", 100, 50), ("c", 100, 50)])
+    for first, second in [("a", "b"), ("a", "c"), ("b", "c")]:
+        (x1, y1), (x2, y2) = one[first], one[second]
+        assert ((x1 - x2) ** 2 + (y1 - y2) ** 2) ** 0.5 >= stack.ROOM
 
 
 def test_a_company_without_a_floor_stands_under_not_placed_yet():
     floors = stack.floor_list(["cik-1", "cik-2"], {"cik-1": "money"})
     assert floors[-1] == (stack.UNPLACED, NOT_PLACED)
     svg = "\n".join(
-        stack.stack_svg(
+        stack.world_svg(
             ["cik-1", "cik-2"],
             {"cik-1": "money"},
             {"cik-1": "One", "cik-2": "Two"},
             [],
-            {},
+            {"cik-1": [], "cik-2": []},
+            {"cik-1": {"lat": 47.6, "lon": -122.1, "place": "Redmond, WA"}},
         )
     )
     assert 'href="#cik-2" class="dot is-cik-2 of-floor-unplaced"' in svg
@@ -135,7 +208,14 @@ def test_every_floor_company_and_deal_has_a_panel(page):
     deals = {"deal-" + row["deal"] for row in COPY.rows("deals")}
     listed = {"earlier-" + row["deal"] for row in listed_deals()}
     floors = {f"floor-{floor}" for floor, _ in FLOORS}
-    assert ids == {"overview"} | floors | keys | deals | listed
+    flows = {
+        name.removeprefix("of-")
+        for wire in parts(page, "wire")
+        for name in wire["class"].split()
+        if name.startswith("of-flow-")
+    }
+    assert flows
+    assert ids == {"overview"} | floors | flows | keys | deals | listed
 
 
 def test_every_link_to_a_panel_finds_it(page):
@@ -154,6 +234,29 @@ def test_the_panel_of_a_deal_of_a_filing_links_each_filing_to_the_sec(page):
     for row in rows:
         if row["deal"] == deal:
             assert f"/{row['accession'].replace('-', '')}/" in panel
+
+
+def test_the_panel_of_a_company_names_its_seat_and_where_it_comes_from():
+    html = build.build_explorer(COPY)
+    rows = {row["key"]: row for row in COPY.rows("company_seats")}
+    on_map = seats_on_the_map()
+    for key in {row["key"] for row in COPY.rows("companies")}:
+        text = check.panel_text(html, key)
+        row = rows.get(key)
+        if row and row["by"] == "SEC":
+            assert "from the SEC's record of its business address" in text, key
+        elif row:
+            assert "placed by Claude." in text and row["why"] in text, key
+        assert ("No seat yet" in text) == (key not in on_map), key
+
+
+def test_the_check_finds_a_panel_that_does_not_name_its_seat():
+    html = build.build_explorer(COPY)
+    rule = check.SEATS_PATH.read_text()
+    assert check.seats_match(COPY, rule, html)[0]
+    wrong = html.replace("from the SEC's record of its business address", "", 1)
+    ok, detail = check.seats_match(COPY, rule, wrong)
+    assert not ok and "the panel does not say" in detail
 
 
 def test_the_panel_of_a_deal_of_a_list_links_the_list_and_its_row(page):

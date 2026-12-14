@@ -1,14 +1,20 @@
-"""The stack of the start page: the floors of the AI stack, a dot for each
-company and a wire for each deal between two of them (spec 015).
+"""The stack of the start page: the seven floors of the AI stack, each a map
+of the world, one above the other (spec 015, "How the stack is drawn").
 
-The picture is an SVG that the build writes into the page, as the map of
-spec 013 was. The floors are plates seen from above at a fixed angle, two to
-one, the top floor in front. Each floor shows the strip along its two front
-edges that the floor above leaves free, and its companies stand on that strip
-as dots, in rows, in the order of their keys. A wire leads from the company
-that pays to the company that receives. Between two companies of one floor it
-is an arc above that floor. The positions never change with a selection, so a
-wire always stays at its dots.
+Each floor is a map of the world, seen from the front at a slant, and lies
+above the floor below it with room between them. A company is a dot at its
+seat on the map of its floor. A company whose seat no list places stands in a
+small grid right of its floor, under "No seat yet". A wire leads from the
+company that pays to the company that receives: between two floors it bends
+to one side, on one floor it is an arc above the map.
+
+The seats come from the table company_seats, and page/places.py turns each
+into a point with the lists in page/geo/ (docs/seats.md). The coast lines
+come from page/geo/land.json, the land of Natural Earth at 1:110 million, in
+the public domain. Each floor draws the land on its sheet, simplified to what
+the picture can show, and cut off at the edges of the sheet. The projection
+is the plain one: east and north on the map are longitude and latitude on
+the globe.
 
 Every floor, dot and wire is a link to its panel on the same page. The
 picture is for the pointer: its links are left out of the order of the Tab
@@ -17,52 +23,75 @@ classes of each part say what it belongs to, so the script
 (page/site/explorer.js) can light the parts of a selection without knowing
 any data: "is-<id>" marks the part that is the selection itself, and
 "of-<id>" a part that belongs to it. The id is the address of a panel, such
-as "floor-cloud", "cik-1018724", "deal-0001628280-26-077444" or
-"earlier-<deal of a list>".
+as "floor-cloud", "cik-1018724", "deal-0001628280-26-077444",
+"earlier-<deal of a list>" or "flow-<floor>-<floor>" for the deals from one
+floor to another.
 
 The picture runs nothing and fetches nothing. Its only references, url(#...),
-point to its own gradients.
+point to its own gradients and to the edges of its own sheets.
 """
 
+import json
 import math
 from html import escape
+from pathlib import Path
 
 from deals.floors import FLOORS, NOT_PLACED
 from page.map import is_final
+from page.places import LAND, Lists, point_of, seat_text
 
 # The key of the floor of companies that Claude has not placed yet
 UNPLACED = "unplaced"
 
-# The side of a floor as seen from above, how much flatter than wide a floor
-# is drawn, the space between two floors, and the thickness of a plate
-SIDE = 280
-RATIO = 2.4
-GAP = 76
-THICK = 8
-# The strip of a floor that the floor above leaves free: as deep as the space
-# between them, measured on the floor
-STRIP = GAP * RATIO / 2
-# The rows of dots on the free strip: how far each lies behind the front edges,
-# and how far from the left and the right corner a row starts. The top floor
-# is free all over, so its rows spread over its whole plate.
-ROWS = (20, 50, 80)
-TOP_ROWS = (20, 62, 104, 146)
-CORNER = 18
-# The least room between two dots of a row, and the radius of a dot
-SPACING = 24
-DOT = 4.2
-# Room for the names of the floors on the left, and around the picture
-LEFT = 190
-TOP = 30
-RIGHT = 50
-BOTTOM = 36
-# How far a wire between two floors bends out, as a share of its length, and
-# how high an arc on one floor rises
-BEND = 0.2
-RISE = 0.32
-# The tip of a wire at the company that receives
-HEAD_LENGTH = 7.0
-HEAD_WIDTH = 3.4
+# The map: how wide it is drawn, and the latitudes of its north and south
+# edge. Antarctica and the far north are left out.
+MAP_WIDTH = 660
+NORTH = 78
+SOUTH = -56
+MAP_HEIGHT = MAP_WIDTH * (NORTH - SOUTH) / 360
+# How flat a sheet is seen, how far its north edge stands right of its south
+# edge, the room from one floor to the next, and the thickness of a sheet
+SQUASH = 0.42
+SHIFT = 72
+GAP = 128
+THICK = 6
+# Room for the names of the floors on the left, around the picture, and on
+# the right for the companies without a seat
+LEFT = 178
+TOP = 24
+TRAY = 126
+BOTTOM = 26
+# How far a point of a coast may lie from the simplified line, in the picture
+LEAVE = 0.45
+# A dot, the least room between two dots, and the steps of the spiral on which
+# a dot looks for room near its seat
+DOT = 3.4
+ROOM = 2 * DOT + 1.6
+SPIRAL = 2.6
+# The grid of the companies without a seat
+TRAY_COLUMNS = 6
+TRAY_STEP = 11
+# How far a wire between two floors bends, and how high an arc on one floor
+# rises, as a share of its length
+BEND = 0.14
+RISE = 0.3
+HEAD_LENGTH = 6.5
+HEAD_WIDTH = 3.1
+# A company in this many deals of the picture or more carries its name at rest
+NAMED_FROM = 3
+LETTER = 6.9
+
+
+def seat_points(seat_rows: list[dict], lists: Lists) -> dict[str, dict]:
+    """The seat of each company that the lists place: its latitude and
+    longitude, and the seat in words."""
+    found = {}
+    for seat in seat_rows:
+        point = point_of(seat, lists)
+        if point:
+            lat, lon, _ = point
+            found[seat["key"]] = {"lat": lat, "lon": lon, "place": seat_text(seat)}
+    return found
 
 
 def number(value: float) -> str:
@@ -77,148 +106,209 @@ def floor_list(keys: list[str], floor_of: dict[str, str]) -> list[tuple[str, str
     return floors
 
 
-def members(keys: list[str], floor_of: dict[str, str], floors) -> dict[str, list]:
-    """The keys on each floor, in the order of their keys."""
-    on = {floor: [] for floor, _ in floors}
-    for key in sorted(keys):
-        on[floor_of.get(key, UNPLACED)].append(key)
-    return on
+def classes(*names: str) -> str:
+    return escape(" ".join(name for name in names if name))
 
 
-def origin(index: int) -> tuple[float, float]:
-    """The back corner of a floor in the picture. The first floor is on top."""
-    return LEFT + SIDE, TOP + index * GAP
+def flow_id(payer_floor: str, receiver_floor: str) -> str:
+    """The address of the panel of a stream."""
+    return f"flow-{payer_floor}-{receiver_floor}"
 
 
-def at(index: int, x: float, y: float) -> tuple[float, float]:
-    """A point of a floor, x along its right edge and y along its left edge."""
-    ox, oy = origin(index)
-    return ox + x - y, oy + (x + y) / RATIO
+def flows_of(wires: list[dict], floors: list[tuple[str, str]]) -> dict:
+    """The wires of each stream, from the floor of the payer to the floor of
+    the receiver, in the order of the floors."""
+    order = {floor: index for index, (floor, _) in enumerate(floors)}
+    flows: dict[tuple[str, str], list[dict]] = {}
+    for wire in wires:
+        flows.setdefault((wire["payer_floor"], wire["receiver_floor"]), []).append(wire)
+    return dict(
+        sorted(flows.items(), key=lambda item: (order[item[0][0]], order[item[0][1]]))
+    )
 
 
-def corners(index: int, drop: float = 0) -> dict[str, tuple[float, float]]:
-    points = {
-        "back": at(index, 0, 0),
-        "right": at(index, SIDE, 0),
-        "front": at(index, SIDE, SIDE),
-        "left": at(index, 0, SIDE),
-    }
-    return {name: (x, y + drop) for name, (x, y) in points.items()}
+def map_point(lat: float, lon: float) -> tuple[float, float]:
+    """A place on the flat map, before it is laid on a floor. A seat beyond
+    the north or south edge stands on the edge."""
+    lat = min(max(lat, SOUTH), NORTH)
+    return (lon + 180) / 360 * MAP_WIDTH, (NORTH - lat) / (NORTH - SOUTH) * MAP_HEIGHT
 
 
-def row_point(inset: float, along: float) -> tuple[float, float]:
-    """A point of a row of dots, "along" counted from its start at the left.
+def unwrapped(ring: list[list[float]]) -> list[tuple[float, float]]:
+    """A ring whose longitudes run on across the line of 180 degrees, instead
+    of jumping from one edge of the map to the other."""
+    points = []
+    offset = 0.0
+    for index, (lon, lat) in enumerate(ring):
+        if index and abs(lon + offset - points[-1][0]) > 180:
+            offset += 360 if points[-1][0] > lon + offset else -360
+        points.append((lon + offset, lat))
+    return points
 
-    The row runs along the front left edge to the front corner, then along the
-    front right edge to the right corner.
+
+def sheet_top(index: int) -> float:
+    """Where the north edge of a floor stands in the picture."""
+    return TOP + index * GAP
+
+
+def lay(index: int, u: float, v: float) -> tuple[float, float]:
+    """A point of the flat map, laid on the sheet of a floor."""
+    return (
+        LEFT + SHIFT + u - SHIFT * v / MAP_HEIGHT,
+        sheet_top(index) + SQUASH * v,
+    )
+
+
+def simplified(points: list[tuple[float, float]]) -> list[tuple[float, float]]:
+    """A line with the points left out that lie closer than LEAVE to it (the
+    method of Douglas and Peucker). The first and the last point stay."""
+    if len(points) < 3:
+        return points
+    (x1, y1), (x2, y2) = points[0], points[-1]
+    dx, dy = x2 - x1, y2 - y1
+    length = math.hypot(dx, dy)
+    farthest, index = -1.0, 0
+    for place in range(1, len(points) - 1):
+        px, py = points[place]
+        if length:
+            distance = abs(dy * px - dx * py + x2 * y1 - y2 * x1) / length
+        else:
+            distance = math.hypot(px - x1, py - y1)
+        if distance > farthest:
+            farthest, index = distance, place
+    if farthest <= LEAVE:
+        return [points[0], points[-1]]
+    return simplified(points[: index + 1])[:-1] + simplified(points[index:])
+
+
+def land_rings(path: Path = LAND) -> list[list[tuple[float, float]]]:
+    """The coast lines of the whole world, laid on the top floor and simplified.
+
+    A land that crosses the line of 180 degrees, such as Russia or Fiji, is
+    laid twice, once from each edge of the map. The edge of each sheet cuts
+    off what lies beyond it.
     """
-    first = SIDE - inset - CORNER
-    if along <= first:
-        return CORNER + along, SIDE - inset
-    return SIDE - inset, SIDE - inset - (along - first)
-
-
-def row_length(inset: float) -> float:
-    return 2 * (SIDE - inset - CORNER)
-
-
-# Along an edge, one step of a floor is this long in the picture
-STEP = math.sqrt(1 + (1 / RATIO) ** 2)
-
-
-def row_insets(index: int, count: int) -> list[float]:
-    """The rows a floor's dots stand in: as few as hold them with room."""
-    rows = TOP_ROWS if index == 0 else ROWS
-    for used in range(1, len(rows) + 1):
-        insets = list(rows[:used]) if used > 1 else [rows[len(rows) // 2 - 1]]
-        room = sum(row_length(inset) * STEP / SPACING for inset in insets)
-        if count <= room * 0.6 or used == len(rows):
-            return insets
-    return list(rows)
-
-
-def dot_places(index: int, keys: list[str]) -> dict[str, tuple[float, float]]:
-    """Where the dot of each key stands in the picture.
-
-    The keys come in the order in which they stand from left to right. They
-    take turns between the rows, so each row runs through the whole order.
-    """
-    insets = row_insets(index, len(keys))
-    places = {}
-    for row, inset in enumerate(insets):
-        on_row = keys[row :: len(insets)]
-        length = row_length(inset)
-        for place, key in enumerate(on_row):
-            along = (
-                (place + 0.5 + 0.5 * row / len(insets)) * length / (len(on_row) + 0.5)
+    rings = []
+    for ring in json.loads(path.read_text(encoding="utf-8")):
+        ring = unwrapped(ring)
+        shifts = [0]
+        if min(lon for lon, _ in ring) < -180:
+            shifts.append(360)
+        if max(lon for lon, _ in ring) > 180:
+            shifts.append(-360)
+        for shift in shifts:
+            points = [
+                lay(
+                    0,
+                    (lon + shift + 180) / 360 * MAP_WIDTH,
+                    (NORTH - lat) / (NORTH - SOUTH) * MAP_HEIGHT,
+                )
+                for lon, lat in ring
+            ]
+            # Two halves, so that the first point of a closed ring is no
+            # different from the others
+            half = len(points) // 2
+            points = (
+                simplified(points[: half + 1])[:-1]
+                + simplified(points[half:] + points[:1])[:-1]
             )
-            places[key] = at(index, *row_point(inset, along))
-    return places
+            if len(points) > 2:
+                rings.append(points)
+    return rings
+
+
+def land_path(rings, index: int) -> str:
+    """The coast lines on the sheet of a floor, as one path."""
+    drop = sheet_top(index) - sheet_top(0)
+    parts = []
+    for ring in rings:
+        points = []
+        for x, y in ring:
+            point = f"{number(x)} {number(y + drop)}"
+            if not points or points[-1] != point:
+                points.append(point)
+        if len(points) > 2:
+            parts.append("M" + "L".join(points) + "Z")
+    return "".join(parts)
 
 
 def size(floors: int) -> tuple[float, float]:
     """The width and height of the picture."""
-    height = TOP + 2 * SIDE / RATIO + (floors - 1) * GAP + THICK + BOTTOM
-    return LEFT + 2 * SIDE + RIGHT, height
+    width = LEFT + SHIFT + MAP_WIDTH + TRAY
+    height = TOP + (floors - 1) * GAP + SQUASH * MAP_HEIGHT + THICK + BOTTOM
+    return width, height
 
 
-# How many times the dots are put in order, from the top floor to the bottom
-ROUNDS = 4
+# The dots
 
 
-def all_places(
-    floors: list[tuple[str, str]], on: dict[str, list[str]], partners: dict[str, set]
-) -> dict[str, tuple[float, float]]:
-    """Where every dot stands, each near the companies it has deals with.
+def spread(wanted: list[tuple[str, float, float]]) -> dict[str, tuple[float, float]]:
+    """Where the dots of one floor stand: each at its seat, or if another dot
+    stands there already, at the first free place on a spiral around it.
 
-    The dots of a floor start in the order of their keys. Then, in a few
-    rounds, the dots of each floor are put in the order of the mean place from
-    left to right of their partners, so fewer wires cross. A dot without a
-    partner keeps its place, and equal places go by key.
+    The spiral is flat like the sheet, so a crowd of dots lies on the map.
+    "wanted" holds the keys in the order in which they take their place.
     """
-    order = {floor: list(on[floor]) for floor, _ in floors}
+    places: dict[str, tuple[float, float]] = {}
+    for key, x, y in wanted:
+        step = 0
+        while True:
+            radius = SPIRAL * math.sqrt(step)
+            angle = step * 2.399963
+            px = x + radius * math.cos(angle)
+            py = y + radius * math.sin(angle) * 0.62
+            if all(math.hypot(px - qx, py - qy) >= ROOM for qx, qy in places.values()):
+                places[key] = (px, py)
+                break
+            step += 1
+    return places
 
-    def placed() -> dict[str, tuple[float, float]]:
-        places = {}
-        for index, (floor, _) in enumerate(floors):
-            places |= dot_places(index, order[floor])
-        return places
 
-    for _ in range(ROUNDS):
-        for floor, _ in floors:
-            places = placed()
+def tray_point(index: int, place: int) -> tuple[float, float]:
+    """The place of a company without a seat in the grid right of its floor."""
+    row, column = divmod(place, TRAY_COLUMNS)
+    x0 = LEFT + SHIFT + MAP_WIDTH + 26
+    return x0 + column * TRAY_STEP, sheet_top(index) + 30 + row * TRAY_STEP
 
-            def mean_place(key: str, places=places) -> tuple[float, str]:
-                xs = [places[partner][0] for partner in partners.get(key, ())]
-                return (sum(xs) / len(xs) if xs else places[key][0], key)
 
-            order[floor] = sorted(order[floor], key=mean_place)
-    return placed()
+def all_places(floors, keys, floor_of, seats, deals_in) -> dict[str, tuple]:
+    """Where every dot stands. The companies with the most deals take their
+    seats first."""
+    places = {}
+    for index, (floor, _) in enumerate(floors):
+        on = sorted(
+            (key for key in keys if floor_of.get(key, UNPLACED) == floor),
+            key=lambda key: (-deals_in[key], key),
+        )
+        wanted = []
+        for key in on:
+            if key in seats:
+                x, y = lay(index, *map_point(seats[key]["lat"], seats[key]["lon"]))
+                wanted.append((key, x, y))
+        places |= spread(wanted)
+        unseated = sorted(key for key in on if key not in seats)
+        for place, key in enumerate(unseated):
+            places[key] = tray_point(index, place)
+    return places
 
 
 # The wires
 
 
-def wire_path(
-    start: tuple[float, float], end: tuple[float, float], same_floor: bool
-) -> tuple[str, tuple[float, float]]:
+def wire_path(start, end, same_floor: bool) -> tuple[str, tuple[float, float]]:
     """The curve of a wire and its control point.
 
-    On one floor the wire rises above it as an arc. Between two floors it
-    bends away from the middle of the stack, so it does not run along the
-    front corners.
+    On one floor the wire rises above the map as an arc. Between two floors it
+    bends to its right, so a wire down and a wire up between the same two
+    places do not lie on each other.
     """
     (x1, y1), (x2, y2) = start, end
     middle_x, middle_y = (x1 + x2) / 2, (y1 + y2) / 2
     length = math.hypot(x2 - x1, y2 - y1) or 1.0
     if same_floor:
-        control = (middle_x, middle_y - RISE * length - 10)
+        control = (middle_x, middle_y - RISE * length - 8)
     else:
-        # The perpendicular of the line, turned away from the middle
         nx, ny = -(y2 - y1) / length, (x2 - x1) / length
-        centre_x = LEFT + SIDE
-        if (nx >= 0) != (middle_x >= centre_x):
-            nx, ny = -nx, -ny
         control = (middle_x + nx * BEND * length, middle_y + ny * BEND * length)
     cx, cy = control
     path = (
@@ -228,12 +318,12 @@ def wire_path(
     return path, control
 
 
-def head_path(control: tuple[float, float], end: tuple[float, float]) -> str:
+def head_path(control, end) -> str:
     """The tip of a wire at the company that receives, along the curve."""
     (cx, cy), (x, y) = control, end
     length = math.hypot(x - cx, y - cy) or 1.0
     ux, uy = (x - cx) / length, (y - cy) / length
-    tip_x, tip_y = x - ux * (DOT + 1.5), y - uy * (DOT + 1.5)
+    tip_x, tip_y = x - ux * (DOT + 1.2), y - uy * (DOT + 1.2)
     base_x, base_y = tip_x - ux * HEAD_LENGTH, tip_y - uy * HEAD_LENGTH
     side_x, side_y = -uy * HEAD_WIDTH, ux * HEAD_WIDTH
     points = [
@@ -244,42 +334,56 @@ def head_path(control: tuple[float, float], end: tuple[float, float]) -> str:
     return "M" + "L".join(f"{number(px)} {number(py)}" for px, py in points) + "Z"
 
 
-# The picture
+# The parts of the picture
+
+
+def sheet(index: int) -> list[tuple[float, float]]:
+    """The corners of the sheet of a floor: north-west, north-east, south-east
+    and south-west."""
+    return [
+        lay(index, 0, 0),
+        lay(index, MAP_WIDTH, 0),
+        lay(index, MAP_WIDTH, MAP_HEIGHT),
+        lay(index, 0, MAP_HEIGHT),
+    ]
 
 
 def points_text(points) -> str:
     return " ".join(f"{number(x)},{number(y)}" for x, y in points)
 
 
-def classes(*names: str) -> str:
-    return escape(" ".join(name for name in names if name))
-
-
-def floor_part(index: int, floor: str, name: str, count: int) -> list[str]:
-    """One plate with its name, as a link to the panel of the floor."""
-    top = corners(index)
-    low = corners(index, THICK)
-    plate = [top["back"], top["right"], top["front"], top["left"]]
-    left_side = [top["left"], top["front"], low["front"], low["left"]]
-    right_side = [top["front"], top["right"], low["right"], low["front"]]
-    shadow = [(x, y + 14) for x, y in plate]
-    label_x, label_y = top["left"][0] - 22, top["left"][1]
+def floor_part(
+    index: int,
+    floor: str,
+    name: str,
+    count: int,
+    unseated: int,
+    belongs: list[str],
+    land: str,
+) -> list[str]:
+    """One sheet with its map and its name, as a link to the panel of the floor."""
+    corners = sheet(index)
+    _, _, south_east, south_west = corners
+    front = [
+        south_west,
+        south_east,
+        (south_east[0], south_east[1] + THICK),
+        (south_west[0], south_west[1] + THICK),
+    ]
+    shadow = [(x + 4, y + 16) for x, y in corners]
+    label_x = south_west[0] - 16
+    label_y = sheet_top(index) + SQUASH * MAP_HEIGHT * 0.5
     companies = f"{count} compan{'y' if count == 1 else 'ies'}"
-    return [
-        (
-            f'<a href="#floor-{floor}" class="{classes("floor", "is-floor-" + floor)}" '
-            'tabindex="-1">'
-        ),
+    names = ["floor", "is-floor-" + floor, *("of-" + b for b in belongs)]
+    lines = [
+        f'<a href="#floor-{floor}" class="{classes(*names)}" tabindex="-1">',
         f"<title>{escape(name)}: {companies}</title>",
         f'<polygon class="shadow" points="{points_text(shadow)}"/>',
-        f'<polygon class="side left" points="{points_text(left_side)}"/>',
-        f'<polygon class="side right" points="{points_text(right_side)}"/>',
-        f'<polygon class="plate" points="{points_text(plate)}" fill="url(#plate)"/>',
-        f'<polygon class="lift" points="{points_text(plate)}" fill="url(#lift)"/>',
-        (
-            f'<polyline class="edge" points="'
-            f'{points_text([top["left"], top["front"], top["right"]])}"/>'
-        ),
+        f'<polygon class="side" points="{points_text(front)}"/>',
+        f'<polygon class="plate" points="{points_text(corners)}" fill="url(#sea)"/>',
+        f'<path class="land" d="{land}" clip-path="url(#edge-{floor})"/>',
+        f'<polygon class="lift" points="{points_text(corners)}" fill="url(#lift)"/>',
+        f'<polygon class="edge" points="{points_text(corners)}"/>',
         (
             f'<text class="floor-name" x="{number(label_x)}" y="{number(label_y - 3)}">'
             f"{escape(name)}</text>"
@@ -288,8 +392,14 @@ def floor_part(index: int, floor: str, name: str, count: int) -> list[str]:
             f'<text class="floor-count" x="{number(label_x)}" y="{number(label_y + 15)}">'
             f"{companies}</text>"
         ),
-        "</a>",
     ]
+    if unseated:
+        x, y = tray_point(index, 0)
+        lines.append(
+            f'<text class="tray-name" x="{number(x - DOT)}" y="{number(y - 11)}">'
+            "No seat yet</text>"
+        )
+    return [*lines, "</a>"]
 
 
 def wire_part(wire: dict, start, end, same_floor: bool) -> list[str]:
@@ -306,6 +416,7 @@ def wire_part(wire: dict, start, end, same_floor: bool) -> list[str]:
         *sorted(
             {"of-floor-" + wire["payer_floor"], "of-floor-" + wire["receiver_floor"]}
         ),
+        "of-" + flow_id(wire["payer_floor"], wire["receiver_floor"]),
     ]
     return [
         f'<a href="#{escape(wire["id"])}" class="{classes(*names)}" tabindex="-1">',
@@ -318,85 +429,177 @@ def wire_part(wire: dict, start, end, same_floor: bool) -> list[str]:
     ]
 
 
-def dot_part(key: str, place, name: str, floor: str, belongs: list[str]) -> list[str]:
+def dot_part(key: str, place, title: str, floor: str, belongs: list[str]) -> str:
     """One company, as a link to its panel."""
     x, y = number(place[0]), number(place[1])
     names = ["dot", "is-" + key, "of-floor-" + floor, *("of-" + b for b in belongs)]
-    return [
-        (
-            f'<a href="#{escape(key)}" class="{classes(*names)}" tabindex="-1">'
-            f"<title>{escape(name)}</title>"
-            f'<circle class="halo" cx="{x}" cy="{y}" r="11"/>'
-            f'<circle class="core" cx="{x}" cy="{y}" r="{number(DOT)}"/></a>'
-        )
-    ]
-
-
-def label_part(key: str, place, name: str, belongs: list[str]) -> str:
-    """The name of a company, shown while it, a partner or one of its deals is
-    selected.
-
-    It stands on the side of the dot away from the right edge of the picture.
-    """
-    x, y = place
-    to_left = x > LEFT + SIDE * 1.4
-    anchor = ' text-anchor="end"' if to_left else ""
-    label_x = x - 9 if to_left else x + 9
-    names = ["label", "is-" + key, *("of-" + part for part in belongs)]
     return (
-        f'<text class="{classes(*names)}" x="{number(label_x)}" y="{number(y + 4)}"'
-        f"{anchor}>{escape(name)}</text>"
+        f'<a href="#{escape(key)}" class="{classes(*names)}" tabindex="-1">'
+        f"<title>{escape(title)}</title>"
+        f'<circle class="halo" cx="{x}" cy="{y}" r="10"/>'
+        f'<circle class="core" cx="{x}" cy="{y}" r="{number(DOT)}"/></a>'
     )
 
 
-def stack_svg(
+def label_places(place, name: str) -> list[tuple]:
+    """The places a name can stand at its dot, each with the box it covers and
+    whether it needs a thin line to its dot.
+
+    First right or left beside the dot, then above and below it, then further
+    out, a line higher or lower, with a thin line. Far west the name looks for
+    room on the left first, over the sea, and far east too.
+    """
+    x, y = place
+    width = LETTER * len(name)
+    seaward = x < LEFT + SHIFT + MAP_WIDTH * 0.3 or x > LEFT + SHIFT + MAP_WIDTH * 0.72
+    sides = (-1, 1) if seaward else (1, -1)
+    places = []
+    for side, away, dy in [(side, 8, 0) for side in sides] + [
+        (side, away, dy)
+        for away in (30, 52)
+        for dy in (0, -13, 13, -26, 26)
+        for side in sides
+    ]:
+        text_x = x + side * away
+        left = text_x if side > 0 else text_x - width
+        box = (left - 2, y + dy - 7, left + width + 2, y + dy + 7)
+        anchor = "start" if side > 0 else "end"
+        places.append((text_x, y + dy + 4, anchor, box, away > 8))
+        if away == 8 and side == sides[1]:
+            for dy in (-12, 16):
+                box = (x - width / 2 - 2, y + dy - 11, x + width / 2 + 2, y + dy + 3)
+                places.append((x, y + dy, "middle", box, False))
+    return places
+
+
+def overlaps(box, other) -> bool:
+    return not (
+        box[2] <= other[0]
+        or other[2] <= box[0]
+        or box[3] <= other[1]
+        or other[3] <= box[1]
+    )
+
+
+def label_spots(named: list[str], others: list[str], places, names) -> dict:
+    """Where the name of each company stands.
+
+    The companies with the most deals come first, then every other name,
+    which shows only with a selection. Each name stands at the first of its
+    places that covers no name placed before it and no dot of the companies
+    with the most deals; if there is none, beside its dot.
+    """
+    dots = [
+        (places[k][0] - DOT, places[k][1] - DOT, places[k][0] + DOT, places[k][1] + DOT)
+        for k in named
+    ]
+    chosen: dict[str, tuple] = {}
+    for key in [*named, *others]:
+        options = label_places(places[key], names[key])
+        taken = [option[3] for option in chosen.values()] + dots
+        free = [o for o in options if not any(overlaps(o[3], box) for box in taken)]
+        chosen[key] = (free or options)[0]
+    return chosen
+
+
+def label_part(key, place, name, belongs, spot, named: bool) -> str:
+    """The name of a company, shown while it, a partner or one of its deals is
+    selected, and always for the companies with the most deals. A name that
+    stands away from its dot has a thin line to it."""
+    x, y, anchor, _, leader = spot
+    names = ["label", "named" if named else "", "is-" + key]
+    names += ["of-" + part for part in belongs]
+    end = "" if anchor == "start" else f' text-anchor="{anchor}"'
+    line = ""
+    if leader:
+        side = 1 if anchor == "start" else -1
+        dot_x, dot_y = place
+        line = (
+            f'<path class="leader" d="M{number(dot_x + side * (DOT + 1.5))} '
+            f'{number(dot_y)}L{number(x - side * 3)} {number(y - 4)}"/>'
+        )
+    return (
+        f'<g class="{classes(*names)}">{line}'
+        f'<text x="{number(x)}" y="{number(y)}"{end}>{escape(name)}</text></g>'
+    )
+
+
+def world_svg(
     keys: list[str],
     floor_of: dict[str, str],
     names: dict[str, str],
     wires: list[dict],
     deals_of: dict[str, list[str]],
+    seats: dict[str, dict],
 ) -> list[str]:
-    """The whole picture.
-
-    "wires" holds the deals that name two companies and who pays, each with
-    its panel's id, its title, its payer and receiver and whether it comes
-    from a filing. "deals_of" holds the ids of the deals of each company, with
-    or without a wire.
-    """
+    """The whole picture."""
     floors = floor_list(keys, floor_of)
-    on = members(keys, floor_of, floors)
     index_of = {floor: index for index, (floor, _) in enumerate(floors)}
     counterparts: dict[str, set[str]] = {key: set() for key in keys}
+    deals_in = {key: 0 for key in keys}
     for wire in wires:
         counterparts[wire["payer"]].add(wire["receiver"])
         counterparts[wire["receiver"]].add(wire["payer"])
-    places = all_places(floors, on, counterparts)
+        deals_in[wire["payer"]] += 1
+        deals_in[wire["receiver"]] += 1
+    places = all_places(floors, keys, floor_of, seats, deals_in)
+    rings = land_rings()
     width, height = size(len(floors))
-    companies = len(keys)
+    flows = flows_of(wires, floors)
+    flows_at: dict[str, list[str]] = {key: [] for key in keys}
+    flows_on: dict[str, list[str]] = {floor: [] for floor, _ in floors}
+    for pair, flow in flows.items():
+        for key in sorted({w["payer"] for w in flow} | {w["receiver"] for w in flow}):
+            flows_at[key].append(flow_id(*pair))
+        for floor in dict.fromkeys(pair):
+            flows_on[floor].append(flow_id(*pair))
+    named = sorted(
+        (key for key in keys if deals_in[key] >= NAMED_FROM),
+        key=lambda key: (-deals_in[key], key),
+    )
+    others = sorted(
+        (key for key in keys if key not in named), key=lambda k: (-deals_in[k], k)
+    )
+    spots = label_spots(named, others, places, names)
     lines = [
         (
-            f'<svg class="stack" viewBox="0 0 {number(width)} {number(height)}" '
+            f'<svg class="stack world" viewBox="0 0 {number(width)} {number(height)}" '
             'role="group" aria-labelledby="stack-title">'
         ),
         (
-            f'<title id="stack-title">The AI stack: {companies} companies on '
-            f"{len(floors)} floors, and {len(wires)} deals between two of them</title>"
+            f'<title id="stack-title">The AI stack as {len(floors)} maps of the '
+            f"world: {len(keys)} companies at their seats, and {len(wires)} deals "
+            "between two of them</title>"
         ),
         "<defs>",
-        '<linearGradient id="plate" x1="0.5" y1="0" x2="0.5" y2="1">',
-        '<stop offset="0" stop-color="#34312B"/>',
-        '<stop offset="1" stop-color="#24221E"/>',
+        '<linearGradient id="sea" x1="0.5" y1="0" x2="0.5" y2="1">',
+        '<stop offset="0" stop-color="#1B1A17"/>',
+        '<stop offset="1" stop-color="#201F1B"/>',
         "</linearGradient>",
-        '<radialGradient id="lift" cx="0.5" cy="0.62" r="0.62">',
-        '<stop offset="0" stop-color="#F2A83E" stop-opacity="0.16"/>',
-        '<stop offset="1" stop-color="#F2A83E" stop-opacity="0.03"/>',
+        '<radialGradient id="lift" cx="0.5" cy="0.6" r="0.7">',
+        '<stop offset="0" stop-color="#F2A83E" stop-opacity="0.12"/>',
+        '<stop offset="1" stop-color="#F2A83E" stop-opacity="0.02"/>',
         "</radialGradient>",
+        *(
+            f'<clipPath id="edge-{floor}"><polygon points="{points_text(sheet(index))}"/>'
+            "</clipPath>"
+            for index, (floor, _) in enumerate(floors)
+        ),
         "</defs>",
         '<g class="floors">',
     ]
-    # The bottom floor first, so each floor above covers the back of the one below
     for floor, name in reversed(floors):
-        lines += floor_part(index_of[floor], floor, name, len(on[floor]))
+        on = [key for key in keys if floor_of.get(key, UNPLACED) == floor]
+        unseated = sum(key not in seats for key in on)
+        lines += floor_part(
+            index_of[floor],
+            floor,
+            name,
+            len(on),
+            unseated,
+            flows_on[floor],
+            land_path(rings, index_of[floor]),
+        )
     lines += ["</g>", '<g class="wires">']
     for wire in wires:
         same = wire["payer_floor"] == wire["receiver_floor"]
@@ -404,11 +607,18 @@ def stack_svg(
     lines += ["</g>", '<g class="dots">']
     for key in sorted(keys):
         floor = floor_of.get(key, UNPLACED)
-        belongs = sorted(counterparts[key]) + deals_of.get(key, [])
-        lines += dot_part(key, places[key], names[key], floor, belongs)
+        belongs = sorted(counterparts[key]) + deals_of.get(key, []) + flows_at[key]
+        seat = seats[key]["place"] if key in seats else "no seat yet"
+        lines.append(
+            dot_part(key, places[key], f"{names[key]}, {seat}", floor, belongs)
+        )
     lines += ["</g>", '<g class="labels" aria-hidden="true">']
     for key in sorted(keys):
         belongs = sorted(counterparts[key]) + deals_of.get(key, [])
-        lines.append(label_part(key, places[key], names[key], belongs))
+        if key in named:
+            belongs += [*flows_at[key], "floor-" + floor_of.get(key, UNPLACED)]
+        lines.append(
+            label_part(key, places[key], names[key], belongs, spots[key], key in named)
+        )
     lines += ["</g>", "</svg>"]
     return lines

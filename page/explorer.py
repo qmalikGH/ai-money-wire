@@ -43,8 +43,17 @@ from page.frame import (
 )
 from page.map import company_names, is_final
 from page.overview import newest_deals
+from page.places import read_lists, seat_text
 from page.stack import LEFT as STACK_LEFT
-from page.stack import UNPLACED, floor_list, size, stack_svg
+from page.stack import (
+    UNPLACED,
+    floor_list,
+    flow_id,
+    flows_of,
+    seat_points,
+    size,
+    world_svg,
+)
 
 EXPLORER_PAGE = "explorer.html"
 SCRIPT = "explorer.js"
@@ -56,6 +65,8 @@ HEADING = "Who pays whom in the AI boom, as the filings say."
 # pages of their own (spec 015, "In scope", 5)
 ALL_FILINGS = f"{HOME_PAGE}#deals"
 METHOD = f"{HOME_PAGE}#method"
+# Where a company's seat comes from, and what it is not
+SEATS_RULE = f"{REPOSITORY}/blob/main/docs/seats.md"
 # A company's filings at the SEC
 SEC_COMPANY = "https://www.sec.gov/edgar/browse/?CIK="
 
@@ -165,35 +176,46 @@ html:not(.js) .panel:target ~ .panel.first { display: none; }
 .sides dt { color: var(--muted); min-width: 6.5em; }
 .sides dd { margin: 0; }
 /* The stack */
-.stack .side.left { fill: #1C1B18; }
-.stack .side.right { fill: #191815; }
+.stack .side { fill: #1B1A17; }
+.stack .land { fill: #444037; }
 .stack .edge { fill: none; stroke: var(--dim); stroke-width: 1; }
-.stack .shadow { fill: #000; opacity: 0; }
+.stack .shadow { fill: #000; opacity: 0.22; }
+.stack .tray-name { font: 12px var(--sans); fill: var(--muted); }
 .stack .lift { opacity: 0; }
 .stack .floor-name { font: 15px var(--sans); fill: var(--text); text-anchor: end; }
 .stack .floor-count { font: 13px var(--sans); fill: var(--muted); text-anchor: end; }
 .stack .floor:hover .floor-name { fill: var(--accent); }
 .stack a:focus { outline: none; }
-.stack .hit { fill: none; stroke: #000; stroke-opacity: 0; stroke-width: 9; pointer-events: stroke; }
+.stack.has-sel .wire:not(.on):not(.sel):not(.peek) { opacity: 0.12; }
+.stack .hit { fill: none; stroke: #000; stroke-opacity: 0; stroke-width: 9; pointer-events: none; }
+.stack .wire.on .hit, .stack .wire.sel .hit { pointer-events: stroke; }
 .stack .line, .stack .glow { fill: none; pointer-events: none; }
-.stack .filing .line { stroke: var(--accent); stroke-width: 1.3; opacity: 0.5; }
-.stack .listed .line { stroke: var(--listed); stroke-width: 1.1; opacity: 0.45; }
+.stack .filing .line { stroke: var(--accent); stroke-width: 1; opacity: 0.42; }
+.stack .listed .line { stroke: var(--listed-on); stroke-width: 0.9; opacity: 0.14; }
+.stack .wire.peek .line { opacity: 0.95; }
 .stack .open .line { stroke-dasharray: 0.5 4; stroke-linecap: round; stroke-width: 1.6; }
 .stack .glow { stroke: var(--accent); stroke-width: 7; opacity: 0; }
 .stack .head { opacity: 0; pointer-events: none; fill: var(--accent); }
 .stack .listed .head { fill: var(--listed-on); }
 .stack .wire:hover .line { opacity: 1; }
-.stack .dot .core { fill: var(--dot); }
-.stack .dot .halo { fill: var(--accent); opacity: 0; }
+.stack .wire.peek .head { opacity: 1; }
+.stack .dot .core { fill: var(--muted); }
+.stack .dot .halo { fill: var(--accent); opacity: 0; pointer-events: none; }
+.stack .dot .core { stroke: transparent; stroke-width: 1.6; }
 .stack .dot:hover .core { fill: var(--text); }
 .stack .label { font: 13px var(--sans); fill: var(--text); paint-order: stroke; stroke: var(--ground); stroke-width: 4px; stroke-linejoin: round; opacity: 0; pointer-events: none; }
+.stack .label.named { opacity: 1; fill: var(--quote); }
+.stack .leader { fill: none; stroke: var(--muted); stroke-width: 0.8; opacity: 0.8; }
+.stack .label.peek { opacity: 1; fill: var(--text); }
 /* What a selection lights, and what steps back */
 .stack .floor.sel .lift { opacity: 1; }
-.stack .floor.sel .shadow { opacity: 0.45; }
+.stack .floor.sel .shadow { opacity: 0.5; }
 .stack .floor.sel .edge { stroke: var(--accent); }
 .stack.sel-floor .floor:not(.sel) { opacity: 0.45; }
-.stack.has-sel .dot:not(.on):not(.sel) { opacity: 0.3; }
-.stack.has-sel .wire:not(.on):not(.sel) { opacity: 0.07; }
+.stack.sel-flow .floor:not(.on) { opacity: 0.45; }
+.stack.has-sel .dot:not(.on):not(.sel):not(.peek) { opacity: 0.3; }
+.stack .dot.peek .core { fill: var(--text); }
+.stack.has-sel .label.named:not(.on):not(.sel):not(.peek) { opacity: 0; }
 .stack .dot.on .core { fill: var(--text); }
 .stack .dot.sel .core { fill: var(--accent); }
 .stack .dot.sel .halo { opacity: 0.25; }
@@ -203,7 +225,7 @@ html:not(.js) .panel:target ~ .panel.first { display: none; }
 .stack .wire.sel .line { stroke: var(--accent); opacity: 1; stroke-width: 2.6; }
 .stack .wire.sel .glow { opacity: 0.28; }
 .stack .wire.sel .head { opacity: 1; fill: var(--accent); }
-.stack .label.on, .stack .label.sel { opacity: 1; }
+.stack .label.on, .stack .label.sel { opacity: 1; fill: var(--text); }
 .stack .label.sel { fill: var(--accent); }
 .stack .floor, .stack .wire, .stack .dot, .stack .label, .stack .lift, .stack .shadow { transition: opacity 0.24s ease-out; }
 /* The newest deals */
@@ -231,7 +253,7 @@ footer p { margin: 0; }
   .intro h1 { font-size: 36px; margin-top: 32px; }
   .stack-box { overflow: hidden; }
   .stack-box .stack { width: WIDE%; max-height: none; margin-left: -SHIFT%; }
-  .stack .floor-name, .stack .floor-count, .stack .label { display: none; }
+  .stack .floor-name, .stack .floor-count, .stack .label, .stack .tray-name { display: none; }
   .panel h2 { font-size: 28px; }
   .tiles { grid-template-columns: minmax(0, 1fr); }
 }
@@ -321,6 +343,10 @@ class Explorer:
         self.keys = sorted(self.names)
         floor_rows = store.rows("company_floors")
         self.floor_of = floor_of(floor_rows)
+        seat_rows = store.rows("company_seats")
+        self.seat_row = {row["key"]: row for row in seat_rows}
+        # The point of each seat that the lists of page/geo/ place
+        self.seats = seat_points(seat_rows, read_lists())
         self.why = {row["key"]: row["why"] for row in floor_rows}
         self.floors = floor_list(self.keys, self.floor_of)
         company_rows = store.rows("companies")
@@ -395,8 +421,8 @@ class Explorer:
     # The parts of the page
 
     def stack(self) -> list[str]:
-        return stack_svg(
-            self.keys, self.floor_of, self.names, self.wires, self.deals_of
+        return world_svg(
+            self.keys, self.floor_of, self.names, self.wires, self.deals_of, self.seats
         )
 
     def company_link(self, key: str) -> str:
@@ -410,6 +436,8 @@ class Explorer:
         for key in self.keys:
             on[self.floor(key)] += 1
         from_filings = sum(wire["from_filing"] for wire in self.wires)
+        flows = flows_of(self.wires, self.floors)
+        unseated = sum(key not in self.seats for key in self.keys)
         lines = [
             (
                 '<section class="panel first" id="overview" tabindex="-1" '
@@ -420,11 +448,33 @@ class Explorer:
                 f"{len(self.floors)} floors</h2>"
             ),
             (
-                "<p>Each dot is a company, on the floor of the business it does in "
-                "its deals. Each wire is a deal in which one of them pays another: "
-                f"{from_filings} from filings since {date(PAGE_STARTS)}, and "
-                f"{len(self.wires) - from_filings} from two public lists before.</p>"
+                "<p>Each floor is a map of the world. Each dot is a company at its "
+                "seat, on the floor of the business it does in its deals. In "
+                f"{len(self.wires)} deals one of them pays another: {from_filings} "
+                f"from filings since {date(PAGE_STARTS)}, and "
+                f"{len(self.wires) - from_filings} from two public lists before. "
+                "Select a floor, a company or a stream below to see its deals one "
+                "by one.</p>"
             ),
+            "<h3>Where the money goes</h3>",
+            '<ul class="floors">',
+        ]
+        by_size = sorted(flows.items(), key=lambda item: -len(item[1]))
+        for (payer_floor, receiver_floor), wires in by_size:
+            pips = "".join(
+                f'<span class="{"filing" if wire["from_filing"] else "listed"}"></span>'
+                for wire in sorted(wires, key=lambda w: not w["from_filing"])
+            )
+            lines.append(
+                f'<li><a href="#{flow_id(payer_floor, receiver_floor)}">'
+                f'<span class="head"><span class="name">'
+                f"{escape(self.flow_name(payer_floor, receiver_floor))}</span>"
+                f'<span class="count">{len(wires)}</span></span>'
+                f'<span class="pips" aria-hidden="true">{pips}</span></a></li>'
+            )
+        lines += [
+            "</ul>",
+            "<h3>The floors</h3>",
             '<ul class="floors">',
         ]
         for floor, name in self.floors:
@@ -437,7 +487,7 @@ class Explorer:
             )
         lines += [
             "</ul>",
-            "<h3>How to read a wire</h3>",
+            "<h3>How to read the picture</h3>",
             '<ul class="legend">',
             legend_line("filing", "A deal in a filing, with its quotes"),
             legend_line("listed", "A deal from a public list"),
@@ -445,10 +495,73 @@ class Explorer:
             "</ul>",
             (
                 '<p class="note">A wire leads from the company that pays to the '
-                "company that receives. When it is selected, its tip points to the "
-                "one that receives. Between two companies of one floor it is an arc. "
-                "Select a floor, a company or a wire to see what the filings say.</p>"
+                "company that receives, and its tip points to the one that "
+                "receives. Between two companies of one floor it is an arc. Where "
+                "several companies share a city, their dots stand close around "
+                "it.</p>"
             ),
+            (
+                '<p class="note">A seat is the address of a company\'s head office, '
+                "as the SEC records it or as Claude placed it. It is not the place "
+                "where the money of a deal lands: data centres and factories often "
+                "stand elsewhere. A company whose seat no list of places holds "
+                "stands beside its floor, under “No seat yet”: "
+                f"{unseated} of {len(self.keys)} today. "
+                f"{link(SEATS_RULE, 'Where a seat comes from')}.</p>"
+            ),
+            "</section>",
+        ]
+        return lines
+
+    def flow_name(self, payer_floor: str, receiver_floor: str) -> str:
+        if payer_floor == receiver_floor:
+            return f"Within {self.floor_name(payer_floor)}"
+        return f"{self.floor_name(payer_floor)} to {self.floor_name(receiver_floor)}"
+
+    def flow_panel(self, pair: tuple[str, str], wires: list[dict]) -> list[str]:
+        payer_floor, receiver_floor = pair
+        panel = flow_id(*pair)
+        from_filings = sum(wire["from_filing"] for wire in wires)
+        payer_name = self.floor_name(payer_floor)
+        if payer_floor == receiver_floor:
+            who = f"a company of {escape(payer_name)} pays another of the same floor"
+            floors = f'<a href="#floor-{payer_floor}">{escape(payer_name)}</a>'
+        else:
+            receiver_name = self.floor_name(receiver_floor)
+            who = (
+                f"a company of {escape(payer_name)} pays a company of "
+                f"{escape(receiver_name)}"
+            )
+            floors = (
+                f'<a href="#floor-{payer_floor}">{escape(payer_name)}</a> and '
+                f'<a href="#floor-{receiver_floor}">{escape(receiver_name)}</a>'
+            )
+        pips = "".join(
+            f'<span class="{"filing" if wire["from_filing"] else "listed"}"></span>'
+            for wire in sorted(wires, key=lambda w: not w["from_filing"])
+        )
+        facts = {panel_id(fact): fact for fact in self.facts}
+        deals = sorted(
+            (facts[wire["id"]] for wire in wires),
+            key=lambda fact: (fact["day"], fact["deal"]),
+            reverse=True,
+        )
+        lines = [
+            (
+                f'<section class="panel" id="{panel}" tabindex="-1" '
+                f'aria-labelledby="{panel}-title">'
+            ),
+            f'<h2 id="{panel}-title">{escape(self.flow_name(*pair))}</h2>',
+            (
+                f"<p>{plural(len(wires), 'deal')} in which {who}: {from_filings} "
+                f"in filings and {len(wires) - from_filings} from public lists.</p>"
+            ),
+            f'<p class="pips" aria-hidden="true">{pips}</p>',
+            f"<p>The floors: {floors}.</p>",
+            f"<h3>Its {plural(len(wires), 'deal')}</h3>",
+            '<ul class="deal-list">',
+            *(self.deal_line(fact) for fact in deals),
+            "</ul>",
             "</section>",
         ]
         return lines
@@ -523,6 +636,7 @@ class Explorer:
             f'<p>On the floor <a href="#floor-{floor}">'
             f"{escape(self.floor_name(floor))}</a>.{why}</p>"
         )
+        lines.append(f"<p>{self.seat_sentence(key)}</p>")
         if key.startswith("cik-"):
             cik = key.removeprefix("cik-")
             lines.append(
@@ -537,6 +651,33 @@ class Explorer:
         for deal in deals:
             lines.append(self.deal_line(facts[deal]))
         return [*lines, "</ul>", "</section>"]
+
+    def seat_sentence(self, key: str) -> str:
+        """Where the company's seat is and where it comes from (spec 015, "What
+        the page says about a seat")."""
+        row = self.seat_row.get(key)
+        if row is None:
+            return (
+                "Its seat is not known yet, so it stands under “No seat yet” beside "
+                "its floor."
+            )
+        place = escape(seat_text(row))
+        if row["by"] == "SEC":
+            sentence = (
+                f"Its seat: {place}, from the SEC's record of its business address."
+            )
+        else:
+            sentence = f"Its seat: {place}, placed by Claude."
+        if key not in self.seats:
+            return (
+                f"{sentence} None of the lists of places holds it, so it stands "
+                "under “No seat yet” beside its floor."
+            )
+        if row["listed_as"]:
+            sentence += f" On the map it stands at {escape(row['listed_as'])}."
+        if row["why"]:
+            sentence += f" {escape(row['why'])}"
+        return sentence
 
     def deal_line(self, fact: dict) -> str:
         source = "filing" if fact["from_filing"] else "listed"
@@ -667,6 +808,8 @@ class Explorer:
         lines = ['<section class="panels" aria-label="What is selected">']
         for floor, name in self.floors:
             lines += self.floor_panel(floor, name)
+        for pair, wires in flows_of(self.wires, self.floors).items():
+            lines += self.flow_panel(pair, wires)
         for key in self.keys:
             lines += self.company_panel(key)
         for fact in self.facts:

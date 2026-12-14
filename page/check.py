@@ -27,7 +27,10 @@ from html.parser import HTMLParser
 from pathlib import Path
 
 from database.store import StoreError, open_store
-from deals.floors import FLOOR_NAMES, problems_of
+from deals import seats
+from deals.companies import shown_names
+from deals.floors import FLOOR_NAMES, NOT_PLACED, problems_of
+from deals.floors import counts as floor_counts
 from extraction.check import no_api_keys, no_contact_details, repository_files
 from extraction.files import MODELS, read_prices, read_rows
 from extraction.report import chosen_model, model_results, read_measurement
@@ -35,6 +38,7 @@ from fresh_sample.files import LABELS_Q_PATH, SAMPLE_PATH
 from page.build import PAGE_PATH, read_answers, read_filings
 from page.check_design import design_results
 from page.earlier import read_names
+from page.places import point_of, read_lists, seat_text
 
 ROOT = Path(__file__).parent.parent
 NUMBERS_PATH = ROOT / "docs" / "extraction-numbers.md"
@@ -1345,7 +1349,12 @@ FLOORS_PATH = Path(__file__).parent.parent / "docs" / "floors.md"
 
 def floors_match(store, rule: str) -> tuple[bool, str]:
     """Criterion 1 of spec 015: the rule names the seven floors, and every
-    company has a row with a floor of the rule and one sentence why."""
+    company has a row with a floor of the rule and one sentence why.
+
+    A company without a row stands under "Not placed yet" and fails nothing,
+    so that a new company does not stop the daily run. The line says how many
+    wait for Claude: criterion 1 holds when it says 0.
+    """
     missing = [
         f"{name} ({key})"
         for key, name in FLOOR_NAMES.items()
@@ -1354,10 +1363,92 @@ def floors_match(store, rule: str) -> tuple[bool, str]:
     if missing:
         return False, "docs/floors.md does not name the floor " + ", ".join(missing)
     rows = store.rows("company_floors")
-    problems = problems_of(rows, store.rows("companies"))
+    company_rows = store.rows("companies")
+    problems = problems_of(rows, company_rows)
     if problems:
         return False, "; ".join(problems[:3])
-    return True, f"{len(rows)} companies, each on one of the {len(FLOOR_NAMES)} floors"
+    waiting = floor_counts(rows, company_rows)[NOT_PLACED]
+    return True, (
+        f"{len(rows)} companies, each on one of the {len(FLOOR_NAMES)} floors, "
+        f"{waiting} not placed yet"
+    )
+
+
+SEATS_PATH = Path(__file__).parent.parent / "docs" / "seats.md"
+# The sections of docs/seats.md that the code and the page refer to
+SEATS_SECTIONS = (
+    "## Where a seat comes from",
+    "## From a seat to a point",
+    "## What a seat is not",
+)
+
+
+def panel_text(html: str, panel: str) -> str | None:
+    """The text of the panel of the start screen with this id, or None if it
+    has none."""
+    found = html.find(f' id="{panel}" tabindex="-1"')
+    if found < 0:
+        return None
+    start = html.rfind("<section", 0, found)
+    return Page(html[start : html.find("</section>", found)]).text
+
+
+def seats_match(store, rule: str, html: str) -> tuple[bool, str]:
+    """Criterion 13 of spec 015: docs/seats.md says where a seat comes from and
+    what it is not, every row of company_seats keeps the rule of
+    deals/seats.py, the panel of each company names its seat and where it
+    comes from, or says that it has none yet, and the overview counts the
+    companies under "No seat yet".
+
+    A company without a row fails nothing, as for the floors: the line says
+    how many companies with the SEC's number have no seat yet, and criterion
+    13 holds when it says 0.
+    """
+    missing = [section for section in SEATS_SECTIONS if section not in rule]
+    if missing:
+        return False, "docs/seats.md has no section " + ", ".join(missing)
+    rows = store.rows("company_seats")
+    company_rows = store.rows("companies")
+    lists = read_lists()
+    problems = seats.problems_of(rows, company_rows, lists)
+    by_key = {row["key"]: row for row in rows}
+    keys = sorted(shown_names(company_rows))
+    unseated = 0
+    for key in keys:
+        text = panel_text(html, key)
+        if text is None:
+            problems.append(f"{key}: no panel")
+            continue
+        row = by_key.get(key)
+        point = point_of(row, lists) if row else None
+        wanted = []
+        if row:
+            source = (
+                "from the SEC's record of its business address."
+                if row["by"] == seats.BY_SEC
+                else "placed by Claude."
+            )
+            wanted.append(f"Its seat: {seat_text(row)}, {source}")
+        if point is None:
+            unseated += 1
+            wanted.append(seats.NO_SEAT)
+        elif row["listed_as"]:
+            wanted.append(f"On the map it stands at {row['listed_as']}.")
+        absent = [words for words in wanted if words not in text]
+        if absent:
+            problems.append(f"{key}: the panel does not say {absent[0]!r}")
+    sentence = f"under “{seats.NO_SEAT}”: {unseated} of {len(keys)} today"
+    if sentence not in (panel_text(html, "overview") or ""):
+        problems.append(f"the overview does not say {sentence!r}")
+    if problems:
+        return False, "; ".join(problems[:3])
+    found = seats.counts(rows, company_rows, lists)
+    return True, (
+        f"{found['SEC']} seats of the SEC and {found['Claude']} of Claude, "
+        f"{found['on the map']} on the map, {unseated} under {seats.NO_SEAT}, "
+        f"{len(seats.wanted(rows, company_rows))} with the SEC's number not "
+        "fetched yet"
+    )
 
 
 def checked(store) -> list[tuple[str, tuple[bool, str]]]:
@@ -1440,6 +1531,14 @@ def checked(store) -> list[tuple[str, tuple[bool, str]]]:
         (
             "015-1 every company on a floor",
             floors_match(store, FLOORS_PATH.read_text()),
+        ),
+        (
+            "015-13 the seats",
+            seats_match(
+                store,
+                SEATS_PATH.read_text(),
+                (SITE_FOLDER / SCRIPT_PAGE).read_text(),
+            ),
         ),
         *design_results(
             page,
