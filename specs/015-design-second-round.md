@@ -159,7 +159,7 @@ For the pages of this package, criterion 7 of this spec takes their place. Specs
 
 **Recommended:** three variants as the brief describes them ("The look"), each with a dark ground, one accent colour used sparingly, and the fonts of the device. The typewriter font is used only for small labels and numbers. Each variant has much empty space and almost no borders. They differ in their ground, their accent and their type sizes. Q picks one.
 
-**This goes against what Q attached:** the screenshot that Q attached for the look has a light ground and five colours, while the brief's list says "a dark ground and one accent colour". The variants follow the list. The draft's dark look with amber was what read like a terminal. In the variants, the typewriter font, the borders and the equal loudness that caused this are gone.
+**This goes against what Q attached:** the screenshot that Q attached for the look has a light ground and five colours, while the brief's list says "a dark ground and one accent colour". The variants follow the list. What read like a trading terminal in the draft, as the brief says, were "typewriter labels everywhere, a ticker, many bordered cards, everything equally loud" (`docs/design/015-brief.md`, first section). In the variants these are gone. Corrected on 2026-12-14: an earlier version of this row said that the draft's dark look with amber read like a terminal. Q did not say that, and on 2026-12-14 he said that he never rejected look B with its amber; he picked it.
 
 **Alternative:** two of the three variants on a dark ground and one on a light ground, so the screenshot can be compared too.
 

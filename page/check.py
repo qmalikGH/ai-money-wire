@@ -1,4 +1,4 @@
-"""Tests the page against criteria 2 to 9 of spec 005, criterion 8 of specs 007 and 009, criterion 6 of spec 010, and criteria 1 to 4 of spec 013.
+"""Tests the page against criteria 2 to 9 of spec 005, criterion 8 of specs 007 and 009, criterion 6 of spec 010, criteria 1 to 4 of spec 013, and criteria 1 and 7 of spec 015.
 
 Usage:
     python -m page.check
@@ -7,7 +7,8 @@ Reads page/site/index.html as it is committed and compares it with the tables
 of the database (spec 014), with docs/extraction-numbers.md and with
 docs/fields-numbers.md. Reads page/site/earlier.html and compares it with the
 table earlier_deals and the files of the sample in earlier/data (spec 010). The tiles, the map, the newest and the largest deals of spec 013
-are checked in page.check_design. What the page must hold is written
+are checked in page.check_design. The start screen of spec 015,
+page/site/explorer.html, is checked for the rules of its script. What the page must hold is written
 here once more, as the spec says it, and not taken from page/build.py. So a
 mistake in the build shows here.
 
@@ -16,7 +17,9 @@ any rule failed. Needs SUPABASE_URL, and the key of the database where no
 proxy puts it in, as page.build does.
 """
 
+import base64
 import csv
+import hashlib
 import re
 import sys
 from collections import Counter
@@ -52,6 +55,38 @@ SITE_FOLDER = PAGE_PATH.parent
 LEGAL_PAGE = "legal.html"
 EARLIER_PAGE = "earlier.html"
 SITE_PAGES = ["index.html", "privacy.html", LEGAL_PAGE, EARLIER_PAGE]
+# Spec 015, criterion 7: the start screen runs one script, the site's own. It
+# holds none of these words and no address
+SCRIPT_PAGE = "explorer.html"
+SCRIPT = "explorer.js"
+SCRIPT_PATH = SITE_FOLDER / SCRIPT
+NOT_IN_SCRIPT = [
+    "fetch",
+    "XMLHttpRequest",
+    "WebSocket",
+    "EventSource",
+    "sendBeacon",
+    "import",
+    "eval",
+    "Function(",
+    "innerHTML",
+    "outerHTML",
+    "insertAdjacentHTML",
+    "document.write",
+    "cookie",
+    "localStorage",
+    "sessionStorage",
+    "indexedDB",
+]
+ADDRESS = re.compile(r"://|\bwww\.|\bhttps?:", re.IGNORECASE)
+# The Content Security Policy of the start screen: scripts and pictures only
+# from the site's own address, only the page's own style block, no connection
+POLICY = (
+    "default-src 'none'; script-src 'self'; style-src '{style}'; "
+    "img-src 'self'; base-uri 'none'; form-action 'none'"
+)
+# A reference of a picture to a part of the page itself, which fetches nothing
+OWN_PART = re.compile(r"url\(#[A-Za-z][\w-]*\)")
 
 # The page "Earlier deals" of spec 010 and the data it shows
 EARLIER_PATH = SITE_FOLDER / EARLIER_PAGE
@@ -663,13 +698,43 @@ def person_column(
 # Criterion 7
 
 
-def nothing_fetched(page: Page) -> tuple[bool, str]:
-    """No script, no form, no frame, and no address the browser fetches by itself."""
-    problems = sorted({f"<{tag}>" for tag, _ in page.tags if tag in FETCHING_TAGS})
+def allowed_tags(page: Page) -> set[int]:
+    """The places among the tags of the start screen that spec 015 allows.
+
+    One tag <script src="explorer.js"> and nothing else in it, and one tag
+    <meta> with the Content Security Policy. A second one of either is not
+    allowed.
+    """
+    allowed, script, policy = set(), False, False
+    for place, (tag, attributes) in enumerate(page.tags):
+        if tag == "script" and attributes == {"src": SCRIPT} and not script:
+            allowed.add(place)
+            script = True
+        elif (
+            tag == "meta"
+            and set(attributes) == {"http-equiv", "content"}
+            and attributes["http-equiv"] == "Content-Security-Policy"
+            and not policy
+        ):
+            allowed.add(place)
+            policy = True
+    return allowed
+
+
+def nothing_fetched(page: Page, with_script: bool = False) -> tuple[bool, str]:
+    """No script, no form, no frame, and no address the browser fetches by itself.
+
+    With "with_script", the page may run the site's own script and carry the
+    Content Security Policy (spec 015, criterion 7). A picture may point to a
+    part of itself, such as url(#plate).
+    """
+    allowed = allowed_tags(page) if with_script else set()
+    tags = [entry for place, entry in enumerate(page.tags) if place not in allowed]
+    problems = sorted({f"<{tag}>" for tag, _ in tags if tag in FETCHING_TAGS})
     problems += sorted(
         {
             f"{name} in <{tag}>"
-            for tag, attributes in page.tags
+            for tag, attributes in tags
             for name in attributes
             if name in FETCHING_ATTRIBUTES or (name == "href" and tag != "a")
         }
@@ -685,7 +750,8 @@ def nothing_fetched(page: Page) -> tuple[bool, str]:
             f"url( in {name} of <{tag}>"
             for tag, attributes in page.tags
             for name, value in attributes.items()
-            if name != "style" and "url(" in (value or "").replace(" ", "").lower()
+            if name != "style"
+            and "url(" in OWN_PART.sub("", value or "").replace(" ", "").lower()
         }
     )
     links = [href or "" for _, href in page.links]
@@ -698,6 +764,47 @@ def nothing_fetched(page: Page) -> tuple[bool, str]:
         and (not href or href.partition("#")[0] not in ["", *SITE_PAGES])
     ]
     detail = f"{len(page.tags)} tags, {len(links)} links that the visitor clicks"
+    return result(problems, detail)
+
+
+def style_hash(style: str) -> str:
+    return (
+        "sha256-" + base64.b64encode(hashlib.sha256(style.encode()).digest()).decode()
+    )
+
+
+def script_rules(page: Page, script: str) -> tuple[bool, str]:
+    """Spec 015, criterion 7: the start screen carries its Content Security
+    Policy, and its script holds none of the words of the spec and no address.
+
+    The policy allows the style block of the page by its hash, so a change to
+    the style that is not built again shows here.
+    """
+    problems = []
+    policies = [
+        attributes.get("content")
+        for tag, attributes in page.tags
+        if tag == "meta" and attributes.get("http-equiv") == "Content-Security-Policy"
+    ]
+    expected = POLICY.format(style=style_hash(page.style))
+    if policies != [expected]:
+        problems.append(f"the policy is {policies!r}, not {expected!r}")
+    scripts = [attributes for tag, attributes in page.tags if tag == "script"]
+    if scripts != [{"src": SCRIPT}]:
+        problems.append(f"the scripts are {scripts!r}")
+    lowered = script.lower()
+    problems += [
+        f"the script holds {word!r}"
+        for word in NOT_IN_SCRIPT
+        if word.lower() in lowered
+    ]
+    if ADDRESS.search(script):
+        problems.append("the script holds an address")
+    detail = (
+        f"1 script, {SCRIPT}, of {len(script.splitlines())} lines, without "
+        f"{len(NOT_IN_SCRIPT)} words and without an address; the policy with "
+        "the hash of the style"
+    )
     return result(problems, detail)
 
 
@@ -1286,10 +1393,17 @@ def checked(store) -> list[tuple[str, tuple[bool, str]]]:
     fetched = [
         (
             f"7 nothing the browser runs or fetches by itself, {name}",
-            nothing_fetched(other),
+            nothing_fetched(other, with_script=name == SCRIPT_PAGE),
         )
         for name, other in site.items()
     ]
+    if SCRIPT_PAGE in site:
+        fetched.append(
+            (
+                f"015-7 the script and the policy of {SCRIPT_PAGE}",
+                script_rules(site[SCRIPT_PAGE], SCRIPT_PATH.read_text()),
+            )
+        )
     fetched.append(
         ("013-3 every link to a part of a page finds it", links_to_parts(site))
     )

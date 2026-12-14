@@ -51,6 +51,7 @@ from fresh_sample.files import LABELS_Q_PATH, ROW, SAMPLE_PATH
 from labelled_set.files import LABELS_CLAUDE_PATH, SET_PATH
 from page import overview as overview_part
 from page.earlier import earlier_page
+from page.explorer import EXPLORER_PAGE, explorer_page
 from page.frame import (
     DEALS_RESULTS,
     EARLIER_PAGE,
@@ -81,6 +82,8 @@ FOLDER = Path(__file__).parent
 PAGE_PATH = FOLDER / "site" / "index.html"
 PRIVACY_PATH = FOLDER / "site" / "privacy.html"
 EARLIER_PATH = FOLDER / "site" / EARLIER_PAGE
+# The start screen of spec 015, beside the main page until Q has looked at it
+EXPLORER_PATH = FOLDER / "site" / EXPLORER_PAGE
 
 # The answers the table shows, in this order within a filing day (spec 005)
 SHOWN_LABELS = ("yes", "borderline")
@@ -891,7 +894,7 @@ def render(
     return document(NAME, body)
 
 
-def build_page(
+def page_data(
     store,
     data_folder: Path = EXTRACTION_DATA_FOLDER,
     set_path: Path = SET_PATH,
@@ -900,7 +903,8 @@ def build_page(
     sample_path: Path = SAMPLE_PATH,
     labels_q_path: Path = LABELS_Q_PATH,
     fields_folder: Path = FIELDS_DATA_FOLDER,
-) -> str:
+) -> dict:
+    """What the main page and the explorer read from the data and the measurements."""
     measurement = read_measurement(
         data_folder, set_path, labels_path, instructions_path
     )
@@ -918,7 +922,30 @@ def build_page(
     if field_numbers:
         shown = tuple(f for f in FIELDS if field_numbers["fields"][f]["shown"])
     fields = read_fields(store)
-    facts = deal_facts(fields, shown, store)
+    return {
+        "model": model,
+        "measurement": measurement,
+        "answers": answers,
+        "filings": filings,
+        "check": check,
+        "field_numbers": field_numbers,
+        "shown": shown,
+        "fields": fields,
+        "facts": deal_facts(fields, shown, store),
+        "groups": deal_groups(
+            table_rows(answers, filings, check["labels"], fields, shown),
+            *read_deals(store),
+        ),
+        "missed": missed_deals(answers, filings, Path(fields_folder)),
+        "run_time": last_run(store.rows("answer_runs")),
+    }
+
+
+def build_page(store, **paths) -> str:
+    """The main page. "paths" may name other files of the measurements, for tests."""
+    data = page_data(store, **paths)
+    answers, filings = data["answers"], data["filings"]
+    facts = data["facts"]
     names = company_names(store)
     overview = {
         "facts": facts,
@@ -927,30 +954,53 @@ def build_page(
         "keys": len(names),
     }
     return render(
-        MODELS[model][1],
-        deal_groups(
-            table_rows(answers, filings, check["labels"], fields, shown),
-            *read_deals(store),
-        ),
+        MODELS[data["model"]][1],
+        data["groups"],
         counts_per_day(answers, filings),
-        last_run(store.rows("answer_runs")),
-        accuracy(measurement, model),
-        check,
+        data["run_time"],
+        accuracy(data["measurement"], data["model"]),
+        data["check"],
         how_runs_start(store.rows("daily_runs")),
-        field_numbers,
-        read_in_part(answers, fields),
-        missed_deals(answers, filings, Path(fields_folder)),
+        data["field_numbers"],
+        read_in_part(answers, data["fields"]),
+        data["missed"],
         forms_read(answers, filings),
         overview,
     )
 
 
+def build_explorer(store, **paths) -> str:
+    """The start screen of spec 015: the stack, its panels and the newest deals."""
+    data = page_data(store, **paths)
+    result = accuracy(data["measurement"], data["model"])
+    field_numbers = data["field_numbers"]
+    measured = {
+        "label_agree": sum(
+            result["counts"][(label, label)] for label in REFERENCE_LABELS
+        ),
+        "label_tests": result["filings"],
+        "field_tests": field_numbers["rows"] if field_numbers else 0,
+        "fields": {
+            FIELD_NAMES[field]: field_numbers["fields"][field]["agree"]
+            for field in data["shown"]
+        },
+    }
+    return explorer_page(
+        store,
+        data["facts"] + earlier_facts(store),
+        data["groups"],
+        measured,
+        data["run_time"],
+    )
+
+
 def built_pages(store) -> list[tuple[Path, str]]:
-    """The three pages, each with the file it is written to."""
+    """The pages, each with the file it is written to."""
     return [
         (PAGE_PATH, build_page(store)),
         (PRIVACY_PATH, privacy_page()),
         (EARLIER_PATH, earlier_page(store)),
+        (EXPLORER_PATH, build_explorer(store)),
     ]
 
 
