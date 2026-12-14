@@ -1,6 +1,6 @@
 # 015 Design, second round: the explorer
 
-Status: approved by Q on 2026-12-13. Changed with his approval on 2026-12-14: the map comes into this package, with the seats of the companies ("Decisions needed", from "The map" to "The size of the page")
+Status: approved by Q on 2026-12-13. Changed with his approval on 2026-12-14: the map comes into this package, with the seats of the companies ("Decisions needed", from "The map" to "The size of the page"). Set aside by Q for the design of the page on 2026-12-14: its criteria no longer bind the design. The floors (criterion 1), the seats (criterion 13) and the rules of the script and its policy (criterion 7) stay; the rules that hold for every design are in `docs/design.md`, "Rules that stay". The report built instead is described there, in "The report of 2026-12-14"
 
 ## Goal
 

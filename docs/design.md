@@ -1,8 +1,76 @@
-# Map and design: results of package 013
+# Design of the page
+
+The design of the page, newest first: the report of 2026-12-14, then the results of package 013.
+
+## The report of 2026-12-14
+
+On 2026-12-14 Q set spec 015 aside for the design of the page: "Ignoriere die Spec komplett. Beachtet ihr nicht. Es sei denn, es geht um irgendwelche sicherheitskritischen Sachen." He had seen two previews outside the repository, a globe and a first dashboard, and asked for a report like one of Power BI: pages instead of one long page, a flat map instead of a globe, clear words for "filing", "list" and "deal", and an answer to the question which company receives the most money in all. The report is `page/site/dashboard.html`, built by `page/dashboard.py`, with its script `page/site/dashboard.js`, written by hand. The main page `index.html` and the explorer of spec 015 stay as they are until Q decides.
+
+### Rules that stay
+
+These hold for every design, with or without a spec. They come from `CLAUDE.md` or protect privacy and security:
+
+- The page loads nothing from another server and sends nothing. Its Content Security Policy allows only its own script and its own style block, and `python -m page.check` checks the policy and the words of the script.
+- No name or contact detail of a person, no secret, no full text of a filing.
+- Every deal links to its source: a filing at the SEC, or the list it was copied from.
+- Every number can be recomputed from the files in `data/`, and a test does it.
+- No commit to `main`, and no pull request until Q says so.
+
+### What was built
+
+Five pages, with their tabs at the bottom, and one row of filters on top that holds on every page. On a screen of 1440 by 900 pixels each page fits the window, and only a list scrolls in its card. On a phone the pages flow down and the tabs stay at the bottom of the screen. A click on any bar, band, cell, city or company filters the whole report, and every filter shows as a tag that can be removed.
+
+1. **Money**: three figures with one sentence each (the deals, the dollars of final deals, the companies), the companies that receive the most dollars or, switched, that pay the most, and a flow from the largest payers to the largest receivers.
+2. **Map**: a flat map of the world in the Equal Earth projection, drawn as dots from the land of Natural Earth (`page/geo/land.json`), with the companies at their head offices. It moves and zooms with the mouse, two fingers or buttons, and has four views. Close points become one marker with a count; close up, each place names its companies. Beside it the cities, and for a selected city its companies, each with its floor, its deals and its dollars. Lines from who pays to who receives appear only for a selection, wider for more dollars, in amber for a filing and in cream for a list.
+3. **Stack**: who pays whom from floor to floor, as a count of deals or as dollars, and the seven floors with their companies.
+4. **Deals**: the deals by month, by kind and by status, and the table. A name opens the deal with its quotes and its link to the filing or to the list.
+5. **About the data**: what a deal, an SEC filing, a public list, a final deal and the sums are; the way from 3,038 filings read to 52 deals; and what the numbers are not.
+
+The sums of money count a deal only when it is final (binding, definitive, confirmed, or a change to an earlier agreement), names who pays whom, and states dollars. An amount "up to" counts in full and is marked. A deal that is not final stands as a pale end of its bar and is not added. A row of a list that names no payer, such as "Various compute providers and Anthropic" with 900.9 billion dollars, holds single deals that stand beside it, so it is not added either. With the data of the run of 2026-12-13, 13:40 UTC, 73 of the 128 deals count, together 2.2 trillion dollars. SB Energy receives the most (440 billion), then Oracle (365 billion, and 500 billion more in a framework that is not final) and OpenAI (227 billion). Most of these dollars come from the two public lists.
+
+The four kinds of deal have their own colours, which passed the checks of colour blindness and contrast on the dark cards: blue for computing, data centres and power, aqua for shares and loans, violet for chips and equipment, magenta for anything else. Amber stays the colour of a filing, grey the colour of a list.
+
+The page is 666 KB, 109 KB compressed; the script 50 KB, 15 KB compressed.
+
+### How it was checked
+
+- `tests/test_dashboard.py` counts the sums again from the data block of the page and from the facts of the build, checks that every deal of the tables is in the data once, with the amount of its list, that every deal, company and floor has its detail and every deal a link to its source, that every point lies on the map, that the page holds no `style` attribute and no button of its own, and that the check refuses a second block of data.
+- `python -m page.check` checks for `dashboard.html` that the browser runs and fetches nothing but its script (criterion 7), the policy and the words of the script (015-7), and that every link to a part of a page finds it.
+- In Chromium, at 1440 by 900 and at 390 pixels: no page scrolls on the large screen, none scrolls sideways on the phone, no error, and no request to another address. Clicked through: Oracle in the ranking, its lines on the map, New York in the cities, the zoom, the floors as dollars, a deal and a company in the drawer, and "Show only its deals".
+
+### Screenshots
+
+The page "Money":
+
+![The page Money](design/report-money.jpg)
+
+The map, and the map with Oracle selected:
+
+![The map](design/report-map.jpg)
+
+![The map with Oracle selected](design/report-map-oracle.jpg)
+
+The page "Deals":
+
+![The page Deals](design/report-deals.jpg)
+
+On a phone:
+
+![The page Money on a phone](design/report-phone.jpg)
+
+### Open
+
+- Q looks at the report and decides whether it becomes the start page, and what becomes of the explorer (`page/site/explorer.html`).
+- The other pages (All filings, Method, Earlier deals) get the same header and look in a package of their own.
+- A detailed map with streets and data centres, for example MapLibre with tiles served from this site, needs the places of data centres first, which the data does not have yet.
+- Not checked: Safari and Firefox.
+
+## Map and design: results of package 013
+
 
 State on 2026-12-13. Spec: `specs/013-map-and-design.md`, approved by Q on 2026-12-13.
 
-## What was built
+### What was built
 
 The page now looks like Q's mock-up "KI-Geldflüsse: Ergebnisseite (Entwurf)" of 2026-12-05. It shows a map of the money flows above the table of deals. From top to bottom:
 
@@ -27,7 +95,7 @@ The programs:
 | `page/check_design.py` | Counts the tiles, arrows, newest and largest deals again from the files |
 | `tests/test_design.py` | 19 tests of the rule of the map, the sections and the check |
 
-## What was taken from the mock-up
+### What was taken from the mock-up
 
 | Part | As in the mock-up |
 |---|---|
@@ -42,7 +110,7 @@ The programs:
 | Largest deals | A name, then a bar 18 px high: filled for a final deal, outlined for one that is not |
 | Steps | Four steps of "How an entry gets here" |
 
-## What was left out, and why
+### What was left out, and why
 
 Decided in the spec, under "What is left out of the mock-up":
 
@@ -55,7 +123,7 @@ Decided in the spec, under "What is left out of the mock-up":
 
 `python -m page.check` looks for each of the left-out sentences on the page (line "013-1").
 
-## How the map is drawn
+### How the map is drawn
 
 The rule is the spec's: the 12 companies with the most stated dollars, counted over the deals in filings and the earlier deals together, and every deal between two of them. Within that rule Claude made these choices:
 
@@ -76,7 +144,7 @@ The rule is the spec's: the 12 companies with the most stated dollars, counted o
 
 The map today: 20 deals in 13 arrows between OpenAI, Oracle, Anthropic, SB Energy, Nvidia, SpaceX, Amazon, Broadcom, Alphabet, SoftBank, Microsoft and CoreWeave, in the order of their dollars, clockwise from the top. SpaceX stands sixth because its deal with Apollo Global Management in a filing (up to $51.3B) counts too. All 20 arrows come from the public lists. Of the 52 deals in filings, 31 have two named companies and a payer, and none of them is between two of the 12. The line under the map says so, and only that: after the review of 2026-12-13, Q had it no longer say that the deals in filings are between smaller companies, because SpaceX is one of the 12. The largest arrow is OpenAI to Oracle, $800 billion in 2 deals, dashed because its largest deal, the Stargate framework, is not binding.
 
-## How it was checked
+### How it was checked
 
 | Criterion | Check | Result |
 |---|---|---|
@@ -91,7 +159,7 @@ The map today: 20 deals in 13 arrows between OpenAI, Oracle, Anthropic, SB Energ
 
 The tests also change the committed page on purpose, an arrow's colour, an arrow's line, a bar, a tile, and see the check fail.
 
-## Screenshots
+### Screenshots
 
 On a computer, 1,360 px wide:
 
@@ -105,7 +173,7 @@ The table of deals on a phone:
 
 ![The table on a phone](design/phone-table.jpg)
 
-## Open
+### Open
 
 - Q looks at the page in the browser after the merge, on his computer and his phone (criterion 6).
 - The map shows only deals from the lists so far. Once a deal in a filing is between two of the 12, its arrow is drawn at full strength.
