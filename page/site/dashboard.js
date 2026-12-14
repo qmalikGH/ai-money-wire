@@ -1,4 +1,4 @@
-// The report of AI Money Wire, page/site/dashboard.html.
+// The report of AI Money Wire, the start page page/site/index.html.
 //
 // The page holds every deal and company as data, in one block of JSON, and
 // the detail of each deal, company and floor as HTML, hidden until it is
