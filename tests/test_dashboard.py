@@ -1,9 +1,11 @@
-"""Tests of the report that Q asked for on 2026-12-14: page/dashboard.py and
-the rules of its script page/site/dashboard.js in page/check.py.
+"""Tests of the start page, the report that Q asked for on 2026-12-14:
+page/dashboard.py, the details of page/details.py and the rules of its script
+page/site/dashboard.js in page/check.py.
 
 The report is built from the copy of the tables in data/. What it must hold is
 counted here again from the tables and from its own data block, not with the
-code that builds it.
+code that builds it. The tests of the details came over from the tests of the
+start screen of spec 015, which was removed on 2026-12-14.
 """
 
 import json
@@ -14,7 +16,8 @@ from pathlib import Path
 import pytest
 from test_extraction import COPY
 
-from page import build, check, dashboard
+from deals.floors import FLOORS, NOT_PLACED
+from page import build, check, dashboard, details, places, stack
 
 SCRIPT_PATH = Path(build.FOLDER) / "site" / "dashboard.js"
 # The statuses that make a deal final, as the page "About the data" says it
@@ -154,6 +157,43 @@ def test_every_deal_has_a_detail_that_links_to_its_source(html, data):
             assert any(address in text for address in LIST_PAGES), deal["id"]
 
 
+def test_the_detail_of_a_deal_of_a_filing_links_each_filing_to_the_sec(html):
+    rows = COPY.rows("deal_filings")
+    deal = rows[0]["deal"]
+    text = panel(html, f"deal-{deal}")
+    for row in rows:
+        if row["deal"] == deal:
+            assert f"/{row['accession'].replace('-', '')}/" in text
+
+
+def test_the_detail_of_a_deal_of_a_list_links_the_list_and_its_row(html):
+    deal = [row for row in COPY.rows("earlier_deals") if row["status"] != "superseded"]
+    assert ("Its row on Earlier deals", f"earlier.html#deal-{deal[0]['deal']}") in (
+        check.Page(html).links
+    )
+
+
+def test_every_link_to_a_detail_or_a_part_of_the_page_finds_it(html):
+    page = check.Page(html)
+    targets = [href[1:] for _, href in page.links if href and href.startswith("#")]
+    assert targets
+    assert [target for target in targets if target not in page.ids] == []
+
+
+def test_the_amount_reads_as_people_say_it():
+    fact = {"amount": Decimal(51300000000), "unit": "USD", "stated": "up to"}
+    assert details.big_amount(fact) == "Up to $51.3 billion"
+    fact = {"amount": Decimal(450800000), "unit": "EUR", "stated": "exact"}
+    assert details.big_amount(fact) == "450,800,000 EUR"
+    assert details.big_amount({"amount": None}) == "No amount stated"
+
+
+def test_a_company_without_a_floor_stands_on_not_placed_yet():
+    floors = stack.floor_list(["cik-1", "cik-2"], {"cik-1": "money"})
+    assert floors[-1] == (stack.UNPLACED, NOT_PLACED)
+    assert stack.floor_list(["cik-1"], {"cik-1": "money"}) == list(FLOORS)
+
+
 def test_every_company_and_floor_has_a_detail(html, data):
     for company in data["companies"]:
         assert panel(html, company["key"]), company["key"]
@@ -166,6 +206,28 @@ def test_a_company_without_a_point_is_not_on_the_map_and_its_detail_says_so(html
     for company in data["companies"]:
         if company["x"] is None:
             assert "so it is not on the map" in panel(html, company["key"])
+
+
+def test_the_detail_of_a_company_names_its_seat_and_where_it_comes_from(html):
+    rows = {row["key"]: row for row in COPY.rows("company_seats")}
+    lists = places.read_lists()
+    for key in {row["key"] for row in COPY.rows("companies")}:
+        text = check.panel_text(html, key)
+        row = rows.get(key)
+        if row and row["by"] == "SEC":
+            assert "from the SEC's record of its business address" in text, key
+        elif row:
+            assert "placed by Claude." in text and row["why"] in text, key
+        on_map = bool(row and places.point_of(row, lists))
+        assert ("so it is not on the map." in text) == (not on_map), key
+
+
+def test_the_check_finds_a_detail_that_does_not_name_its_seat(html):
+    rule = check.SEATS_PATH.read_text()
+    assert check.seats_match(COPY, rule, html)[0]
+    wrong = html.replace("from the SEC's record of its business address", "", 1)
+    ok, detail = check.seats_match(COPY, rule, wrong)
+    assert not ok and "the panel does not say" in detail
 
 
 # The map
@@ -216,6 +278,48 @@ def test_the_check_refuses_a_second_block_of_data_or_a_data_block_that_runs(html
         assert not check.nothing_fetched(
             check.Page(changed), "dashboard.js", "dashboard-data"
         )[0]
+
+
+def test_the_check_finds_a_style_that_the_policy_does_not_allow(html):
+    changed = check.Page(html.replace("--ground: #151412;", "--ground: #000;", 1))
+    script = SCRIPT_PATH.read_text()
+    ok, detail = check.script_rules(changed, script, "dashboard.js", "dashboard-data")
+    assert not ok and "the policy is" in detail
+
+
+def test_the_check_finds_a_word_or_an_address_in_the_script(html):
+    page = check.Page(html)
+    script = SCRIPT_PATH.read_text()
+    for text, problem in [
+        ("fetch(location.href);", "'fetch'"),
+        ("var x = document.cookie;", "'cookie'"),
+        ("el.innerHTML = x;", "'innerHTML'"),
+        ("import('./x.js');", "'import'"),
+        ("new Function('a');", "'Function('"),
+        ('var a = "https://example.com";', "an address"),
+    ]:
+        ok, detail = check.script_rules(
+            page, script + text, "dashboard.js", "dashboard-data"
+        )
+        assert not ok and problem in detail, text
+
+
+def test_the_check_allows_one_script_of_the_site_and_parts_of_the_page_only():
+    policy = '<meta http-equiv="Content-Security-Policy" content="x">'
+    script = '<script src="dashboard.js"></script>'
+    for html, problem in [
+        (policy + script + script, "<script>"),
+        (policy + '<script src="other.js"></script>', "<script>"),
+        (policy + '<script src="dashboard.js" async></script>', "<script>"),
+        ('<meta http-equiv="refresh" content="0">', "http-equiv in <meta>"),
+        ('<svg><path fill="url(other.svg#p)"/></svg>', "url( in fill of <path>"),
+    ]:
+        ok, detail = check.nothing_fetched(check.Page(html), "dashboard.js")
+        assert not ok and problem in detail, html
+    picture = '<svg><path fill="url(#plate)"/></svg>'
+    assert check.nothing_fetched(check.Page(policy + script + picture), "dashboard.js")[
+        0
+    ]
 
 
 def test_the_data_block_holds_no_address_and_cannot_end_early(html, data):

@@ -7,8 +7,8 @@
 # in a public repository, because GitHub Pages of a private repository needs a
 # paid plan. In a private repository its jobs are skipped.
 #
-# The page is not built here: it is page/site/index.html as committed, so the
-# page on the web is the file in the repository (criterion 12).
+# The page is not built here: it is the folder page/site as committed, so the
+# pages on the web are the files in the repository (criterion 12).
 name: Page
 
 on:

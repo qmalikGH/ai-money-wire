@@ -1,7 +1,7 @@
 """The report: who pays whom in the AI boom, on five pages that filter each other.
 
-page.build writes it into page/site/dashboard.html. Q asked for it on
-2026-12-14, after the previews of a globe and of a first dashboard: a report
+page.build writes it into page/site/index.html: it is the start page. Q
+asked for it on 2026-12-14, after the previews of a globe and of a first dashboard: a report
 like one of Power BI, with pages instead of one long page, a flat map instead
 of a globe, and an answer to the question which company receives the most
 money. He set spec 015 aside for the design on the same day; the rules that
@@ -31,11 +31,11 @@ from functools import cache
 from html import escape
 
 from earlier.files import LISTS, PAGE_STARTS, SAMPLE_SIZE
-from page.explorer import (
+from page.details import (
     ALL_FILINGS,
     FLOOR_TEXT,
     METHOD,
-    Explorer,
+    Details,
     big_amount,
     panel_id,
     policy,
@@ -54,7 +54,6 @@ from page.map import FINAL, is_final, kind_group
 from page.places import LAND, city_of, country_of
 from page.stack import unwrapped
 
-DASHBOARD_PAGE = "dashboard.html"
 SCRIPT = "dashboard.js"
 DATA_ID = "dashboard-data"
 HEADING = "Who pays whom in the AI boom"
@@ -259,22 +258,7 @@ def view_box(west: float, south: float, east: float, north: float) -> list[float
 # The page
 
 
-class Report(Explorer):
-    """The data of the explorer, with the words of the report where a seat is
-    not on the map."""
-
-    def seat_sentence(self, key: str) -> str:
-        return (
-            super()
-            .seat_sentence(key)
-            .replace(
-                "so it stands under “No seat yet” beside its floor",
-                "so it is not on the map",
-            )
-        )
-
-
-def report_data(report: Report, read: dict) -> dict:
+def report_data(report: Details, read: dict) -> dict:
     """The data the script draws the report from."""
     companies = []
     for key in report.keys:
@@ -664,7 +648,7 @@ def bottom_part() -> list[str]:
     ]
 
 
-def details_part(report: Report) -> list[str]:
+def details_part(report: Details) -> list[str]:
     """The detail of every floor, company and deal, hidden until it is opened."""
     lines = ['<div class="details" id="details">']
     for floor, name in report.floors:
@@ -686,12 +670,12 @@ def dashboard_page(
 
     "facts" holds every deal, of filings and of lists, as page.map gives them.
     "groups" holds the rows of the table of every filing under their deals.
-    "measured" holds how often the label and each field are right, as for
-    the explorer. "read" holds the counts of what was read: the filings by
+    "measured" holds how often the label and each field are right, as the
+    detail of a deal says it (page/details.py). "read" holds the counts of what was read: the filings by
     form and by label, the rows shown, the deals of filings, the filing days
     and the time of the last run.
     """
-    report = Report(store, facts, groups, measured)
+    report = Details(store, facts, groups, measured)
     pages = {
         "money": money_page(),
         "map": map_page(),
@@ -726,7 +710,7 @@ def dashboard_page(
         '<meta charset="utf-8">',
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
         f'<meta http-equiv="Content-Security-Policy" content="{escape(policy(STYLE), quote=False)}">',
-        f"<title>{escape(NAME)}: {escape(HEADING.lower())}</title>",
+        f"<title>{escape(NAME)}: {escape(HEADING)}</title>",
         f"<style>{STYLE}</style>",
         "</head>",
         "<body>",

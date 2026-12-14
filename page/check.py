@@ -3,13 +3,14 @@
 Usage:
     python -m page.check
 
-Reads page/site/index.html as it is committed and compares it with the tables
-of the database (spec 014), with docs/extraction-numbers.md and with
-docs/fields-numbers.md. Reads page/site/earlier.html and compares it with the
-table earlier_deals and the files of the sample in earlier/data (spec 010). The tiles, the map, the newest and the largest deals of spec 013
-are checked in page.check_design. The start screen of spec 015,
-page/site/explorer.html, and the report of 2026-12-14, page/site/dashboard.html,
-are checked for the rules of their scripts. What the page must hold is written
+Reads page/site/filings.html, the page of all filings, as it is committed and
+compares it with the tables of the database (spec 014), with
+docs/extraction-numbers.md and with docs/fields-numbers.md. Reads
+page/site/earlier.html and compares it with the table earlier_deals and the
+files of the sample in earlier/data (spec 010). The tiles, the map, the newest
+and the largest deals of spec 013 are checked in page.check_design. The start
+page, page/site/index.html, is the report of 2026-12-14: it is checked for
+the rules of its script and for the seats in its details. What the page must hold is written
 here once more, as the spec says it, and not taken from page/build.py. So a
 mistake in the build shows here.
 
@@ -36,7 +37,7 @@ from extraction.check import no_api_keys, no_contact_details, repository_files
 from extraction.files import MODELS, read_prices, read_rows
 from extraction.report import chosen_model, model_results, read_measurement
 from fresh_sample.files import LABELS_Q_PATH, SAMPLE_PATH
-from page.build import PAGE_PATH, read_answers, read_filings
+from page.build import DASHBOARD_PATH, FILINGS_PATH, read_answers, read_filings
 from page.check_design import design_results
 from page.earlier import read_names
 from page.places import point_of, read_lists, seat_text
@@ -56,20 +57,16 @@ REPOSITORY = "https://github.com/qmalikGH/ai-money-wire"
 FILE_IN_REPOSITORY = REPOSITORY + "/blob/main/"
 # The pages of the site, which link to each other. The workflow writes the page
 # of the legal notice when it publishes the site, so it is not committed.
-SITE_FOLDER = PAGE_PATH.parent
+SITE_FOLDER = FILINGS_PATH.parent
 LEGAL_PAGE = "legal.html"
 EARLIER_PAGE = "earlier.html"
-SITE_PAGES = ["index.html", "privacy.html", LEGAL_PAGE, EARLIER_PAGE]
-# Spec 015, criterion 7: the start screen runs one script, the site's own. It
-# holds none of these words and no address. The report that Q asked for on
-# 2026-12-14 keeps the same rules, and holds its data in one block of JSON,
-# which the browser does not run. Each page with its script and the id of its
-# block of data, where it has one
-SCRIPT_PAGE = "explorer.html"
-SCRIPTS = {
-    "explorer.html": ("explorer.js", ""),
-    "dashboard.html": ("dashboard.js", "dashboard-data"),
-}
+SITE_PAGES = ["index.html", "filings.html", "privacy.html", LEGAL_PAGE, EARLIER_PAGE]
+# Spec 015, criterion 7: a page with a script runs one script, the site's own.
+# It holds none of these words and no address. The report that Q asked for on
+# 2026-12-14, the start page, keeps these rules, and holds its data in one
+# block of JSON, which the browser does not run. Each page with its script and
+# the id of its block of data
+SCRIPTS = {DASHBOARD_PATH.name: ("dashboard.js", "dashboard-data")}
 DATA_TYPE = "application/json"
 NOT_IN_SCRIPT = [
     "fetch",
@@ -90,7 +87,7 @@ NOT_IN_SCRIPT = [
     "indexedDB",
 ]
 ADDRESS = re.compile(r"://|\bwww\.|\bhttps?:", re.IGNORECASE)
-# The Content Security Policy of the start screen: scripts and pictures only
+# The Content Security Policy of a page with a script: scripts and pictures only
 # from the site's own address, only the page's own style block, no connection
 POLICY = (
     "default-src 'none'; script-src 'self'; style-src '{style}'; "
@@ -712,7 +709,7 @@ def person_column(
 def allowed_tags(page: Page, name: str, data: str = "") -> set[int]:
     """The places among the tags of a page with a script that spec 015 allows.
 
-    One tag <script src="explorer.js"> (or the page's own script) and nothing
+    One tag <script src="..."> with the page's own script and nothing
     else in it, and one tag <meta> with the Content Security Policy. With
     "data", also one tag <script type="application/json" id="..."> that holds
     the page's data, which the browser does not run. A second one of any of
@@ -1400,6 +1397,8 @@ def floors_match(store, rule: str) -> tuple[bool, str]:
 
 
 SEATS_PATH = Path(__file__).parent.parent / "docs" / "seats.md"
+# What the detail of a company says when its seat has no point on the map
+NOT_ON_MAP = "so it is not on the map."
 # The sections of docs/seats.md that the code and the page refer to
 SEATS_SECTIONS = (
     "## Where a seat comes from",
@@ -1409,7 +1408,7 @@ SEATS_SECTIONS = (
 
 
 def panel_text(html: str, panel: str) -> str | None:
-    """The text of the panel of the start screen with this id, or None if it
+    """The text of the detail of the start page with this id, or None if it
     has none."""
     found = html.find(f' id="{panel}" tabindex="-1"')
     if found < 0:
@@ -1421,9 +1420,10 @@ def panel_text(html: str, panel: str) -> str | None:
 def seats_match(store, rule: str, html: str) -> tuple[bool, str]:
     """Criterion 13 of spec 015: docs/seats.md says where a seat comes from and
     what it is not, every row of company_seats keeps the rule of
-    deals/seats.py, the panel of each company names its seat and where it
-    comes from, or says that it has none yet, and the overview counts the
-    companies under "No seat yet".
+    deals/seats.py, and the detail of each company on the start page names
+    its seat and where it comes from, or says that it is not on the map.
+    Since the start screen was removed on 2026-12-14, no overview counts the
+    companies without a point; the report counts them on its map.
 
     A company without a row fails nothing, as for the floors: the line says
     how many companies with the SEC's number have no seat yet, and criterion
@@ -1456,21 +1456,18 @@ def seats_match(store, rule: str, html: str) -> tuple[bool, str]:
             wanted.append(f"Its seat: {seat_text(row)}, {source}")
         if point is None:
             unseated += 1
-            wanted.append(seats.NO_SEAT)
+            wanted.append(NOT_ON_MAP)
         elif row["listed_as"]:
             wanted.append(f"On the map it stands at {row['listed_as']}.")
         absent = [words for words in wanted if words not in text]
         if absent:
             problems.append(f"{key}: the panel does not say {absent[0]!r}")
-    sentence = f"under “{seats.NO_SEAT}”: {unseated} of {len(keys)} today"
-    if sentence not in (panel_text(html, "overview") or ""):
-        problems.append(f"the overview does not say {sentence!r}")
     if problems:
         return False, "; ".join(problems[:3])
     found = seats.counts(rows, company_rows, lists)
     return True, (
         f"{found['SEC']} seats of the SEC and {found['Claude']} of Claude, "
-        f"{found['on the map']} on the map, {unseated} under {seats.NO_SEAT}, "
+        f"{found['on the map']} on the map, {unseated} not on it, "
         f"{len(seats.wanted(rows, company_rows))} with the SEC's number not "
         "fetched yet"
     )
@@ -1478,7 +1475,7 @@ def seats_match(store, rule: str, html: str) -> tuple[bool, str]:
 
 def checked(store) -> list[tuple[str, tuple[bool, str]]]:
     """Every line of the check, with the page as it is committed."""
-    page = Page(PAGE_PATH.read_text())
+    page = Page(FILINGS_PATH.read_text())
     measurement = read_measurement()
     model = chosen_model(model_results(measurement, read_prices()))
     if model is None:
@@ -1565,12 +1562,12 @@ def checked(store) -> list[tuple[str, tuple[bool, str]]]:
             seats_match(
                 store,
                 SEATS_PATH.read_text(),
-                (SITE_FOLDER / SCRIPT_PAGE).read_text(),
+                DASHBOARD_PATH.read_text(),
             ),
         ),
         *design_results(
             page,
-            PAGE_PATH.read_text(),
+            FILINGS_PATH.read_text(),
             stored_fields(store),
             shown_fields(),
             len(answers),

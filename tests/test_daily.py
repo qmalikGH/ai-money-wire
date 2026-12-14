@@ -1333,8 +1333,8 @@ def test_after_a_refusal_in_the_run_no_seat_is_fetched(world):
     assert world.sec.requests == [SEAT_1]
 
 
-def test_a_failed_run_puts_back_the_seats_and_the_start_screen():
+def test_a_failed_run_puts_back_the_seats_and_the_start_page():
     assert "company_seats" in run.DATA_TABLES
-    assert (
-        run.page_build.EXPLORER_PATH in run.Parts.__dataclass_fields__["built"].default
-    )
+    built = run.Parts.__dataclass_fields__["built"].default
+    assert run.page_build.DASHBOARD_PATH in built
+    assert run.page_build.FILINGS_PATH in built

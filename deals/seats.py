@@ -62,7 +62,7 @@ SEAT_COLUMNS = [
     "by",
     "why",
 ]
-# Where a company stands on its floor while no list places its seat
+# The count of the companies whose seat no list places, so they are not on the map
 NO_SEAT = "No seat yet"
 
 
@@ -115,7 +115,7 @@ def problems_of(rows: list[dict], company_rows: list[dict], lists: Lists) -> lis
     key with the SEC's number, a row of Claude to a key without it, with a
     city, a country and one sentence why. A place named in listed_as is one of
     the lists, with one sentence why. A key without a row is no problem: it
-    stands under "No seat yet" (counts() says how many).
+    is not on the map, and counts() counts it under "No seat yet".
     """
     keys = set(shown_names(company_rows))
     problems = []
@@ -152,7 +152,8 @@ def problems_of(rows: list[dict], company_rows: list[dict], lists: Lists) -> lis
 
 def counts(rows: list[dict], company_rows: list[dict], lists: Lists) -> dict[str, int]:
     """How many companies have a seat of the SEC or of Claude, how many seats
-    the lists place, and how many companies stand under "No seat yet"."""
+    the lists place, and how many companies have no point on the map, under
+    "No seat yet"."""
     keys = set(shown_names(company_rows))
     found = {"SEC": 0, "Claude": 0, "on the map": 0, NO_SEAT: 0}
     seats = {row["key"]: row for row in rows}

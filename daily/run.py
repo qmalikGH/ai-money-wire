@@ -196,10 +196,10 @@ class Parts:
     # The files that rebuild writes
     built: tuple[Path, ...] = (
         report.NUMBERS_PATH,
-        page_build.PAGE_PATH,
+        page_build.DASHBOARD_PATH,
+        page_build.FILINGS_PATH,
         page_build.PRIVACY_PATH,
         page_build.EARLIER_PATH,
-        page_build.EXPLORER_PATH,
     )
     # Where the copy of the tables is written (spec 014, In scope 7)
     copy_folder: Path = COPY_FOLDER
@@ -458,7 +458,7 @@ def find_seats(parts: Parts, refused: bool) -> int:
     requests it sent.
 
     After a refusal in this run it sends none, and a company the SEC does not
-    answer for stands under "No seat yet" until a later run asks again.
+    answer for is not on the map until a later run asks again.
     """
     store = parts.store
     if refused or not seats.wanted(

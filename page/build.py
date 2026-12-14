@@ -6,11 +6,13 @@ Usage:
 Reads the filings, the answers, the fields of each row, the deals and the
 logs from the database (spec 014), and the measurements from the files of
 the packages: the labels of a person in fresh_sample/data (spec 007) and the
-measurement of the fields in fields/data (spec 009). Writes
-page/site/index.html. Writes the privacy notice of page/privacy.py into
-page/site/privacy.html, and the page "Earlier deals" of page/earlier.py into
-page/site/earlier.html (spec 010). The top of the page, with the map of the
-deals, comes from page/overview.py and page/map.py (spec 013). It needs
+measurement of the fields in fields/data (spec 009). Writes the start page,
+the report of page/dashboard.py, into page/site/index.html, and the page of
+all filings into page/site/filings.html. Writes the privacy notice of
+page/privacy.py into page/site/privacy.html, and the page "Earlier deals" of
+page/earlier.py into page/site/earlier.html (spec 010). The top of the page
+of all filings, with the map of the deals, comes from page/overview.py and
+page/map.py (spec 013). It needs
 SUPABASE_URL and no key for the model. The pages hold no time of writing, so
 building again without new data changes nothing (criterion 1). A test builds
 the pages from the copy of the tables in data/ and compares them with the
@@ -50,16 +52,17 @@ from fields.values import AMOUNT_NONE, FIELDS, NOT_STATED
 from fresh_sample.files import LABELS_Q_PATH, ROW, SAMPLE_PATH
 from labelled_set.files import LABELS_CLAUDE_PATH, SET_PATH
 from page import overview as overview_part
-from page.dashboard import DASHBOARD_PAGE, dashboard_page
+from page.dashboard import dashboard_page
 from page.earlier import earlier_page
-from page.explorer import EXPLORER_PAGE, explorer_page
 from page.frame import (
     DEALS_RESULTS,
     EARLIER_PAGE,
     FIELDS_MEANING,
     FIELDS_NUMBERS,
     FIELDS_RESULTS,
+    FILINGS_PAGE,
     FILTER,
+    HOME_PAGE,
     METHOD,
     NAME,
     NUMBERS,
@@ -80,12 +83,12 @@ from source_check.crosscheck import index_page_address
 from source_check.report import percent
 
 FOLDER = Path(__file__).parent
-PAGE_PATH = FOLDER / "site" / "index.html"
+# The start page is the report that Q asked for on 2026-12-14. The page of all
+# filings was the start page until then
+DASHBOARD_PATH = FOLDER / "site" / HOME_PAGE
+FILINGS_PATH = FOLDER / "site" / FILINGS_PAGE
 PRIVACY_PATH = FOLDER / "site" / "privacy.html"
 EARLIER_PATH = FOLDER / "site" / EARLIER_PAGE
-# The start screen of spec 015, beside the main page until Q has looked at it
-EXPLORER_PATH = FOLDER / "site" / EXPLORER_PAGE
-DASHBOARD_PATH = FOLDER / "site" / DASHBOARD_PAGE
 
 # The answers the table shows, in this order within a filing day (spec 005)
 SHOWN_LABELS = ("yes", "borderline")
@@ -841,7 +844,7 @@ def render(
     forms: dict[str, int] | None = None,
     overview: dict | None = None,
 ) -> str:
-    """The main page. "overview" holds what the tiles, the map, the newest and
+    """The page of all filings. "overview" holds what the tiles, the map, the newest and
     the largest deals show (spec 013). Without it the page has none of them."""
     rows = rows_part(groups, with_fields=field_numbers is not None)
     deals = [
@@ -906,7 +909,8 @@ def page_data(
     labels_q_path: Path = LABELS_Q_PATH,
     fields_folder: Path = FIELDS_DATA_FOLDER,
 ) -> dict:
-    """What the main page and the explorer read from the data and the measurements."""
+    """What the page of all filings and the report read from the data and the
+    measurements."""
     measurement = read_measurement(
         data_folder, set_path, labels_path, instructions_path
     )
@@ -944,7 +948,7 @@ def page_data(
 
 
 def build_page(store, **paths) -> str:
-    """The main page. "paths" may name other files of the measurements, for tests."""
+    """The page of all filings. "paths" may name other files of the measurements, for tests."""
     data = page_data(store, **paths)
     answers, filings = data["answers"], data["filings"]
     facts = data["facts"]
@@ -989,20 +993,9 @@ def measured_of(data: dict) -> dict:
     }
 
 
-def build_explorer(store, **paths) -> str:
-    """The start screen of spec 015: the stack, its panels and the newest deals."""
-    data = page_data(store, **paths)
-    return explorer_page(
-        store,
-        data["facts"] + earlier_facts(store),
-        data["groups"],
-        measured_of(data),
-        data["run_time"],
-    )
-
-
 def build_dashboard(store, **paths) -> str:
-    """The report that Q asked for on 2026-12-14: five pages that filter each other."""
+    """The start page, the report that Q asked for on 2026-12-14: five pages
+    that filter each other."""
     data = page_data(store, **paths)
     forms = forms_read(data["answers"], data["filings"])
     read = {
@@ -1026,11 +1019,10 @@ def build_dashboard(store, **paths) -> str:
 def built_pages(store) -> list[tuple[Path, str]]:
     """The pages, each with the file it is written to."""
     return [
-        (PAGE_PATH, build_page(store)),
+        (DASHBOARD_PATH, build_dashboard(store)),
+        (FILINGS_PATH, build_page(store)),
         (PRIVACY_PATH, privacy_page()),
         (EARLIER_PATH, earlier_page(store)),
-        (EXPLORER_PATH, build_explorer(store)),
-        (DASHBOARD_PATH, build_dashboard(store)),
     ]
 
 
@@ -1040,7 +1032,7 @@ def main() -> int:
     except StoreError as problem:
         print(f"{problem}. Nothing was written.", file=sys.stderr)
         return 1
-    PAGE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    FILINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
     for path, page in pages:
         path.write_text(page)
         print(f"written: {path.relative_to(FOLDER.parent)}")

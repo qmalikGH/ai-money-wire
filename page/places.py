@@ -26,7 +26,7 @@ point_of() turns a row of the table company_seats into a point:
 2. Elsewhere, and in the United States without a postcode: the place of
    Natural Earth with the city's name in the seat's country, the largest if
    there are several.
-3. Otherwise no point: the company stands under "No seat yet".
+3. Otherwise no point: the company is not on the map.
 """
 
 import csv
