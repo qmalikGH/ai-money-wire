@@ -336,6 +336,13 @@ TABLES = (
         key=("key",),
         order=("key",),
     ),
+    # The seat of each company (spec 015, In scope 8). It replaces no file
+    Table(
+        "company_seats",
+        ("key", "city", "region", "country", "postcode", "listed_as", "by", "why"),
+        key=("key",),
+        order=("key",),
+    ),
 )
 
 BY_NAME = {table.name: table for table in TABLES}
