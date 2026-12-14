@@ -42,6 +42,9 @@ What a run does:
    012). A name the table of names does not hold may need the SEC's list of
    companies, one request. If the SEC refused a request in this run, or
    refuses the list, the new rows wait for their deals until the next run.
+   Then it fetches the seat of each company with the SEC's number that has
+   none yet (spec 015, In scope 8): one request each, at most 20, and none
+   after a refusal in this run or while the rows wait for their deals.
 5. It adds its row to the table daily_runs.
    A run that found nothing new, while the newest filing day it knows is
    more than five days old, ends as "no filing day" (spec 009). It shows as
@@ -51,7 +54,8 @@ What a run does:
 7. If one of them fails, or if the program meets an error it does not
    handle, it puts the tables it changed and the files it built back as they
    were before the run: the filings, the days listed, the answers, the
-   fields, the companies and the deals, the numbers file and the page. The
+   fields, the companies, the deals and the seats, the numbers file and the
+   pages. The
    logs stay, because the requests were sent and the money was spent.
 8. It frees the lock and writes the copy in data/ again, so that the copy
    matches the database after the run.
@@ -93,6 +97,7 @@ from daily.files import (
 )
 from database.export import COPY_FOLDER, export
 from database.store import StoreError, open_store
+from deals import seats
 from deals.files import sec_client as deals_sec_client
 from deals.group import ListMissing, fetch_sec_list, update
 from extraction import report
@@ -159,6 +164,7 @@ DATA_TABLES = (
     "companies",
     "deals",
     "deal_filings",
+    "company_seats",
 )
 
 
@@ -193,6 +199,7 @@ class Parts:
         page_build.PAGE_PATH,
         page_build.PRIVACY_PATH,
         page_build.EARLIER_PATH,
+        page_build.EXPLORER_PATH,
     )
     # Where the copy of the tables is written (spec 014, In scope 7)
     copy_folder: Path = COPY_FOLDER
@@ -445,6 +452,24 @@ def put_into_deals(parts: Parts, refused: bool) -> tuple[dict, int, str]:
     return done, sum(client.requests_sent for client in clients), wait
 
 
+def find_seats(parts: Parts, refused: bool) -> int:
+    """Fetches the seat of each company with the SEC's number that has none
+    yet (spec 015, In scope 8), at most seats.MAX_REQUESTS_A_RUN. Returns the
+    requests it sent.
+
+    After a refusal in this run it sends none, and a company the SEC does not
+    answer for stands under "No seat yet" until a later run asks again.
+    """
+    store = parts.store
+    if refused or not seats.wanted(
+        store.rows("company_seats"), store.rows("companies")
+    ):
+        return 0
+    client, _ = new_client(parts.deals_client, parts)
+    seats.fetch(store, client, seats.MAX_REQUESTS_A_RUN)
+    return client.requests_sent
+
+
 # What a run may change, and how it is put back
 
 
@@ -653,10 +678,11 @@ def run_holding_the_lock(
         if not outcome and not note:
             outcome, note = ask_for_fields(now, parts)
         deals, deal_requests, wait = put_into_deals(parts, note.startswith(REFUSED))
+        seat_requests = find_seats(parts, note.startswith(REFUSED) or bool(wait))
         note = ". ".join(part for part in (note, wait) if part)
         done = counts(sizes_before, shown_before, parts)
         with_fields = done.pop("fields")
-        done["sec_requests"] += deal_requests
+        done["sec_requests"] += deal_requests + seat_requests
         row.update(done | deals, note=note)
         row.update(cost_by_form(answers_before, parts))
         if outcome:

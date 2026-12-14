@@ -34,6 +34,7 @@ from daily.files import RUN_COLUMNS
 from database.store import FolderStore, StoreError
 from database.tables import TABLES, table, text_row
 from deals.files import SEC_LIST_ADDRESS
+from deals.seats import SUBMISSIONS_ADDRESS
 from extraction.files import RUN_COLUMNS as ANSWER_RUN_COLUMNS
 from extraction.service import BatchService, Reply, ServiceFailed
 from fields.files import PAGE_RUN
@@ -44,6 +45,17 @@ from source_check.sec_client import PROJECT_FOLDER, SecClient
 NOW = datetime(2026, 12, 12, 7, 23, tzinfo=UTC)
 THURSDAY = "2026-12-10"
 FRIDAY = "2026-12-11"
+
+
+# The business address of Alpha in the SEC's JSON service
+SEAT_1 = SUBMISSIONS_ADDRESS.format(1)
+SEAT_ANSWER = json.dumps(
+    {
+        "addresses": {
+            "business": {"city": "REDMOND", "stateOrCountry": "WA", "zipCode": "98052"}
+        }
+    }
+).encode()
 
 
 def sec_table():
@@ -58,6 +70,8 @@ def sec_table():
         submission_address("1", A): (200, submission(A, TEXT_A)),
         submission_address("2", B): (200, submission(B, TEXT_B)),
         submission_address("3", C): (200, submission(C, TEXT_B)),
+        # The seat of Alpha, whose filing becomes a row of the page (spec 015)
+        SEAT_1: (200, SEAT_ANSWER),
     }
 
 
@@ -273,7 +287,8 @@ def test_a_run_collects_and_answers_every_day_and_logs_one_row(world):
     assert row["outcome"] == "published"
     assert (row["first_day"], row["last_day"]) == ("2026-12-05", FRIDAY)
     assert (row["fetched"], row["answered"], row["new_rows"]) == (3, 3, 1)
-    assert (row["failed"], row["sec_requests"]) == (0, 6)
+    # Six requests for the filings, and one for the seat of Alpha
+    assert (row["failed"], row["sec_requests"]) == (0, 7)
     assert row["cost"] > 0
     assert world.runs() == [text_row(table("daily_runs"), row)]
     assert list(row) == RUN_COLUMNS
@@ -347,7 +362,7 @@ def test_a_run_asks_for_the_fields_of_each_new_row_in_the_same_run(world):
     assert len(world.single.asked) == 1 and A in world.single.asked[0]
     assert [(f["accession"], f["state"]) for f in world.fields()] == [(A, "answered")]
     assert world.fields()[0]["other_party"] == "a leading AI laboratory"
-    assert (row["sec_requests"], row["failed"]) == (6, 0)
+    assert (row["sec_requests"], row["failed"]) == (7, 0)
     fields_runs = world.store.rows("field_runs")
     assert [r["filings"] for r in fields_runs] == [PAGE_RUN]
     # Each quote of a field and the name of the other party were checked
@@ -499,9 +514,10 @@ def test_at_the_budget_a_batch_that_waits_is_still_read(world):
     assert (row["outcome"], row["answered"]) == ("stopped: budget", 3)
     assert [a["label"] for a in world.answers()] == ["yes", "no", "no"]
     assert world.store.rows("pending_batches") == []
-    # Nothing new: no batch, and no request to the SEC
+    # Nothing new: no batch, and no request to the SEC but the one for the
+    # seat of Alpha, whose filing became a row of the page in this run
     assert len(world.batches.sent) == 2
-    assert world.sec.requests == []
+    assert world.sec.requests == [SEAT_1]
 
 
 def test_money_spent_in_another_month_does_not_count(world):
@@ -763,8 +779,8 @@ def test_a_new_name_costs_one_request_for_the_secs_list_and_the_next_run_none(wo
     row = world.run()
 
     assert world.sec.requests.count(SEC_LIST_ADDRESS) == 1
-    # The six requests of the run, and the list
-    assert row["sec_requests"] == 7
+    # The six requests of the run, the list, and the seats of Alpha and Omega
+    assert row["sec_requests"] == 9
     companies = world.store.rows("companies")
     assert ("Omega Cloud Inc.", "cik-77", "SEC list") in [
         (c["name"], c["key"], c["by"]) for c in companies
@@ -1285,3 +1301,40 @@ def test_a_commit_of_the_run_from_before_spec_014_may_change_the_old_folders(
     git(tmp_path, *bot, "commit", "-q", "-am", "run: published, after the copy")
     ok, detail = check.run_commits(tmp_path)
     assert not ok and "changed collector/data/filings-2026-12.csv" in detail
+
+
+# The seats of new companies (spec 015, In scope 8)
+
+
+def test_a_run_fetches_the_seat_of_a_new_company_and_the_next_run_none(world):
+    world.run()
+
+    seats = world.store.rows("company_seats")
+    assert [(s["key"], s["city"], s["postcode"], s["by"]) for s in seats] == [
+        ("cik-1", "REDMOND", "98052", "SEC")
+    ]
+    world.sec.requests.clear()
+    world.run()
+    assert SEAT_1 not in world.sec.requests
+
+
+def test_after_a_refusal_in_the_run_no_seat_is_fetched(world):
+    world.store.replace(
+        {
+            "companies": [
+                {"name": "Alpha", "key": "cik-1", "shown": "Alpha", "by": "daily index"}
+            ]
+        }
+    )
+
+    assert run.find_seats(world.parts, refused=True) == 0
+    assert world.sec.requests == []
+    assert run.find_seats(world.parts, refused=False) == 1
+    assert world.sec.requests == [SEAT_1]
+
+
+def test_a_failed_run_puts_back_the_seats_and_the_start_screen():
+    assert "company_seats" in run.DATA_TABLES
+    assert (
+        run.page_build.EXPLORER_PATH in run.Parts.__dataclass_fields__["built"].default
+    )
