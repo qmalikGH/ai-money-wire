@@ -33,7 +33,7 @@ deal,companies,filings,first_day,last_day
 0001628280-26-077444,SpaceX and Apollo Global Management,1,2026-12-04,2026-12-04
 0001640147-26-000051,Snowflake Inc. and a third-party AI service provider,1,2026-12-04,2026-12-04
 0001213900-26-127192,Next Technology Holding Inc. and a party not named,1,2026-12-07,2026-12-07
-0001493152-26-055548,Applied Digital and a party not named,2,2026-12-07,2026-12-08
+0001493152-26-055548,Applied Digital and a party not named,3,2026-12-07,2026-12-14
 0001668438-26-000016,Integrated Media Technology Ltd and RKS Aviation and Shipping FZCO,1,2026-12-07,2026-12-07
 0001683168-26-009330,"Empery Digital Inc. and Hunt Properties, Inc.",1,2026-12-07,2026-12-07
 0001213900-26-127652,"Stratum Holdings Corp. and Ocean Power Technologies, Inc.",1,2026-12-08,2026-12-08
@@ -51,3 +51,18 @@ deal,companies,filings,first_day,last_day
 0001213900-26-128442,"Burtech Acquisition Corp II and Lia Invest, LLC",1,2026-12-10,2026-12-10
 0001493152-26-056297,"Soluna Holdings, Inc and Applied Digital",1,2026-12-11,2026-12-11
 0001493152-26-056395,GIBO HOLDINGS Ltd and Chinese Top Asset Management Holdings Limited,1,2026-12-11,2026-12-11
+0001104659-26-136772,"ConnectM Technology Solutions, Inc. and 33 Ventures Group LLC",1,2026-12-14,2026-12-14
+0001185185-26-005997,"Exascale Labs Holdings Inc. and Fluxion AI, Inc.",1,2026-12-14,2026-12-14
+0001185185-26-005999,Maris Tech Ltd. and an existing governmental customer operating in the intelligence gathering sector,1,2026-12-14,2026-12-14
+0001185185-26-006000,"Exascale Labs Holdings Inc. and Fluxion AI, Inc.",1,2026-12-14,2026-12-14
+0001193125-26-495915,FLEX LTD. and a party not named,1,2026-12-14,2026-12-14
+0001193125-26-495937,Oracle and Alphabet,1,2026-12-14,2026-12-14
+0001193125-26-496050,MindWalk Holdings Corp. and Teva Australia,1,2026-12-14,2026-12-14
+0001213900-26-129094,"Zedge, Inc. and a new customer in Europe",1,2026-12-14,2026-12-14
+0001213900-26-129150,SciSparc Ltd. and an Israeli company operating in the autonomous drone systems and drone-based services sector,1,2026-12-14,2026-12-14
+0001213900-26-129332,"ROZE AI INC. and BKB Energy Co., Ltd.",1,2026-12-14,2026-12-14
+0001213900-26-129358,"SAIHEAT Ltd and Canopy Wave, Inc.",1,2026-12-14,2026-12-14
+0001477333-26-000063,"Cloudflare, Inc. and a leading US-based AI company",1,2026-12-14,2026-12-14
+0001493152-26-056608,"ChronoScale Holdings Corp and STN, Inc.",1,2026-12-14,2026-12-14
+0001628280-26-078720,TeraWulf and a party not named,1,2026-12-14,2026-12-14
+0001769628-26-000496,"CoreWeave and Morgan Stanley Senior Funding, Inc.",1,2026-12-14,2026-12-14
