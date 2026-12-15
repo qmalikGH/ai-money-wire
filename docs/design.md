@@ -1,6 +1,24 @@
 # Design of the page
 
-The design of the page, newest first: the report of 2026-12-14, then the results of package 013.
+The design of the page, newest first: the detailed map of package 016, the report of 2026-12-14, then the results of package 013.
+
+## The detailed map of package 016
+
+On 2026-12-15 Q asked for a more detailed map without Mapbox, on the first page of the report. The page "Map" now comes first and opens with the page; "Money" is the second. MapLibre GL JS draws OpenStreetMap from a map file that the site serves itself, in the colours of look B, with borders, states, large roads and the names of places, and each company with a seat as one circle at it, larger for more dollars received. Lines appear only for a selection, as before. Without WebGL the flat map of dots below stays. What was built, measured and checked, and the licences: [`docs/map.md`](map.md). The package has a spec, [`specs/016-detailed-map.md`](../specs/016-detailed-map.md), because it brings a library into the page and changes its policy and its privacy notice.
+
+The map, New York close up, and Oracle selected:
+
+![The map](design/016-map.jpg)
+
+![New York close up](design/016-new-york.jpg)
+
+![The map with Oracle selected](design/016-oracle.jpg)
+
+On a phone, and without WebGL:
+
+![The map on a phone](design/016-phone.jpg)
+
+![The map without WebGL](design/016-without-webgl.jpg)
 
 ## The report of 2026-12-14
 
@@ -10,7 +28,7 @@ On 2026-12-14 Q set spec 015 aside for the design of the page: "Ignoriere die Sp
 
 These hold for every design, with or without a spec. They come from `CLAUDE.md` or protect privacy and security:
 
-- The page loads nothing from another server and sends nothing. Its Content Security Policy allows only its own script and its own style block, and `python -m page.check` checks the policy and the words of the script.
+- The page loads nothing from another server and sends nothing. Its Content Security Policy allows only the scripts of the site and its own style block, and connections only to the site's own address, for the parts of the map and the letters of its names (since package 016). The scripts are its own and the two of the map library in `page/site/vendor/`, which `page/vendor.csv` pins by their checksums with every file of the map. `python -m page.check` checks the policy, the scripts the page runs, the checksums and the words of its own script.
 - No name or contact detail of a person, no secret, no full text of a filing.
 - Every deal links to its source: a filing at the SEC, or the list it was copied from.
 - Every number can be recomputed from the files in `data/`, and a test does it.

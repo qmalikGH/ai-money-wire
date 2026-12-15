@@ -87,6 +87,16 @@ Decided by Q on 2026-12-15 with one "yes" to the plan.
 - Whether GitHub Pages serves the map file uncompressed, so that a range of it is a range of the file. Checked after the merge (criterion 12).
 - How the map behaves in Safari, Firefox and on phones with weak WebGL. Not checked in a cloud session.
 
+Three changes to this spec that the build showed to be needed. Proposed by Claude on 2026-12-15, waiting for Q; until he decides, the text above stands as approved:
+
+| No. | Where | Proposed change | Recommended, and why |
+|---|---|---|---|
+| A | Criterion 2 | "A circle's area is proportional to the dollars the company receives in the sums of the selection, down to a smallest circle: a company that receives less than about 2 % of the largest receiver, or none, has the smallest circle." | Yes. Below that share a circle would have a radius of less than 3.5 pixels, too small to see or to click. On a phone, where the circles shrink to show the whole world, the share is higher, up to about 8 %. The selection counts, as in the rest of the report |
+| B | Criterion 3 | "With a company selected, each pair of payer and receiver on the map is one line, one for its deals from filings and one for its deals from lists, wider for more dollars." | Yes. It is the rule of the map of 2026-12-14. Several deals between the same two companies would otherwise lie on one curve, one on top of the other |
+| C | In scope 9 | "The search of the repository for contact details and keys (`extraction/check.py`) leaves out the map file, whose compressed bytes gave four false e-mail addresses, and `page.check` searches the texts in its tiles instead." | Yes. Every other file is searched as before, and the texts of the map are searched opened, which finds what the file really holds |
+
+Criterion 1 names 145 companies with a point, the count on 2026-12-15 before the daily run of that day; on the evening of 2026-12-15 there are 152 of 178.
+
 ## New concepts
 
 - **Vector tiles**: the map cut into squares per zoom level, each holding lines and shapes, not pictures. The browser draws them, so the map stays sharp at any zoom.
