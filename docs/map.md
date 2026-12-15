@@ -45,7 +45,7 @@ The file holds eight layers: `boundaries`, `earth`, `landcover`, `landuse`, `pla
 | `maplibre-gl-csp.js`, `maplibre-gl-csp-worker.js` | the npm package `maplibre-gl` 5.24.2, `dist/` | BSD-3-Clause |
 | `pmtiles.js` | the npm package `pmtiles` 4.5.0, `dist/` | BSD-3-Clause; it holds fflate 0.8.2, under MIT |
 
-MapLibre 6 ships only ES modules, which the rules of the script forbid (`import`), so the page uses version 5, which is still maintained. The CSP build of MapLibre runs its helper (a web worker) from a file of the site, so the policy needs no `blob:` and no `unsafe-eval`. The npm packages were checked against the checksums that the npm registry lists for them, and every file in `page/site/vendor/` and `page/site/map/` is byte for byte its source. `page/vendor.csv` lists each with its source, version, licence and SHA-256.
+MapLibre 6 ships only ES modules, which the rules of the script forbid (`import`), so the page uses version 5, which is still maintained. The CSP build of MapLibre runs its helper (a web worker) from a file of the site, so the policy needs no `blob:` and no `unsafe-eval`. The npm packages were checked against the checksums that the npm registry lists for them, and every file in `page/site/vendor/` and `page/site/map/` is byte for byte its source, except two: `map/world.pmtiles` is the cut of the basemap described above, and `map/NOTICE.txt` was written for this site. `page/vendor.csv` lists each with its source, version, licence and SHA-256.
 
 ## The letters of the names
 
