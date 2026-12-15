@@ -1,4 +1,4 @@
-"""Tests the page against criteria 2 to 9 of spec 005, criterion 8 of specs 007 and 009, criterion 6 of spec 010, criteria 1 to 4 of spec 013, and criteria 1 and 7 of spec 015.
+"""Tests the page against criteria 2 to 9 of spec 005, criterion 8 of specs 007 and 009, criterion 6 of spec 010, criteria 1 to 4 of spec 013, criteria 1 and 7 of spec 015, and the rules of spec 016 for the map.
 
 Usage:
     python -m page.check
@@ -10,7 +10,10 @@ page/site/earlier.html and compares it with the table earlier_deals and the
 files of the sample in earlier/data (spec 010). The tiles, the map, the newest
 and the largest deals of spec 013 are checked in page.check_design. The start
 page, page/site/index.html, is the report of 2026-12-14: it is checked for
-the rules of its script and for the seats in its details. What the page must hold is written
+the rules of its script and for the seats in its details. Its map (spec 016)
+is checked for the files of its library and of the map, against
+page/vendor.csv, for the size of the map file, for the names of its sources,
+and for what the map file holds. What the page must hold is written
 here once more, as the spec says it, and not taken from page/build.py. So a
 mistake in the build shows here.
 
@@ -33,13 +36,20 @@ from deals import seats
 from deals.companies import shown_names
 from deals.floors import FLOOR_NAMES, NOT_PLACED, problems_of
 from deals.floors import counts as floor_counts
-from extraction.check import no_api_keys, no_contact_details, repository_files
+from extraction.check import (
+    API_KEY,
+    contact_detail_in,
+    no_api_keys,
+    no_contact_details,
+    repository_files,
+)
 from extraction.files import MODELS, read_prices, read_rows
 from extraction.report import chosen_model, model_results, read_measurement
 from fresh_sample.files import LABELS_Q_PATH, SAMPLE_PATH
 from page.build import DASHBOARD_PATH, FILINGS_PATH, read_answers, read_filings
 from page.check_design import design_results
 from page.earlier import read_names
+from page.maptiles import texts as map_texts
 from page.places import point_of, read_lists, seat_text
 
 ROOT = Path(__file__).parent.parent
@@ -61,12 +71,18 @@ SITE_FOLDER = FILINGS_PATH.parent
 LEGAL_PAGE = "legal.html"
 EARLIER_PAGE = "earlier.html"
 SITE_PAGES = ["index.html", "filings.html", "privacy.html", LEGAL_PAGE, EARLIER_PAGE]
-# Spec 015, criterion 7: a page with a script runs one script, the site's own.
+# Spec 015, criterion 7: a page with a script runs one script of its own.
 # It holds none of these words and no address. The report that Q asked for on
 # 2026-12-14, the start page, keeps these rules, and holds its data in one
 # block of JSON, which the browser does not run. Each page with its script and
 # the id of its block of data
 SCRIPTS = {DASHBOARD_PATH.name: ("dashboard.js", "dashboard-data")}
+# Spec 016: the start page also runs the two scripts of the library of its
+# map, before its own. They are not ours, so the words below are not looked
+# for in them. Their checksums in page/vendor.csv pin them (vendor_files)
+LIBRARIES = {
+    DASHBOARD_PATH.name: ["vendor/maplibre-gl-csp.js", "vendor/pmtiles.js"],
+}
 DATA_TYPE = "application/json"
 NOT_IN_SCRIPT = [
     "fetch",
@@ -88,10 +104,14 @@ NOT_IN_SCRIPT = [
 ]
 ADDRESS = re.compile(r"://|\bwww\.|\bhttps?:", re.IGNORECASE)
 # The Content Security Policy of a page with a script: scripts and pictures only
-# from the site's own address, only the page's own style block, no connection
+# from the site's own address, only the page's own style block. Spec 016 adds
+# the helper of the map (worker-src), started from a file of the site, and
+# connections to the site's own address and no other (connect-src), for the
+# parts of the map and the letters of its names
 POLICY = (
-    "default-src 'none'; script-src 'self'; style-src '{style}'; "
-    "img-src 'self'; base-uri 'none'; form-action 'none'"
+    "default-src 'none'; script-src 'self'; worker-src 'self'; "
+    "connect-src 'self'; style-src '{style}'; img-src 'self'; "
+    "base-uri 'none'; form-action 'none'"
 )
 # A reference of a picture to a part of the page itself, which fetches nothing
 OWN_PART = re.compile(r"url\(#[A-Za-z][\w-]*\)")
@@ -706,20 +726,31 @@ def person_column(
 # Criterion 7
 
 
-def allowed_tags(page: Page, name: str, data: str = "") -> set[int]:
+def allowed_tags(
+    page: Page, name: str, data: str = "", libraries: list[str] = ()
+) -> set[int]:
     """The places among the tags of a page with a script that spec 015 allows.
 
     One tag <script src="..."> with the page's own script and nothing
     else in it, and one tag <meta> with the Content Security Policy. With
     "data", also one tag <script type="application/json" id="..."> that holds
-    the page's data, which the browser does not run. A second one of any of
-    them is not allowed.
+    the page's data, which the browser does not run. With "libraries" (spec
+    016), also one tag <script src="..."> for each script of the library. A
+    second one of any of them is not allowed.
     """
     allowed, script, policy, block = set(), False, False, False
+    wanted = list(libraries)
     for place, (tag, attributes) in enumerate(page.tags):
         if tag == "script" and attributes == {"src": name} and not script:
             allowed.add(place)
             script = True
+        elif (
+            tag == "script"
+            and set(attributes) == {"src"}
+            and attributes["src"] in wanted
+        ):
+            allowed.add(place)
+            wanted.remove(attributes["src"])
         elif (
             data
             and tag == "script"
@@ -740,16 +771,17 @@ def allowed_tags(page: Page, name: str, data: str = "") -> set[int]:
 
 
 def nothing_fetched(
-    page: Page, with_script: str = "", data: str = ""
+    page: Page, with_script: str = "", data: str = "", libraries: list[str] = ()
 ) -> tuple[bool, str]:
     """No script, no form, no frame, and no address the browser fetches by itself.
 
     With "with_script", the name of a script of the site, the page may run
     that script and carry the Content Security Policy (spec 015, criterion 7),
-    and with "data" hold its data in one block of JSON. A picture may point
-    to a part of itself, such as url(#plate).
+    with "data" hold its data in one block of JSON, and with "libraries" run
+    the scripts of the library of the map (spec 016). A picture may point to
+    a part of itself, such as url(#plate).
     """
-    allowed = allowed_tags(page, with_script, data) if with_script else set()
+    allowed = allowed_tags(page, with_script, data, libraries) if with_script else set()
     tags = [entry for place, entry in enumerate(page.tags) if place not in allowed]
     problems = sorted({f"<{tag}>" for tag, _ in tags if tag in FETCHING_TAGS})
     problems += sorted(
@@ -795,12 +827,13 @@ def style_hash(style: str) -> str:
 
 
 def script_rules(
-    page: Page, script: str, name: str, data: str = ""
+    page: Page, script: str, name: str, data: str = "", libraries: list[str] = ()
 ) -> tuple[bool, str]:
     """Spec 015, criterion 7: a page with a script carries its Content Security
     Policy, and its script holds none of the words of the spec and no address.
     "script" is the text of the script, "name" its file, "data" the id of the
-    page's block of data, where it has one.
+    page's block of data, where it has one, and "libraries" the scripts of the
+    library of the map, which run before it (spec 016).
 
     The policy allows the style block of the page by its hash, so a change to
     the style that is not built again shows here.
@@ -816,6 +849,7 @@ def script_rules(
         problems.append(f"the policy is {policies!r}, not {expected!r}")
     scripts = [attributes for tag, attributes in page.tags if tag == "script"]
     wanted = [{"type": DATA_TYPE, "id": data}] if data else []
+    wanted += [{"src": library} for library in libraries]
     if scripts != [*wanted, {"src": name}]:
         problems.append(f"the scripts are {scripts!r}")
     lowered = script.lower()
@@ -827,9 +861,9 @@ def script_rules(
     if ADDRESS.search(script):
         problems.append("the script holds an address")
     detail = (
-        f"1 script, {name}, of {len(script.splitlines())} lines, without "
-        f"{len(NOT_IN_SCRIPT)} words and without an address; the policy with "
-        "the hash of the style"
+        f"1 script of its own, {name}, of {len(script.splitlines())} lines, "
+        f"without {len(NOT_IN_SCRIPT)} words and without an address, after "
+        f"{len(libraries)} of the library; the policy with the hash of the style"
     )
     return result(problems, detail)
 
@@ -1473,6 +1507,91 @@ def seats_match(store, rule: str, html: str) -> tuple[bool, str]:
     )
 
 
+# Spec 016: the map of the start page
+
+# The files of the site that the build does not write: the library of the
+# map, the map file, the letters of its names, and their licences. Each is
+# listed in page/vendor.csv with where it came from, its version, its licence
+# and its checksum
+VENDOR_PATH = ROOT / "page" / "vendor.csv"
+VENDOR_HEADER = ["path", "source", "version", "licence", "sha256"]
+VENDOR_FOLDERS = ["vendor", "map"]
+MAP_FILE = "map/world.pmtiles"
+# Decided before the measurement (spec 016, decision 2). GitHub takes no file
+# of 100 MB or more
+MAP_LIMIT = 90_000_000
+# The source of the map, as the page names it, and the licence of its data
+OPENSTREETMAP = (
+    "© OpenStreetMap contributors",
+    "https://www.openstreetmap.org/copyright",
+)
+ODBL = "https://opendatacommons.org/licenses/odbl/1-0/"
+NOTICE = "map/NOTICE.txt"
+
+
+def vendor_files(rows: list[dict], site: Path = SITE_FOLDER) -> tuple[bool, str]:
+    """Every file in the folders vendor and map of the site is listed once in
+    page/vendor.csv, with its source, version and licence, and has the
+    checksum written there. So no file of the library or of the map changes
+    without a change to that list."""
+    problems = []
+    on_disk = sorted(
+        path.relative_to(site).as_posix()
+        for folder in VENDOR_FOLDERS
+        for path in (site / folder).rglob("*")
+        if path.is_file()
+    )
+    listed = [row["path"] for row in rows]
+    problems += [f"{path} is not in the list" for path in on_disk if path not in listed]
+    problems += [
+        f"{path} is listed twice" for path, n in Counter(listed).items() if n > 1
+    ]
+    for row in rows:
+        path = site / row["path"]
+        if row["path"].split("/")[0] not in VENDOR_FOLDERS:
+            problems.append(f"{row['path']} is in no folder of the list")
+        elif not path.is_file():
+            problems.append(f"{row['path']} is missing")
+        elif hashlib.sha256(path.read_bytes()).hexdigest() != row["sha256"]:
+            problems.append(f"{row['path']} has another checksum")
+        if not all(row.get(key) for key in VENDOR_HEADER):
+            problems.append(f"{row['path']} lacks its source, version or licence")
+    size = sum((site / path).stat().st_size for path in on_disk)
+    return result(problems, f"{len(on_disk)} files of {size:,} bytes")
+
+
+def map_size(path: Path = SITE_FOLDER / MAP_FILE, limit: int = MAP_LIMIT):
+    """The map file is at most 90 MB (spec 016, decision 2)."""
+    size = path.stat().st_size
+    problems = [] if size <= limit else ["the map file is larger"]
+    return result(problems, f"{size:,} bytes, at most {limit:,}")
+
+
+def map_sources_named(page: Page, notice: str) -> tuple[bool, str]:
+    """The start page names OpenStreetMap as the source of the map, linked
+    to its page of copyright, and the notice beside the map file names the
+    licence of its data (spec 016, decision 1)."""
+    problems = []
+    if OPENSTREETMAP not in page.links:
+        problems.append(f"the page has no link {OPENSTREETMAP!r}")
+    if ODBL not in notice:
+        problems.append(f"{NOTICE} does not name the licence {ODBL}")
+    return result(problems, f"the link to OpenStreetMap, the licence in {NOTICE}")
+
+
+def map_texts_clean(texts: set[str]) -> tuple[bool, str]:
+    """The texts in the tiles of the map file and in its metadata hold no
+    e-mail address, telephone number or key. The search of the repository
+    reads the map file's compressed bytes, where it would find nothing true
+    (extraction.check), so the map is searched here, opened. Never says what
+    it found."""
+    contact = sum(contact_detail_in(text) for text in texts)
+    keys = sum(bool(API_KEY.search(text)) for text in texts)
+    problems = [f"{contact} with a contact detail"] if contact else []
+    problems += [f"{keys} with a key"] if keys else []
+    return result(problems, f"{len(texts):,} texts of the map file")
+
+
 def checked(store) -> list[tuple[str, tuple[bool, str]]]:
     """Every line of the check, with the page as it is committed."""
     page = Page(FILINGS_PATH.read_text())
@@ -1506,7 +1625,9 @@ def checked(store) -> list[tuple[str, tuple[bool, str]]]:
     fetched = [
         (
             f"7 nothing the browser runs or fetches by itself, {name}",
-            nothing_fetched(other, *SCRIPTS.get(name, ("", ""))),
+            nothing_fetched(
+                other, *SCRIPTS.get(name, ("", "")), LIBRARIES.get(name, [])
+            ),
         )
         for name, other in site.items()
     ]
@@ -1514,9 +1635,13 @@ def checked(store) -> list[tuple[str, tuple[bool, str]]]:
         if name in site:
             fetched.append(
                 (
-                    f"015-7 the script and the policy of {name}",
+                    f"015-7 the scripts and the policy of {name} (016-5, 016-6)",
                     script_rules(
-                        site[name], (SITE_FOLDER / script).read_text(), script, data
+                        site[name],
+                        (SITE_FOLDER / script).read_text(),
+                        script,
+                        data,
+                        LIBRARIES.get(name, []),
                     ),
                 )
             )
@@ -1575,8 +1700,23 @@ def checked(store) -> list[tuple[str, tuple[bool, str]]]:
             store,
             shown_fields_model(),
         ),
+        (
+            "016-4 the library and the map are the files of page/vendor.csv",
+            vendor_files(read_csv(VENDOR_PATH)),
+        ),
+        ("016-4 the map file is at most 90 MB", map_size()),
+        (
+            "016-8 the start page names the source of the map, the notice its licence",
+            map_sources_named(
+                site[DASHBOARD_PATH.name], (SITE_FOLDER / NOTICE).read_text()
+            ),
+        ),
         ("9 no e-mail address or telephone number", no_contact_details(paths)),
         ("9 no key for the API", no_api_keys(paths)),
+        (
+            "9 no e-mail address, telephone number or key in the map file",
+            map_texts_clean(map_texts(SITE_FOLDER / MAP_FILE)),
+        ),
     ]
     return results
 

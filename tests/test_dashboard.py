@@ -20,6 +20,10 @@ from deals.floors import FLOORS, NOT_PLACED
 from page import build, check, dashboard, details, places, stack
 
 SCRIPT_PATH = Path(build.FOLDER) / "site" / "dashboard.js"
+# The scripts of the library of the map, which run before the page's own
+LIBRARIES = check.LIBRARIES["index.html"]
+# The one address in the data block: the map file of the site (spec 016)
+MAP_SOURCE = "pmtiles://map/world.pmtiles"
 # The statuses that make a deal final, as the page "About the data" says it
 FINAL_WORDS = {"definitive", "change to an earlier agreement", "binding", "confirmed"}
 LIST_PAGES = {
@@ -258,13 +262,60 @@ def test_the_projection_puts_known_places_where_they_belong():
 
 def test_the_report_runs_its_own_script_and_loads_nothing_else(html):
     page = check.Page(html)
-    assert check.nothing_fetched(page, "dashboard.js", "dashboard-data")[0]
+    assert check.nothing_fetched(page, "dashboard.js", "dashboard-data", LIBRARIES)[0]
     assert check.script_rules(
-        page, SCRIPT_PATH.read_text(), "dashboard.js", "dashboard-data"
+        page, SCRIPT_PATH.read_text(), "dashboard.js", "dashboard-data", LIBRARIES
     )[0]
     # Without the allowance, the script, the policy and the data are refused
     ok, detail = check.nothing_fetched(page)
     assert not ok and "<script>" in detail
+    # Without the library, its scripts are refused
+    ok, detail = check.nothing_fetched(page, "dashboard.js", "dashboard-data")
+    assert not ok and "<script>" in detail
+
+
+def test_the_policy_allows_the_map_from_the_site_and_nothing_else(html):
+    """Spec 016: the helper of the map and the connections for its parts and
+    letters, each from the site's own address; no other server, nothing
+    inline, no eval."""
+    page = check.Page(html)
+    policies = [
+        attributes["content"]
+        for tag, attributes in page.tags
+        if tag == "meta" and attributes.get("http-equiv") == "Content-Security-Policy"
+    ]
+    assert policies == [check.POLICY.format(style=check.style_hash(page.style))]
+    parts = dict(part.split(" ", 1) for part in policies[0].split("; "))
+    assert (
+        parts["worker-src"] == parts["connect-src"] == parts["script-src"] == "'self'"
+    )
+    assert "unsafe" not in policies[0] and "*" not in policies[0]
+
+
+def test_the_check_refuses_a_script_of_the_library_out_of_place(html):
+    first, second = LIBRARIES
+    moved = html.replace(f'<script src="{first}"></script>\n', "", 1).replace(
+        '<script src="dashboard.js"></script>',
+        f'<script src="dashboard.js"></script>\n<script src="{first}"></script>',
+    )
+    twice = html.replace(
+        f'<script src="{second}"></script>',
+        f'<script src="{second}"></script><script src="{second}"></script>',
+    )
+    other = html.replace(f'src="{second}"', 'src="vendor/other.js"')
+    script = SCRIPT_PATH.read_text()
+    for changed in (moved, twice, other):
+        assert changed != html
+        ok, detail = check.script_rules(
+            check.Page(changed), script, "dashboard.js", "dashboard-data", LIBRARIES
+        )
+        assert not ok and "the scripts are" in detail
+    for changed in (twice, other):
+        page = check.Page(changed)
+        ok, detail = check.nothing_fetched(
+            page, "dashboard.js", "dashboard-data", LIBRARIES
+        )
+        assert not ok and "<script>" in detail
 
 
 def test_the_check_refuses_a_second_block_of_data_or_a_data_block_that_runs(html):
@@ -276,14 +327,16 @@ def test_the_check_refuses_a_second_block_of_data_or_a_data_block_that_runs(html
         html.replace('type="application/json" ', ""),
     ]:
         assert not check.nothing_fetched(
-            check.Page(changed), "dashboard.js", "dashboard-data"
+            check.Page(changed), "dashboard.js", "dashboard-data", LIBRARIES
         )[0]
 
 
 def test_the_check_finds_a_style_that_the_policy_does_not_allow(html):
     changed = check.Page(html.replace("--ground: #151412;", "--ground: #000;", 1))
     script = SCRIPT_PATH.read_text()
-    ok, detail = check.script_rules(changed, script, "dashboard.js", "dashboard-data")
+    ok, detail = check.script_rules(
+        changed, script, "dashboard.js", "dashboard-data", LIBRARIES
+    )
     assert not ok and "the policy is" in detail
 
 
@@ -299,7 +352,7 @@ def test_the_check_finds_a_word_or_an_address_in_the_script(html):
         ('var a = "https://example.com";', "an address"),
     ]:
         ok, detail = check.script_rules(
-            page, script + text, "dashboard.js", "dashboard-data"
+            page, script + text, "dashboard.js", "dashboard-data", LIBRARIES
         )
         assert not ok and problem in detail, text
 
@@ -323,9 +376,13 @@ def test_the_check_allows_one_script_of_the_site_and_parts_of_the_page_only():
 
 
 def test_the_data_block_holds_no_address_and_cannot_end_early(html, data):
+    """One address only: the map file of the site, in the style of the map,
+    which the library reads through its own protocol (spec 016)."""
     block = html.split('id="dashboard-data">')[1].split("</script>")[0]
     assert "<" not in block
-    assert not check.ADDRESS.search(block)
+    assert block.count(MAP_SOURCE) == 1
+    assert data["map"]["style"]["sources"]["osm"]["url"] == MAP_SOURCE
+    assert not check.ADDRESS.search(block.replace(MAP_SOURCE, ""))
     assert data["read"]["filings"] == sum(data["read"]["forms"].values())
 
 
