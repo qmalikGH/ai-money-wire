@@ -10,8 +10,8 @@ stay are in docs/design.md, "Rules that stay".
 The page holds its data as one block of JSON and the detail of every deal,
 company and floor as HTML, hidden until it is opened. The script
 page/site/dashboard.js counts the deals of what is selected and draws the
-pages from them. It sends nothing, stores nothing in the browser and loads
-nothing: a Content Security Policy in the page tells the browser so.
+pages from them. It sends nothing and stores nothing in the browser: a
+Content Security Policy in the page tells the browser so.
 
 The sums of money count a deal only when it is final, names who pays whom and
 states an amount in dollars (counts_in_sums). A list holds rows such as
@@ -19,9 +19,14 @@ states an amount in dollars (counts_in_sums). A list holds rows such as
 Anthropic, so a sum over every row would count money twice; such a row names
 no payer and does not count.
 
-The map is drawn from page/geo/land.json in the Equal Earth projection, as
-dots. Every value from the data goes through html.escape or into the JSON
-block, in which "<" is written as \\u003c.
+The map, the first page since spec 016, is drawn by MapLibre GL JS from a
+basemap of OpenStreetMap that the site serves itself (page/mapstyle.py,
+docs/map.md): the browser reads its parts and the letters of its names from
+the site's own address and no other. Where the browser cannot draw it, the
+script draws the flat map of dots of package 015 instead, from
+page/geo/land.json in the Equal Earth projection. Every value from the data
+goes through html.escape or into the JSON block, in which "<" is written as
+\\u003c.
 """
 
 import json
@@ -51,17 +56,23 @@ from page.frame import (
     link,
 )
 from page.map import FINAL, is_final, kind_group
+from page.mapstyle import ATTRIBUTION, COPYRIGHT, MEDIUM, PROTOMAPS, map_style
 from page.places import LAND, city_of, country_of
 from page.stack import unwrapped
 
 SCRIPT = "dashboard.js"
 DATA_ID = "dashboard-data"
 HEADING = "Who pays whom in the AI boom"
+# The files of MapLibre and of pmtiles that the page runs before its own
+# script, and the helper MapLibre starts (spec 016, page/vendor.csv)
+VENDOR_SCRIPTS = ["vendor/maplibre-gl-csp.js", "vendor/pmtiles.js"]
+WORKER = "vendor/maplibre-gl-csp-worker.js"
 
-# The pages of the report, in the order of their tabs
+# The pages of the report, in the order of their tabs. The map comes first
+# (spec 016)
 PAGES = [
-    ("money", "Money"),
     ("map", "Map"),
+    ("money", "Money"),
     ("stack", "Stack"),
     ("deals", "Deals"),
     ("about", "About the data"),
@@ -85,7 +96,7 @@ NORTH, SOUTH = 84.0, -56.0
 DOT_STEP = 4.4
 # Views of the map that a button brings back: west, south, east, north
 VIEWS = {
-    "world": (-130.0, -46.0, 158.0, 72.0),
+    "world": (-140.0, -46.0, 160.0, 72.0),
     "americas": (-128.0, 14.0, -60.0, 56.0),
     "europe": (-14.0, 34.0, 42.0, 62.0),
     "asia": (60.0, -40.0, 155.0, 46.0),
@@ -270,6 +281,8 @@ def report_data(report: Details, read: dict) -> dict:
                 "key": key,
                 "name": report.names[key],
                 "floor": report.floor(key),
+                "lon": round(point["lon"], 4) if point else None,
+                "lat": round(point["lat"], 4) if point else None,
                 "x": x,
                 "y": y,
                 "city": city_of(seat) if seat else "",
@@ -311,9 +324,17 @@ def report_data(report: Details, read: dict) -> dict:
             "width": MAP_WIDTH,
             "height": MAP_HEIGHT,
             "views": [
-                {"id": view, "name": VIEW_NAMES[view], "box": view_box(*box)}
+                {
+                    "id": view,
+                    "name": VIEW_NAMES[view],
+                    "box": view_box(*box),
+                    "bounds": [[box[0], box[1]], [box[2], box[3]]],
+                }
                 for view, box in VIEWS.items()
             ],
+            "style": map_style(),
+            "worker": WORKER,
+            "font": MEDIUM,
         },
         "read": read,
     }
@@ -329,7 +350,7 @@ def top_part(run_time: str) -> list[str]:
     day, _, clock = run_time.partition(" ")
     return [
         '<header class="top">',
-        f'<a class="brand" href="#money">{escape(NAME)}</a>',
+        f'<a class="brand" href="#{PAGES[0][0]}">{escape(NAME)}</a>',
         f'<span class="status">Filings last read {escape(day)}, {escape(clock)}</span>',
         '<nav aria-label="Other pages">',
         link(ALL_FILINGS, "All filings"),
@@ -409,15 +430,22 @@ def map_page() -> list[str]:
         f'<path class="arrow-{name}" d="M0 0L10 5L0 10z"/></marker>'
         for name in ("filing", "listed")
     )
+    # The sources of the map, as OpenStreetMap asks: shown on the map, with a
+    # link to its page of copyright (spec 016)
+    credit = (
+        f'<p class="map-credit" id="map-credit">{link(COPYRIGHT, ATTRIBUTION)} · '
+        f"{link(PROTOMAPS, 'Protomaps')}</p>"
+    )
     return [
         '<div class="row map-row">',
-        '<section class="card c8 map-card" aria-labelledby="map-title">',
+        '<section class="card c9 map-card" aria-labelledby="map-title">',
         '<div class="card-head">',
         '<h2 id="map-title">Where the companies sit</h2>',
         '<span class="switch" id="map-views"></span>',
         "</div>",
         '<p class="sub" id="map-sub"></p>',
         '<div class="map-box" id="map-box">',
+        '<div class="map-gl" id="map-gl"></div>',
         (
             f'<svg class="map-land" id="map-land" viewBox="0 0 {MAP_WIDTH} {MAP_HEIGHT}" '
             'preserveAspectRatio="none" aria-hidden="true">'
@@ -426,6 +454,7 @@ def map_page() -> list[str]:
         ),
         f'<svg class="map-lines" id="map-lines" aria-hidden="true"><defs>{defs}</defs><g id="lines"></g></svg>',
         '<div class="map-marks" id="map-marks"></div>',
+        credit,
         "</div>",
         SOURCE_KEY,
         "</section>",
@@ -434,7 +463,7 @@ def map_page() -> list[str]:
             "Cities",
             "",
             '<div class="places" id="places"></div>',
-            "c4",
+            "c3",
         ),
         "</div>",
     ]
@@ -701,6 +730,7 @@ def dashboard_page(
         '<div class="tip" id="tip" role="status"></div>',
         *details_part(report),
         f'<script type="application/json" id="{DATA_ID}">{json_block(report_data(report, read))}</script>',
+        *(f'<script src="{vendor}"></script>' for vendor in VENDOR_SCRIPTS),
         f'<script src="{SCRIPT}"></script>',
     ]
     lines = [
@@ -728,6 +758,7 @@ STYLE = """
   --ground: #151412; --raised: #1D1C19; --hover: #24221E; --line: rgba(238, 234, 225, 0.08);
   --text: #EEEAE1; --muted: #A29C8F; --quote: #B9B3A6; --dim: #4A463F; --land: #3A3731;
   --listed: #8A8478; --accent: #F2A83E; --fill: #D08A2C; --open: rgba(238, 234, 225, 0.16);
+  --wire: #CFC9BC; --faded: #6F6A60;
   --capacity: #338CED; --money: #00A888; --hardware: #9887EF; --other: #E24D8B;
   --serif: ui-serif, "New York", Charter, "Bitstream Charter", "Iowan Old Style", "Source Serif Pro", Georgia, serif;
   --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
@@ -781,7 +812,7 @@ main { padding: 0 24px 14px; }
 .card .sub { color: var(--muted); font-size: 12.5px; margin: 3px 0 12px; }
 .card .switch { max-width: 100%; overflow-x: auto; }
 .card .switch .seg button { padding: 2px 10px; font-size: 12.5px; }
-.c4 { grid-column: span 4; } .c5 { grid-column: span 5; } .c6 { grid-column: span 6; } .c7 { grid-column: span 7; } .c8 { grid-column: span 8; } .c12 { grid-column: span 12; }
+.c3 { grid-column: span 3; } .c4 { grid-column: span 4; } .c5 { grid-column: span 5; } .c6 { grid-column: span 6; } .c7 { grid-column: span 7; } .c8 { grid-column: span 8; } .c9 { grid-column: span 9; } .c12 { grid-column: span 12; }
 .foot { color: var(--muted); font-size: 12px; margin: 10px 0 0; }
 .key { display: flex; gap: 6px 16px; color: var(--muted); font-size: 12px; margin-top: auto; padding-top: 12px; flex-wrap: wrap; }
 .key span { display: inline-flex; align-items: center; gap: 6px; }
@@ -840,22 +871,40 @@ button.bar:hover { background: var(--hover); }
 .map-lines { pointer-events: none; overflow: visible; }
 .map-lines path { fill: none; stroke-linecap: round; pointer-events: visibleStroke; cursor: pointer; }
 .map-lines .filing { stroke: var(--accent); }
-.map-lines .listed { stroke: #CFC9BC; }
+.map-lines .listed { stroke: var(--wire); }
 .map-lines path.thin { stroke-dasharray: 3 4; }
-.arrow-filing { fill: var(--accent); } .arrow-listed { fill: #CFC9BC; }
+.arrow-filing { fill: var(--accent); } .arrow-listed { fill: var(--wire); }
 .map-marks { position: absolute; inset: 0; pointer-events: none; }
 .mk { position: absolute; left: 0; top: 0; width: 0; height: 0; pointer-events: none; }
 .mk .disc { position: absolute; left: 0; top: 0; translate: -50% -50%; border-radius: 50%; display: grid; place-items: center; pointer-events: auto; cursor: pointer;
   background: var(--text); color: var(--ground); font: 600 11px/1 var(--mono); box-shadow: 0 0 0 3px rgba(21, 20, 18, 0.85); }
 .mk .disc:hover { background: var(--accent); }
 .mk.sel .disc { background: var(--accent); box-shadow: 0 0 0 3px rgba(21, 20, 18, 0.85), 0 0 0 6px rgba(242, 168, 62, 0.35); }
-.mk.dim .disc { background: #6F6A60; }
+.mk.dim .disc { background: var(--faded); }
 .mk .name { position: absolute; top: 0; translate: 0 -50%; white-space: nowrap; font: 12px/1.25 var(--sans); color: var(--text); text-shadow: 0 0 4px var(--ground), 0 0 2px var(--ground), 0 0 1px var(--ground); pointer-events: none; }
 .mk .name small { display: block; color: var(--muted); font-size: 11.5px; }
-.map-tools { position: absolute; right: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 4px; }
+/* The map of MapLibre (spec 016): the rules of its own style sheet that it
+   needs, written here, so the page keeps one style block */
+.map-box > .map-gl { position: absolute; inset: 0; }
+.map-box.gl { background: #101112; cursor: auto; touch-action: auto; }
+.map-box.gl > svg, .map-box.gl > .map-marks { display: none; }
+.maplibregl-map { overflow: hidden; -webkit-tap-highlight-color: transparent; }
+.maplibregl-canvas { position: absolute; left: 0; top: 0; }
+.maplibregl-canvas:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.maplibregl-canvas-container.maplibregl-interactive { cursor: grab; user-select: none; }
+.maplibregl-canvas-container.maplibregl-interactive:active { cursor: grabbing; }
+.maplibregl-canvas-container.maplibregl-touch-zoom-rotate, .maplibregl-canvas-container.maplibregl-touch-zoom-rotate .maplibregl-canvas { touch-action: pan-x pan-y; }
+.maplibregl-canvas-container.maplibregl-touch-drag-pan, .maplibregl-canvas-container.maplibregl-touch-drag-pan .maplibregl-canvas { touch-action: pinch-zoom; }
+.maplibregl-canvas-container.maplibregl-touch-zoom-rotate.maplibregl-touch-drag-pan, .maplibregl-canvas-container.maplibregl-touch-zoom-rotate.maplibregl-touch-drag-pan .maplibregl-canvas { touch-action: none; }
+.maplibregl-boxzoom { position: absolute; left: 0; top: 0; width: 0; height: 0; border: 1px dashed var(--accent); background: rgba(242, 168, 62, 0.1); }
+.map-credit { display: none; position: absolute; left: 0; bottom: 0; margin: 0; padding: 3px 8px; font-size: 11px; color: var(--muted); background: rgba(21, 20, 18, 0.78); border-top-right-radius: 6px; }
+.map-credit a { text-decoration-color: var(--dim); }
+.map-box.gl .map-credit { display: block; }
+.map-box.gl .map-hint { bottom: 30px; }
+.map-tools { position: absolute; right: 10px; bottom: 10px; display: flex; flex-direction: column; gap: 4px; z-index: 2; }
 .map-tools button { width: 30px; height: 30px; border-radius: 6px; background: var(--raised); border: 1px solid var(--dim); display: grid; place-items: center; font-size: 16px; }
 .map-tools button:hover { background: var(--hover); }
-.map-hint { position: absolute; left: 12px; bottom: 10px; color: var(--muted); font-size: 12px; pointer-events: none; text-shadow: 0 0 4px var(--ground); }
+.map-hint { position: absolute; left: 12px; bottom: 10px; color: var(--muted); font-size: 12px; pointer-events: none; text-shadow: 0 0 4px var(--ground); z-index: 2; }
 .places { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -8px; padding: 0 8px; }
 .places ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
 .places li { display: flex; align-items: center; gap: 6px; }
@@ -991,7 +1040,7 @@ footer .links { display: flex; gap: 14px; flex-wrap: wrap; }
   .about-row .card { overflow-y: auto; }
 }
 @media (max-width: 1099px), (max-height: 699px) {
-  .c4, .c5, .c6, .c7, .c8 { grid-column: span 12; }
+  .c3, .c4, .c5, .c6, .c7, .c8, .c9 { grid-column: span 12; }
   .map-box { height: 460px; flex: none; }
   .sankey { height: 520px; flex: none; }
   .table-wrap { max-height: 70vh; }

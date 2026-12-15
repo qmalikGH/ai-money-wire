@@ -1,0 +1,20 @@
+The map of AI Money Wire: where its files come from, and their licences.
+How the files were made is written in docs/map.md of the repository
+https://github.com/qmalikGH/ai-money-wire
+
+world.pmtiles
+  The basemap of Protomaps, version 4.15.2, built from OpenStreetMap as of
+  2026-12-15, cut to zoom levels 0 to 6 for this site, from
+  https://build.protomaps.com/20261215.pmtiles
+  It holds data from OpenStreetMap, © OpenStreetMap contributors, which is
+  available under the Open Database License 1.0, in ODbL-1.0.txt beside
+  this notice and at https://opendatacommons.org/licenses/odbl/1-0/
+  See https://www.openstreetmap.org/copyright
+  This file, cut from that basemap, is offered under the same licence. At its
+  smallest zoom levels the basemap also holds data from Natural Earth, which
+  is in the public domain: https://www.naturalearthdata.com
+
+fonts/
+  Noto Sans Regular and Noto Sans Medium, as files of letters for the map,
+  from the repository https://github.com/protomaps/basemaps-assets
+  They are under the SIL Open Font License 1.1, in fonts/OFL.txt.

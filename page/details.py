@@ -56,18 +56,26 @@ def style_hash(style: str) -> str:
 
 
 def policy(style: str) -> str:
-    """The Content Security Policy of the page (spec 015, criterion 7).
+    """The Content Security Policy of the page (spec 015, criterion 7, and
+    spec 016).
 
     Scripts and pictures only from the site's own address, the one style
-    block of the page, and no connection, form or base address.
+    block of the page, and no form or base address. For the map (spec 016),
+    the page may start the helper of MapLibre from a file of the site, and
+    read the parts of the map and the letters of its names from the site:
+    from its own address and no other.
     """
-    return (
-        "default-src 'none'; "
-        "script-src 'self'; "
-        f"style-src '{style_hash(style)}'; "
-        "img-src 'self'; "
-        "base-uri 'none'; "
-        "form-action 'none'"
+    return "; ".join(
+        [
+            "default-src 'none'",
+            "script-src 'self'",
+            "worker-src 'self'",
+            "connect-src 'self'",
+            f"style-src '{style_hash(style)}'",
+            "img-src 'self'",
+            "base-uri 'none'",
+            "form-action 'none'",
+        ]
     )
 
 

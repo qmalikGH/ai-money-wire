@@ -328,6 +328,12 @@ def test_the_privacy_notice_names_no_person_and_points_to_the_legal_notice():
     assert ("legal notice", "legal.html") in page.links
     assert "GitHub" in page.text and "Art. 6(1)(f) GDPR" in page.text
     assert check.nothing_fetched(page)[0]
+    # Spec 016, criterion 10: the map loads its parts from the same address
+    assert (
+        "while you move or zoom it, your browser loads the parts of the map it "
+        "needs and the letters of the place names from the same address, and "
+        "GitHub sees these requests like any other request"
+    ) in page.text
 
 
 @pytest.mark.parametrize("notice", [None, "", "  \n \n"])
@@ -585,6 +591,7 @@ def test_the_committed_page_passes_every_check(capsys, monkeypatch):
     lines = capsys.readouterr().out.splitlines()
     numbers = set("23456789") | {"007-8", "009-8", "009-11", "010-6", "011-8", "012-6"}
     numbers |= {"013-1", "013-2", "013-3", "015-1", "015-7", "015-13"}
+    numbers |= {"016-4", "016-8"}
     assert {line.split()[0] for line in lines} <= numbers
     assert {line.split()[0] for line in lines} >= numbers - {"009-11"}
     assert all(line.endswith("... ok") for line in lines)

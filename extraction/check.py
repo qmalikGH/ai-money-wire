@@ -58,6 +58,11 @@ API_KEY = re.compile(r"sk-ant-[\w-]{20,}")
 # Reserved for examples, so they reach nobody. The tests and .env.example use them.
 EXAMPLE_EMAIL_DOMAIN = "@example.com"
 FICTIONAL_PHONE = re.compile(r"555-01\d\d")
+# The map of the start page (spec 016). Its tiles are compressed, so a search
+# of its bytes finds nothing that it holds and, by chance, things that it does
+# not hold: four "addresses" of seven letters. page.check searches the texts
+# in its tiles instead (page/maptiles.py)
+SEARCHED_IN_ITS_TILES = ROOT / "page" / "site" / "map" / "world.pmtiles"
 
 
 # Criterion 2
@@ -270,9 +275,12 @@ def repository_files(root: Path = ROOT) -> list[Path]:
 
 
 def lines_with(paths: list[Path], root: Path, finds) -> list[str]:
-    """Where `finds` finds something, as file and line. Never what it found."""
+    """Where `finds` finds something, as file and line. Never what it found.
+    The map file is searched in its tiles, by page.check."""
     where = []
     for path in paths:
+        if path == SEARCHED_IN_ITS_TILES:
+            continue
         text = path.read_text(errors="replace")
         for number, line in enumerate(text.splitlines(), start=1):
             if finds(line):
@@ -292,16 +300,22 @@ def contact_detail_in(line: str) -> bool:
     return bool(emails or phones)
 
 
+def searched(paths: list[Path], found: list[str]) -> str:
+    """The detail of a search of the files: how many, and where it found something."""
+    count = f"{len(paths)} files"
+    if SEARCHED_IN_ITS_TILES in paths:
+        count += " (the map file in its tiles, by page.check)"
+    return count + ", " + ("none found" if not found else ", ".join(found))
+
+
 def no_contact_details(paths: list[Path], root: Path = ROOT) -> tuple[bool, str]:
     found = lines_with(paths, root, contact_detail_in)
-    detail = f"{len(paths)} files, " + ("none found" if not found else ", ".join(found))
-    return not found, detail
+    return not found, searched(paths, found)
 
 
 def no_api_keys(paths: list[Path], root: Path = ROOT) -> tuple[bool, str]:
     found = lines_with(paths, root, API_KEY.search)
-    detail = f"{len(paths)} files, " + ("none found" if not found else ", ".join(found))
-    return not found, detail
+    return not found, searched(paths, found)
 
 
 # Criterion 8
