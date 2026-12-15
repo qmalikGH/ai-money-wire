@@ -98,6 +98,14 @@ Measured in Chromium against the site served on this machine, which does not com
 - `python -m page.check`, new or changed lines: `015-7` the scripts and the policy of the start page (016-5, 016-6); `016-4` the 20 files of `page/vendor.csv` and the size of the map file; `016-8` the link to OpenStreetMap on the page, the licence in `map/NOTICE.txt` and its text in `map/ODbL-1.0.txt`; `9` no e-mail address, telephone number or key in the 67,843 texts of the map file.
 - In Chromium (Playwright) at 1440 by 900: the page opens on "Map", MapLibre draws it, 54 requests and none to another address, no error and no violation of the policy. Four requests for parts of the map file were cancelled by MapLibre itself while the map moved, as it does with parts it no longer needs. New York through the list of cities, Oracle through its detail and "Show only its deals". At 390 by 844 the whole world fits. With WebGL switched off: the flat map of dots, four requests, no error.
 
+## After the merge
+
+Pull request 13 of `ai-money-wire` was merged on 2026-12-15 at 20:50 UTC, and the workflow "Page" published it.
+
+- A range request for the first 100 bytes of the published `world.pmtiles`, without `Accept-Encoding` or with `identity`, answers with 206, uncompressed, with the length of the file (45,193,337 bytes) and the bytes of the committed file; so does a range in the middle of the file. Asked with `Accept-Encoding: gzip`, GitHub compresses the file (`content-encoding: gzip`, `vary: Accept-Encoding`), and the range is one of the compressed file, 45,189,341 bytes long, whose bytes are not those of the map file. A browser asks for a range with `identity`, as the Fetch standard requires; pmtiles would fail on compressed bytes.
+- In Chromium (Playwright), at 1440 by 900 and as a phone at 390 by 844: the published start page opens on the map, MapLibre draws it, no request goes to another address, and every part of the map file comes with 206 and uncompressed; Chromium asked for each with `Accept-Encoding: identity`. A click on New York zooms in and draws its lines. The console showed no error; on the computer it showed four warnings of the graphics driver of a browser without a screen ("GPU stall due to ReadPixels"), which a local copy of the site shows as well.
+- Q looked at the published map in Opera, a browser built on Chromium, on 2026-12-15 and found it good. Whether he looked on his phone was not yet reported when this was written.
+
 ## Screenshots
 
 [`docs/design/016-map.jpg`](design/016-map.jpg), [`016-new-york.jpg`](design/016-new-york.jpg), [`016-oracle.jpg`](design/016-oracle.jpg), [`016-phone.jpg`](design/016-phone.jpg) and [`016-without-webgl.jpg`](design/016-without-webgl.jpg), shown in [`docs/design.md`](design.md).
@@ -114,7 +122,7 @@ These are exceptions to the MIT licence of the project, like the copies under CC
 
 ## Open
 
-- Criterion 12: after the merge, the published `world.pmtiles` must answer a range request with 206 and without `content-encoding`, and Q looks at the map on his computer and his phone.
-- Safari, Firefox and phones with weak WebGL are not checked in a cloud session.
+- Safari, Firefox and phones with weak WebGL are not checked in a cloud session. A browser that asked for a range of the map file with `gzip` would get compressed bytes from GitHub, and the map would show the circles without the land ("After the merge").
+- Where names are close, as in New York and Boston, the names of companies and of places can overlap a little. A matter for package 017.
 - The layers `landuse` and `pois` are in the file but not drawn. Without them it would be smaller; leaving them out needs another tool, such as tippecanoe, and Q's yes.
 - On a phone, the circles of the American West Coast lie on each other in the view of the world, and a name at the edge of the map can be cut. Zooming in separates them.
