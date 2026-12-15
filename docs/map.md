@@ -104,7 +104,7 @@ Pull request 13 of `ai-money-wire` was merged on 2026-12-15 at 20:50 UTC, and th
 
 - A range request for the first 100 bytes of the published `world.pmtiles`, without `Accept-Encoding` or with `identity`, answers with 206, uncompressed, with the length of the file (45,193,337 bytes) and the bytes of the committed file; so does a range in the middle of the file. Asked with `Accept-Encoding: gzip`, GitHub compresses the file (`content-encoding: gzip`, `vary: Accept-Encoding`), and the range is one of the compressed file, 45,189,341 bytes long, whose bytes are not those of the map file. A browser asks for a range with `identity`, as the Fetch standard requires; pmtiles would fail on compressed bytes.
 - In Chromium (Playwright), at 1440 by 900 and as a phone at 390 by 844: the published start page opens on the map, MapLibre draws it, no request goes to another address, and every part of the map file comes with 206 and uncompressed; Chromium asked for each with `Accept-Encoding: identity`. A click on New York zooms in and draws its lines. The console showed no error; on the computer it showed four warnings of the graphics driver of a browser without a screen ("GPU stall due to ReadPixels"), which a local copy of the site shows as well.
-- Q looked at the published map in Opera, a browser built on Chromium, on 2026-12-15 and found it good. Whether he looked on his phone was not yet reported when this was written.
+- Q looked at the published map in Opera, a browser built on Chromium, on 2026-12-15 and found it good. He did not look on his phone: the view on the iPhone, he said, does not interest him.
 
 ## Screenshots
 
