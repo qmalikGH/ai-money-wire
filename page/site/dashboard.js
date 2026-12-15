@@ -3,9 +3,11 @@
 // The page holds every deal and company as data, in one block of JSON, and
 // the detail of each deal, company and floor as HTML, hidden until it is
 // opened. This script counts the deals of what is selected and draws the
-// page that is open from them: the money, the map, the stack, the deals. A
-// click on a mark filters the whole report. It sends nothing, keeps nothing
-// in the browser and loads nothing: the page's policy allows it nothing else.
+// page that is open from them: the map, the money, the stack, the deals. A
+// click on a mark filters the whole report. It sends nothing and keeps
+// nothing in the browser. It hands MapLibre, which the page runs before it,
+// the style of the map from the data; MapLibre reads the parts of the map
+// from the site's own address, the only one the page's policy allows.
 //
 // Written by hand; page/dashboard.py writes the page around it.
 
@@ -102,15 +104,18 @@ function describe(node, value, label) {
   node.dataset.tipL = label;
   node.setAttribute("aria-label", value + ": " + label);
 }
-function showTip(node, x, y) {
-  tip.replaceChildren(el("b", "", node.dataset.tipV), el("span", "", node.dataset.tipL));
-  const box = node.getBoundingClientRect();
-  const left = x ?? box.left + box.width / 2;
-  const top = y ?? box.top;
+function tipAt(value, label, left, top) {
+  tip.replaceChildren(el("b", "", value), el("span", "", label));
   tip.style.translate = Math.max(8, Math.min(window.innerWidth - tip.offsetWidth - 8, left + 14)) + "px " + Math.max(8, top - tip.offsetHeight - 10) + "px";
   tip.classList.add("on");
 }
+function showTip(node, x, y) {
+  const box = node.getBoundingClientRect();
+  tipAt(node.dataset.tipV, node.dataset.tipL, x ?? box.left + box.width / 2, y ?? box.top);
+}
 document.addEventListener("pointermove", (event) => {
+  // Over the map of MapLibre, the map shows the tip of what is under the pointer
+  if (gl && event.target === gl.getCanvas()) return;
   const node = event.target.closest?.("[data-tip-v]");
   if (node && !dragging) showTip(node, event.clientX, event.clientY);
   else tip.classList.remove("on");
@@ -134,6 +139,8 @@ function showPage(id) {
   }
   window.scrollTo(0, 0);
   render();
+  // A map started while its page was hidden learns its size now
+  if (id === "map" && gl) gl.resize();
 }
 $("tabs").addEventListener("click", (event) => {
   const tab = event.target.closest("a");
@@ -510,18 +517,327 @@ function renderSankey() {
     " largest receivers of " + plural(deals.length, "final deal") + ". A band is as wide as its dollars and has the colour of their largest kind. A band filters the report.";
 }
 
-// ---- Map: a flat map of the world, the companies at their head offices ----
+// ---- Map: the companies at their head offices ----
+
+// MapLibre GL JS draws the map from the basemap of OpenStreetMap that the
+// site serves itself (spec 016): the style in the data names its parts, and
+// the browser reads them from the site's own address. Where the browser
+// cannot draw with WebGL, the flat map of dots of package 015 stands in its
+// place.
 
 const mapBox = $("map-box");
+const views = new Map(data.map.views.map((v) => [v.id, v]));
+const colour = (name) => getComputedStyle(document.documentElement).getPropertyValue("--" + name).trim();
+let gl = null;
+let glReady = false;
+let mapStarted = false;
+let dragging = false;
+
+function canDrawGl() {
+  if (typeof maplibregl === "undefined" || typeof pmtiles === "undefined") return false;
+  const canvas = document.createElement("canvas");
+  return Boolean(canvas.getContext("webgl2") || canvas.getContext("webgl"));
+}
+
+// The map starts the first time its page opens
+function startMap() {
+  if (mapStarted) return;
+  mapStarted = true;
+  if (canDrawGl()) {
+    try {
+      startGl();
+    } catch (problem) {
+      gl = null;
+    }
+  }
+  if (!gl) startSvg();
+}
+
+function drawMap() {
+  if (gl) drawGl();
+  else drawSvg();
+}
+
+// The lines show who pays whom, only for a selection: without one they would
+// cover the map
+const linesWanted = () => ["company", "city", "link", "pair", "month", "status", "group"].some((key) => F[key] !== null);
+
+// The pairs of payer and receiver of the selection whose seats are on the
+// map, one for deals read from filings and one for deals of lists, the
+// largest first
+function wirePairs() {
+  const pairs = new Map();
+  for (const deal of subset()) {
+    if (!deal.payer || !deal.receiver) continue;
+    const from = companyOf.get(deal.payer);
+    const to = companyOf.get(deal.receiver);
+    if (from.lon === null || to.lon === null || (from.lon === to.lon && from.lat === to.lat)) continue;
+    const key = deal.payer + ">" + deal.receiver + (deal.filing ? "f" : "l");
+    const pair = pairs.get(key) || { from, to, filing: deal.filing, usd: 0, n: 0, priced: 0 };
+    pair.n += 1;
+    if (deal.usd !== null) {
+      pair.usd += deal.usd;
+      pair.priced += 1;
+    }
+    pairs.set(key, pair);
+  }
+  return [...pairs.values()].sort((a, b) => b.usd - a.usd);
+}
+const wireWidth = (pair, most) => (pair.usd ? 1.4 + 6 * Math.sqrt(pair.usd / most) : 1.4);
+const wireAmount = (pair) => (pair.usd ? dollars(pair.usd) + (pair.priced < pair.n ? " and more" : "") : "No amount stated");
+const wireLabel = (pair) => pair.from.name + " pays " + pair.to.name + ", " + plural(pair.n, "deal") + (pair.filing ? " read from SEC filings" : " copied from public lists");
+
+// ---- Map: drawn by MapLibre ----
+
+// The smallest and the largest circle, in pixels across from the middle
+const CIRCLE = { least: 3.5, most: 24 };
+// How far from the pointer a circle or a line can be found, in pixels
+const NEAR_POINTER = 5;
+// Which names show far out: of the largest receivers, and all of a small
+// selection
+const NAMED = { always: 10, closer: 40, few: 25 };
+
+function startGl() {
+  maplibregl.setWorkerUrl(data.map.worker);
+  maplibregl.addProtocol("pmtiles", new pmtiles.Protocol().tile);
+  const map = new maplibregl.Map({
+    container: "map-gl",
+    style: data.map.style,
+    bounds: views.get("world").bounds,
+    fitBoundsOptions: { padding: 12 },
+    minZoom: -2,
+    maxZoom: 10,
+    attributionControl: false,
+    dragRotate: false,
+    pitchWithRotate: false,
+    touchPitch: false,
+  });
+  // One cannot zoom out further than the world, or than zoom 1 on a wide
+  // screen. On a phone the world needs less than zoom 1 to fit.
+  map.setMinZoom(Math.min(1, map.getZoom()));
+  map.touchZoomRotate.disableRotation();
+  map.keyboard.disableRotation();
+  map.on("load", () => {
+    addLayers(map);
+    glReady = true;
+    if (page === "map") drawGl();
+  });
+  map.on("mousemove", (event) => {
+    const found = featureAt(event.point);
+    map.getCanvas().style.cursor = found ? "pointer" : "";
+    if (found && !dragging) tipAt(found.properties.tv, found.properties.tl, event.originalEvent.clientX, event.originalEvent.clientY);
+    else tip.classList.remove("on");
+  });
+  map.on("mouseout", () => tip.classList.remove("on"));
+  map.on("dragstart", () => {
+    dragging = true;
+    tip.classList.remove("on");
+  });
+  map.on("dragend", () => {
+    dragging = false;
+  });
+  map.on("click", (event) => {
+    const found = featureAt(event.point);
+    if (!found) return;
+    if (found.layer.id === "companies") pick("company", found.properties.key);
+    else pick("link", { p: found.properties.p, r: found.properties.r });
+  });
+  gl = map;
+  mapBox.classList.add("gl");
+}
+
+// An arrow that points along a line, drawn once for each colour of a line
+function arrow(fill) {
+  const size = 32;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const pen = canvas.getContext("2d");
+  pen.fillStyle = fill;
+  pen.beginPath();
+  pen.moveTo(6, 7);
+  pen.lineTo(27, 16);
+  pen.lineTo(6, 25);
+  pen.closePath();
+  pen.fill();
+  return pen.getImageData(0, 0, size, size);
+}
+
+// The circles of the companies, their names and the lines, above the basemap
+function addLayers(map) {
+  map.addImage("arrow-filing", arrow(colour("accent")), { pixelRatio: 2 });
+  map.addImage("arrow-listed", arrow(colour("wire")), { pixelRatio: 2 });
+  const empty = { type: "FeatureCollection", features: [] };
+  map.addSource("wires", { type: "geojson", data: empty });
+  map.addSource("companies", { type: "geojson", data: empty });
+  const wireColour = ["case", ["get", "filing"], colour("accent"), colour("wire")];
+  map.addLayer({
+    id: "wires",
+    type: "line",
+    source: "wires",
+    filter: ["get", "priced"],
+    layout: { "line-cap": "round", "line-sort-key": ["get", "order"] },
+    paint: { "line-color": wireColour, "line-width": ["get", "w"], "line-opacity": 0.85 },
+  });
+  map.addLayer({
+    id: "thin-wires",
+    type: "line",
+    source: "wires",
+    filter: ["!", ["get", "priced"]],
+    paint: { "line-color": wireColour, "line-width": 1.4, "line-dasharray": [2, 2.5] },
+  });
+  map.addLayer({
+    id: "arrows",
+    type: "symbol",
+    source: "wires",
+    layout: {
+      "symbol-placement": "line-center",
+      "icon-image": ["case", ["get", "filing"], "arrow-filing", "arrow-listed"],
+      "icon-rotation-alignment": "map",
+      "icon-allow-overlap": true,
+      "icon-ignore-placement": true,
+      "icon-size": ["interpolate", ["linear"], ["get", "w"], 1.4, 0.8, 7.4, 1.5],
+    },
+  });
+  map.addLayer({
+    id: "companies",
+    type: "circle",
+    source: "companies",
+    layout: { "circle-sort-key": ["get", "order"] },
+    paint: {
+      "circle-radius": byCircle((r) => r),
+      "circle-color": ["case", ["get", "sel"], colour("accent"), ["get", "dim"], colour("faded"), colour("text")],
+      "circle-opacity": 0.85,
+      "circle-stroke-color": colour("ground"),
+      "circle-stroke-width": 1.2,
+    },
+  });
+  map.addLayer({
+    id: "company-names",
+    type: "symbol",
+    source: "companies",
+    layout: {
+      // Far out, only the names of the largest receivers and of what is
+      // selected; closer in, more
+      "text-field": [
+        "step", ["zoom"],
+        ["case", ["<=", ["get", "from"], 0], ["get", "name"], ""],
+        3, ["case", ["<=", ["get", "from"], 3], ["get", "name"], ""],
+        5, ["get", "name"],
+      ],
+      "text-font": [data.map.font],
+      "text-size": 12,
+      "text-variable-anchor": ["left", "right", "top", "bottom"],
+      "text-radial-offset": byCircle((r) => ["+", ["/", r, 12], 0.3]),
+      "text-justify": "auto",
+      "text-max-width": 12,
+      "symbol-sort-key": ["get", "rank"],
+    },
+    paint: { "text-color": colour("text"), "text-halo-color": colour("ground"), "text-halo-width": 1.4 },
+  });
+}
+
+// A value that follows a circle's size as the map shows it: full from zoom
+// 1 in, half at zoom -1, which only a narrow screen needs to show the whole
+// world. MapLibre wants the zoom at the top of the expression.
+function byCircle(valueOf) {
+  const full = ["get", "r"];
+  const half = ["max", CIRCLE.least, ["*", full, 0.5]];
+  return ["interpolate", ["linear"], ["zoom"], -1, valueOf(half), 1, valueOf(full)];
+}
+
+// The circle or the line under the pointer: a circle before a line
+function featureAt(point) {
+  const box = [[point.x - NEAR_POINTER, point.y - NEAR_POINTER], [point.x + NEAR_POINTER, point.y + NEAR_POINTER]];
+  const circles = gl.queryRenderedFeatures(box, { layers: ["companies"] });
+  if (circles.length) return circles[0];
+  return gl.queryRenderedFeatures(box, { layers: ["wires", "thin-wires"] })[0] || null;
+}
+
+// A line from payer to receiver that bends to its left, as on the flat map,
+// so a line back stands apart. Like the flat map, it stays on one copy of the
+// world and does not cross the line of 180 degrees, so it stays in view.
+function curve(from, to) {
+  const a = maplibregl.MercatorCoordinate.fromLngLat([from.lon, from.lat]);
+  const b = maplibregl.MercatorCoordinate.fromLngLat([to.lon, to.lat]);
+  const length = Math.hypot(b.x - a.x, b.y - a.y);
+  const bend = 0.22 * length;
+  const cx = (a.x + b.x) / 2 + ((b.y - a.y) / length) * bend;
+  const cy = (a.y + b.y) / 2 - ((b.x - a.x) / length) * bend;
+  const points = [];
+  for (let step = 0; step <= 32; step++) {
+    const t = step / 32;
+    const x = (1 - t) * (1 - t) * a.x + 2 * (1 - t) * t * cx + t * t * b.x;
+    const y = (1 - t) * (1 - t) * a.y + 2 * (1 - t) * t * cy + t * t * b.y;
+    points.push(new maplibregl.MercatorCoordinate(x, y).toLngLat().toArray());
+  }
+  return points;
+}
+
+// One circle for each company of the selection with a seat on the map. Its
+// area grows with the dollars the company receives in final deals of the
+// selection, down to the smallest circle
+function drawGl() {
+  if (!glReady) return;
+  const deals = subset("city");
+  const active = companiesIn(deals);
+  const received = moneyBy(deals, (d) => d.receiver);
+  const dollarsOf = (key) => received.get(key)?.final || 0;
+  const seated = data.companies.filter((c) => c.lon !== null && active.has(c.key));
+  const most = Math.max(1, ...seated.map((c) => dollarsOf(c.key)));
+  const ranked = [...seated].sort((a, b) => dollarsOf(b.key) - dollarsOf(a.key) || a.name.localeCompare(b.name));
+  const circles = ranked.map((company, rank) => {
+    const usd = dollarsOf(company.key);
+    const r = Math.max(CIRCLE.least, CIRCLE.most * Math.sqrt(usd / most));
+    const where = company.city || company.country;
+    return {
+      type: "Feature",
+      geometry: { type: "Point", coordinates: [company.lon, company.lat] },
+      properties: {
+        key: company.key,
+        name: company.name,
+        r,
+        rank,
+        // A smaller circle lies on a larger one
+        order: -r,
+        sel: F.company === company.key || (F.city !== null && F.city.keys.has(company.key)),
+        // The zoom from which its name shows
+        from: rank < NAMED.always || seated.length <= NAMED.few || F.company === company.key ? 0 : rank < NAMED.closer ? 3 : 5,
+        dim: F.city !== null && !F.city.keys.has(company.key),
+        tv: company.name,
+        tl: (where ? where + ". " : "") + (usd ? "Receives " + dollars(usd) + " in final deals of the selection" : "Receives no stated dollars in final deals of the selection"),
+      },
+    };
+  });
+  const pairs = linesWanted() ? wirePairs() : [];
+  const widest = Math.max(1, ...pairs.map((p) => p.usd));
+  const wires = pairs.map((pair) => ({
+    type: "Feature",
+    geometry: { type: "LineString", coordinates: curve(pair.from, pair.to) },
+    properties: {
+      p: pair.from.key,
+      r: pair.to.key,
+      filing: pair.filing,
+      priced: pair.usd > 0,
+      w: wireWidth(pair, widest),
+      // A thin line lies on a wide one, so it can be pointed at
+      order: -wireWidth(pair, widest),
+      tv: wireAmount(pair),
+      tl: wireLabel(pair),
+    },
+  }));
+  gl.getSource("companies").setData({ type: "FeatureCollection", features: circles });
+  gl.getSource("wires").setData({ type: "FeatureCollection", features: wires });
+}
+
+// ---- Map: the flat map of dots, where MapLibre cannot draw ----
+
 const land = $("map-land");
 const dots = land.querySelector(".land");
 const lineLayer = $("lines");
 const markLayer = $("map-marks");
-const views = new Map(data.map.views.map((v) => [v.id, v]));
 const view = { x: 0, y: 0, s: 0 };
 let size = { w: 0, h: 0 };
 let worldScale = 1;
-let dragging = false;
 
 function fitTo(box) {
   view.s = Math.min(size.w / box[2], size.h / box[3]) * 0.94;
@@ -542,10 +858,10 @@ function zoomAt(by, px, py) {
   view.x = ux - (px - size.w / 2) / view.s;
   view.y = uy - (py - size.h / 2) / view.s;
   keepInside();
-  drawMap();
+  drawSvg();
 }
 
-function drawMap() {
+function drawSvg() {
   const w = mapBox.clientWidth;
   const h = mapBox.clientHeight;
   if (!w || !h) return;
@@ -663,31 +979,13 @@ function drawMarks() {
 }
 const discSize = (count) => 9 + 5 * Math.sqrt(count);
 
-// The lines show who pays whom, only for a selection: without one they would
-// cover the map
-const linesWanted = () => ["company", "city", "link", "pair", "month", "status", "group"].some((key) => F[key] !== null);
-
 function drawLines() {
   lineLayer.replaceChildren();
   if (!linesWanted()) return;
-  const pairs = new Map();
-  for (const deal of subset()) {
-    if (!deal.payer || !deal.receiver) continue;
-    const from = companyOf.get(deal.payer);
-    const to = companyOf.get(deal.receiver);
-    if (from.x === null || to.x === null || (from.x === to.x && from.y === to.y)) continue;
-    const key = deal.payer + ">" + deal.receiver + (deal.filing ? "f" : "l");
-    const pair = pairs.get(key) || { from, to, filing: deal.filing, usd: 0, n: 0, priced: 0 };
-    pair.n += 1;
-    if (deal.usd !== null) {
-      pair.usd += deal.usd;
-      pair.priced += 1;
-    }
-    pairs.set(key, pair);
-  }
-  const most = Math.max(1, ...[...pairs.values()].map((p) => p.usd));
+  const pairs = wirePairs();
+  const most = Math.max(1, ...pairs.map((p) => p.usd));
   // The widest lines first, so a thin one stays on top and can be pointed at
-  for (const pair of [...pairs.values()].sort((a, b) => b.usd - a.usd)) {
+  for (const pair of pairs) {
     const [x1, y1] = onScreen(pair.from.x, pair.from.y);
     const [x2, y2] = onScreen(pair.to.x, pair.to.y);
     const length = Math.hypot(x2 - x1, y2 - y1);
@@ -699,93 +997,101 @@ function drawLines() {
     const back = Math.min(10, length / 3) / Math.hypot(x2 - cx, y2 - cy);
     const ex = x2 - (x2 - cx) * back;
     const ey = y2 - (y2 - cy) * back;
-    const width = pair.usd ? 1.4 + 6 * Math.sqrt(pair.usd / most) : 1.4;
     const source = pair.filing ? "filing" : "listed";
     const line = shape("path", {
       d: "M" + x1.toFixed(1) + " " + y1.toFixed(1) + "Q" + cx.toFixed(1) + " " + cy.toFixed(1) + " " + ex.toFixed(1) + " " + ey.toFixed(1),
       class: source + (pair.usd ? "" : " thin"),
-      "stroke-width": width.toFixed(2),
+      "stroke-width": wireWidth(pair, most).toFixed(2),
       "marker-end": "url(#arrow-" + source + ")",
     });
-    const amount = pair.usd ? dollars(pair.usd) + (pair.priced < pair.n ? " and more" : "") : "No amount stated";
-    describe(line, amount, pair.from.name + " pays " + pair.to.name + ", " + plural(pair.n, "deal") + (pair.filing ? " read from SEC filings" : " copied from public lists"));
+    describe(line, wireAmount(pair), wireLabel(pair));
     line.addEventListener("click", () => pick("link", { p: pair.from.key, r: pair.to.key }));
     lineLayer.append(line);
   }
 }
 
-function renderMapText() {
-  const active = companiesIn(subset("city"));
-  const seated = [...active].filter((key) => companyOf.get(key).x !== null).length;
-  const missing = active.size - seated;
-  const lines = linesWanted()
-    ? " A line runs from who pays to who receives, wider for more dollars."
-    : " Select a city, a company or a deal, and lines show who pays whom.";
-  $("map-sub").textContent = plural(seated, "company", "companies") + " of the selection at their head offices" +
-    (missing ? "; " + missing + " more have no seat on the map yet." : ".") + lines;
-  const switcher = el("span", "seg");
-  for (const v of data.map.views) {
-    switcher.append(button("", "view:" + v.id, v.name, () => {
-      fitTo(v.box);
+// Dragging moves the flat map, two fingers or the wheel zoom it
+function startSvg() {
+  const pointers = new Map();
+  let pinch = null;
+  mapBox.addEventListener("pointerdown", (event) => {
+    if (event.target.closest("button") || event.target.closest("a") || event.target.closest("#lines") || event.button > 0) return;
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    mapBox.setPointerCapture(event.pointerId);
+    mapBox.classList.add("dragging");
+    dragging = true;
+    pinch = null;
+  });
+  mapBox.addEventListener("pointermove", (event) => {
+    const last = pointers.get(event.pointerId);
+    if (!last) return;
+    const now = { x: event.clientX, y: event.clientY };
+    if (pointers.size === 2) {
+      const other = [...pointers.entries()].find(([id]) => id !== event.pointerId)[1];
+      const distance = Math.hypot(now.x - other.x, now.y - other.y);
+      const rect = mapBox.getBoundingClientRect();
+      if (pinch) zoomAt(distance / pinch, (now.x + other.x) / 2 - rect.left, (now.y + other.y) / 2 - rect.top);
+      pinch = distance;
+    } else {
+      view.x -= (now.x - last.x) / view.s;
+      view.y -= (now.y - last.y) / view.s;
       keepInside();
-      drawMap();
-    }));
-  }
-  $("map-views").replaceChildren(switcher);
+      drawSvg();
+    }
+    pointers.set(event.pointerId, now);
+  });
+  const release = (event) => {
+    pointers.delete(event.pointerId);
+    pinch = null;
+    if (!pointers.size) {
+      mapBox.classList.remove("dragging");
+      dragging = false;
+    }
+  };
+  mapBox.addEventListener("pointerup", release);
+  mapBox.addEventListener("pointercancel", release);
+  mapBox.addEventListener("wheel", (event) => {
+    event.preventDefault();
+    const rect = mapBox.getBoundingClientRect();
+    zoomAt(Math.exp(-event.deltaY * 0.0015), event.clientX - rect.left, event.clientY - rect.top);
+  }, { passive: false });
 }
 
-// Dragging moves the map, two fingers or the wheel zoom it
-const pointers = new Map();
-let pinch = null;
-mapBox.addEventListener("pointerdown", (event) => {
-  if (event.target.closest("button") || event.target.closest("#lines") || event.button > 0) return;
-  pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
-  mapBox.setPointerCapture(event.pointerId);
-  mapBox.classList.add("dragging");
-  dragging = true;
-  pinch = null;
-});
-mapBox.addEventListener("pointermove", (event) => {
-  const last = pointers.get(event.pointerId);
-  if (!last) return;
-  const now = { x: event.clientX, y: event.clientY };
-  if (pointers.size === 2) {
-    const other = [...pointers.entries()].find(([id]) => id !== event.pointerId)[1];
-    const distance = Math.hypot(now.x - other.x, now.y - other.y);
-    const rect = mapBox.getBoundingClientRect();
-    if (pinch) zoomAt(distance / pinch, (now.x + other.x) / 2 - rect.left, (now.y + other.y) / 2 - rect.top);
-    pinch = distance;
-  } else {
-    view.x -= (now.x - last.x) / view.s;
-    view.y -= (now.y - last.y) / view.s;
-    keepInside();
-    drawMap();
-  }
-  pointers.set(event.pointerId, now);
-});
-const release = (event) => {
-  pointers.delete(event.pointerId);
-  pinch = null;
-  if (!pointers.size) {
-    mapBox.classList.remove("dragging");
-    dragging = false;
-  }
-};
-mapBox.addEventListener("pointerup", release);
-mapBox.addEventListener("pointercancel", release);
-mapBox.addEventListener("wheel", (event) => {
-  event.preventDefault();
-  const rect = mapBox.getBoundingClientRect();
-  zoomAt(Math.exp(-event.deltaY * 0.0015), event.clientX - rect.left, event.clientY - rect.top);
-}, { passive: false });
+// ---- Map: the buttons, for either map ----
+
 const tools = el("div", "map-tools");
 tools.append(
-  button("", "zoom:in", "+", () => zoomAt(1.6, size.w / 2, size.h / 2)),
-  button("", "zoom:out", "−", () => zoomAt(1 / 1.6, size.w / 2, size.h / 2)),
+  button("", "zoom:in", "+", () => (gl ? gl.zoomIn() : zoomAt(1.6, size.w / 2, size.h / 2))),
+  button("", "zoom:out", "−", () => (gl ? gl.zoomOut() : zoomAt(1 / 1.6, size.w / 2, size.h / 2))),
 );
 tools.firstChild.setAttribute("aria-label", "Zoom in");
 tools.lastChild.setAttribute("aria-label", "Zoom out");
 mapBox.append(tools, el("span", "map-hint", "Drag to move, scroll to zoom"));
+
+function showView(v) {
+  if (gl) {
+    gl.fitBounds(v.bounds, { padding: 12 });
+    return;
+  }
+  fitTo(v.box);
+  keepInside();
+  drawSvg();
+}
+
+function renderMapText() {
+  const active = companiesIn(subset("city"));
+  const seated = [...active].filter((key) => companyOf.get(key).lon !== null).length;
+  const missing = active.size - seated;
+  const circles = gl ? " A circle grows with the dollars the company receives in final deals." : "";
+  const lines = linesWanted()
+    ? " A line runs from who pays to who receives, wider for more dollars."
+    : " Select a city, a company or a deal, and lines show who pays whom.";
+  $("map-sub").textContent = plural(seated, "company", "companies") + " of the selection at their head offices" +
+    (missing ? "; " + missing + " more have no seat on the map yet." : ".") + circles + lines;
+  const switcher = el("span", "seg");
+  for (const v of data.map.views) switcher.append(button("", "view:" + v.id, v.name, () => showView(v)));
+  $("map-views").replaceChildren(switcher);
+}
 
 // ---- Map: the cities, or the companies of the selected city ----
 
@@ -844,9 +1150,13 @@ function renderPlaces() {
     const row = button("place", "place-city:" + city.name + "|" + city.country, undefined, () => {
       const keys = new Set(city.members.map((m) => m.key));
       const point = city.members[0];
-      view.x = point.x;
-      view.y = point.y;
-      view.s = Math.max(view.s, worldScale * 3);
+      if (gl) {
+        gl.flyTo({ center: [point.lon, point.lat], zoom: Math.max(gl.getZoom(), 5) });
+      } else {
+        view.x = point.x;
+        view.y = point.y;
+        view.s = Math.max(view.s, worldScale * 3);
+      }
       pick("city", { name: city.name, keys });
     });
     row.append(
@@ -1098,6 +1408,7 @@ function render() {
     renderRanking();
     renderSankey();
   } else if (page === "map") {
+    startMap();
     renderMapText();
     renderPlaces();
     drawMap();
@@ -1115,7 +1426,8 @@ function render() {
 
 new ResizeObserver(() => {
   if (page === "money") renderSankey();
-  if (page === "map") drawMap();
+  // MapLibre follows the size of its box by itself
+  if (page === "map" && !gl) drawMap();
 }).observe(document.body);
 
 document.body.classList.add("ready");
