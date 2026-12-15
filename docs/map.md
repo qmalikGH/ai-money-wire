@@ -114,7 +114,6 @@ These are exceptions to the MIT licence of the project, like the copies under CC
 
 ## Open
 
-- Three changes to the spec, proposed and waiting for Q (`specs/016-detailed-map.md`, "Open questions"): the smallest circle (criterion 2), one line per pair of companies (criterion 3), and the search of the map file's texts in place of its bytes (In scope 9).
 - Criterion 12: after the merge, the published `world.pmtiles` must answer a range request with 206 and without `content-encoding`, and Q looks at the map on his computer and his phone.
 - Safari, Firefox and phones with weak WebGL are not checked in a cloud session.
 - The layers `landuse` and `pois` are in the file but not drawn. Without them it would be smaller; leaving them out needs another tool, such as tippecanoe, and Q's yes.

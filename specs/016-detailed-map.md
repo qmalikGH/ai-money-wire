@@ -1,6 +1,6 @@
 # 016 Detailed map
 
-Status: approved by Q on 2026-12-15, with its eight decisions and the plan
+Status: approved by Q on 2026-12-15, with its eight decisions and the plan, and with the changes A to C of the same day ("Open questions")
 
 ## Goal
 
@@ -34,7 +34,7 @@ What Claude found on 2026-12-15:
 6. **Without WebGL** the script draws the flat map of dots of package 015 in its place.
 7. **The policy.** The Content Security Policy of the start page adds `connect-src 'self'` and `worker-src 'self'`, and only what Chromium shows to be missing beyond that, each addition named in `docs/map.md`. Never another address, `unsafe-inline` or `unsafe-eval`. The other pages keep their rules.
 8. **The privacy notice** says that the map loads parts of the map from the same address while one moves it, and that GitHub sees these requests like any other.
-9. **The checks.** `page/check.py` and the tests check the policy, the files of `page/vendor.csv`, the scripts the start page runs, the sources named on the map, and the size of the map file.
+9. **The checks.** `page/check.py` and the tests check the policy, the files of `page/vendor.csv`, the scripts the start page runs, the sources named on the map, and the size of the map file. The search of the repository for contact details and keys (`extraction/check.py`) leaves out the map file, whose compressed bytes gave four false e-mail addresses, and `page.check` searches the texts in its tiles instead (change C).
 10. **Documents.** `docs/map.md`; "Rules that stay" in `docs/design.md`; the licences in the README and in `CLAUDE.md`; the roadmap.
 
 ## Out of scope
@@ -48,8 +48,8 @@ What Claude found on 2026-12-15:
 ## Acceptance criteria
 
 1. The start page opens on the page "Map". In Chromium, MapLibre draws the map from `page/site/map/`, and every company whose seat has a point (145 today) stands at it as one circle.
-2. A circle's area is proportional to the dollars the company receives in the sums; a company that receives none has the smallest circle. A test recomputes the dollars from the data block.
-3. No line is drawn while no selection is set. With a company selected, each of its deals with a payer and a receiver on the map is one line.
+2. A circle's area is proportional to the dollars the company receives in the sums of the selection, down to a smallest circle: a company that receives less than about 2 % of the largest receiver, or none, has the smallest circle (change A). A test recomputes the dollars from the data block.
+3. No line is drawn while no selection is set. With a company selected, each pair of payer and receiver on the map is one line, one for its deals from filings and one for its deals from lists, wider for more dollars (change B).
 4. `page/site/map/world.pmtiles` is at most 90 MB. Every file of `page/site/vendor/` and `page/site/map/` is listed in `page/vendor.csv` with its SHA-256, and a test fails when a file differs from its line or has no line.
 5. The policy of the start page is `default-src 'none'; script-src 'self'; worker-src 'self'; connect-src 'self'; style-src '<hash of its style>'; img-src 'self'; base-uri 'none'; form-action 'none'`, plus only the additions that `docs/map.md` names. `page.check` checks it.
 6. The start page runs its own script and the scripts of `page/site/vendor/`, and no other. Its own script passes the word check of spec 015, criterion 7. The style and every address the script hands to MapLibre are relative to the page.
@@ -87,13 +87,13 @@ Decided by Q on 2026-12-15 with one "yes" to the plan.
 - Whether GitHub Pages serves the map file uncompressed, so that a range of it is a range of the file. Checked after the merge (criterion 12).
 - How the map behaves in Safari, Firefox and on phones with weak WebGL. Not checked in a cloud session.
 
-Three changes to this spec that the build showed to be needed. Proposed by Claude on 2026-12-15, waiting for Q; until he decides, the text above stands as approved:
+Three changes to this spec that the build showed to be needed. Proposed by Claude on 2026-12-15 and approved by Q the same day ("Nee, passt so."); the text above holds them:
 
-| No. | Where | Proposed change | Recommended, and why |
+| No. | Where | Change | Why |
 |---|---|---|---|
-| A | Criterion 2 | "A circle's area is proportional to the dollars the company receives in the sums of the selection, down to a smallest circle: a company that receives less than about 2 % of the largest receiver, or none, has the smallest circle." | Yes. Below that share a circle would have a radius of less than 3.5 pixels, too small to see or to click. On a phone, where the circles shrink to show the whole world, the share is higher, up to about 8 %. The selection counts, as in the rest of the report |
-| B | Criterion 3 | "With a company selected, each pair of payer and receiver on the map is one line, one for its deals from filings and one for its deals from lists, wider for more dollars." | Yes. It is the rule of the map of 2026-12-14. Several deals between the same two companies would otherwise lie on one curve, one on top of the other |
-| C | In scope 9 | "The search of the repository for contact details and keys (`extraction/check.py`) leaves out the map file, whose compressed bytes gave four false e-mail addresses, and `page.check` searches the texts in its tiles instead." | Yes. Every other file is searched as before, and the texts of the map are searched opened, which finds what the file really holds |
+| A | Criterion 2 | "A circle's area is proportional to the dollars the company receives in the sums of the selection, down to a smallest circle: a company that receives less than about 2 % of the largest receiver, or none, has the smallest circle." | Below that share a circle would have a radius of less than 3.5 pixels, too small to see or to click. On a phone, where the circles shrink to show the whole world, the share is higher, up to about 8 %. The selection counts, as in the rest of the report |
+| B | Criterion 3 | "With a company selected, each pair of payer and receiver on the map is one line, one for its deals from filings and one for its deals from lists, wider for more dollars." | It is the rule of the map of 2026-12-14. Several deals between the same two companies would otherwise lie on one curve, one on top of the other |
+| C | In scope 9 | "The search of the repository for contact details and keys (`extraction/check.py`) leaves out the map file, whose compressed bytes gave four false e-mail addresses, and `page.check` searches the texts in its tiles instead." | Every other file is searched as before, and the texts of the map are searched opened, which finds what the file really holds |
 
 Criterion 1 names 145 companies with a point, the count on 2026-12-15 before the daily run of that day; on the evening of 2026-12-15 there are 152 of 178.
 
