@@ -7,8 +7,8 @@ world.pmtiles
   2026-12-15, cut to zoom levels 0 to 6 for this site, from
   https://build.protomaps.com/20261215.pmtiles
   It holds data from OpenStreetMap, © OpenStreetMap contributors, which is
-  available under the Open Database License 1.0:
-  https://opendatacommons.org/licenses/odbl/1-0/
+  available under the Open Database License 1.0, in ODbL-1.0.txt beside
+  this notice and at https://opendatacommons.org/licenses/odbl/1-0/
   See https://www.openstreetmap.org/copyright
   This file, cut from that basemap, is offered under the same licence. At its
   smallest zoom levels the basemap also holds data from Natural Earth, which

@@ -246,12 +246,15 @@ def test_the_check_finds_a_map_file_that_is_too_large():
 
 def test_the_check_finds_a_page_or_notice_without_the_source(html):
     notice = (SITE / check.NOTICE).read_text()
-    assert check.map_sources_named(check.Page(html), notice)[0]
+    licence = (SITE / check.LICENCE_TEXT).read_text()
+    assert check.map_sources_named(check.Page(html), notice, licence)[0]
     unlinked = html.replace(check.OPENSTREETMAP[1], "https://example.com/")
-    ok, detail = check.map_sources_named(check.Page(unlinked), notice)
+    ok, detail = check.map_sources_named(check.Page(unlinked), notice, licence)
     assert not ok and "the page has no link" in detail
-    ok, detail = check.map_sources_named(check.Page(html), "a notice")
-    assert not ok and "does not name the licence" in detail
+    ok, detail = check.map_sources_named(check.Page(html), "a notice", licence)
+    assert not ok and "does not name the licence and its text" in detail
+    ok, detail = check.map_sources_named(check.Page(html), notice, "a text")
+    assert not ok and "is not the text of the licence" in detail
 
 
 def test_the_check_finds_a_contact_detail_or_key_in_the_map_texts_and_does_not_say_it():

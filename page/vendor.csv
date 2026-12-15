@@ -1,5 +1,6 @@
 path,source,version,licence,sha256
-map/NOTICE.txt,written for this site (spec 016),2026-12-15,MIT,c317d55fcbb0360f1e4c9e5821a7fb7f3c94d3a220d11ad27dbe1a6dae7c7f3c
+map/NOTICE.txt,written for this site (spec 016),2026-12-15,MIT,9ae9c22d0e300c546e8a960d20d9d91a49b9dacb5ed1e24caa63f3b862f5b2a5
+map/ODbL-1.0.txt,https://github.com/spdx/license-list-data/blob/cc4fe1ac462bd3ad3c81a07234baf7d9541ee871/text/ODbL-1.0.txt,"ODbL 1.0, SPDX license list cc4fe1a",the text of the licence,77d2692c3d64efdd4db18dce2407699baf62930e2b50d6e5ed90b48acf16b7c1
 map/fonts/Noto Sans Medium/0-255.pbf,https://github.com/protomaps/basemaps-assets/blob/028c18f713baecad011301ff7a69acc39bcc2ae7/fonts/Noto%20Sans%20Medium/0-255.pbf,basemaps-assets 028c18f,OFL-1.1,ba2f0118dd024e3041b158e5f9eb49bc0a658019f53f458e9f5c0b8efcd79b91
 map/fonts/Noto Sans Medium/256-511.pbf,https://github.com/protomaps/basemaps-assets/blob/028c18f713baecad011301ff7a69acc39bcc2ae7/fonts/Noto%20Sans%20Medium/256-511.pbf,basemaps-assets 028c18f,OFL-1.1,d5e801a1a5b1d409d3298c3a1e1ca76328e2314a751078833a618620e8e66e4d
 map/fonts/Noto Sans Medium/512-767.pbf,https://github.com/protomaps/basemaps-assets/blob/028c18f713baecad011301ff7a69acc39bcc2ae7/fonts/Noto%20Sans%20Medium/512-767.pbf,basemaps-assets 028c18f,OFL-1.1,985e56060887a8e774fdf62ec4619f26bd44d264fcb837d315023f87d768f8e2

@@ -1527,6 +1527,8 @@ OPENSTREETMAP = (
 )
 ODBL = "https://opendatacommons.org/licenses/odbl/1-0/"
 NOTICE = "map/NOTICE.txt"
+LICENCE_TEXT = "map/ODbL-1.0.txt"
+LICENCE_TITLE = "Open Data Commons Open Database License (ODbL)"
 
 
 def vendor_files(rows: list[dict], site: Path = SITE_FOLDER) -> tuple[bool, str]:
@@ -1567,16 +1569,22 @@ def map_size(path: Path = SITE_FOLDER / MAP_FILE, limit: int = MAP_LIMIT):
     return result(problems, f"{size:,} bytes, at most {limit:,}")
 
 
-def map_sources_named(page: Page, notice: str) -> tuple[bool, str]:
+def map_sources_named(page: Page, notice: str, licence: str) -> tuple[bool, str]:
     """The start page names OpenStreetMap as the source of the map, linked
-    to its page of copyright, and the notice beside the map file names the
-    licence of its data (spec 016, decision 1)."""
+    to its page of copyright, the notice beside the map file names the
+    licence of its data, and the text of that licence lies beside it too
+    (spec 016, decision 1 and criterion 8)."""
     problems = []
     if OPENSTREETMAP not in page.links:
         problems.append(f"the page has no link {OPENSTREETMAP!r}")
-    if ODBL not in notice:
-        problems.append(f"{NOTICE} does not name the licence {ODBL}")
-    return result(problems, f"the link to OpenStreetMap, the licence in {NOTICE}")
+    if ODBL not in notice or LICENCE_TEXT.split("/")[-1] not in notice:
+        problems.append(f"{NOTICE} does not name the licence and its text")
+    if LICENCE_TITLE not in licence:
+        problems.append(f"{LICENCE_TEXT} is not the text of the licence")
+    return result(
+        problems,
+        f"the link to OpenStreetMap, the licence in {NOTICE} and {LICENCE_TEXT}",
+    )
 
 
 def map_texts_clean(texts: set[str]) -> tuple[bool, str]:
@@ -1708,7 +1716,9 @@ def checked(store) -> list[tuple[str, tuple[bool, str]]]:
         (
             "016-8 the start page names the source of the map, the notice its licence",
             map_sources_named(
-                site[DASHBOARD_PATH.name], (SITE_FOLDER / NOTICE).read_text()
+                site[DASHBOARD_PATH.name],
+                (SITE_FOLDER / NOTICE).read_text(),
+                (SITE_FOLDER / LICENCE_TEXT).read_text(),
             ),
         ),
         ("9 no e-mail address or telephone number", no_contact_details(paths)),
