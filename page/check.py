@@ -8,8 +8,8 @@ compares it with the tables of the database (spec 014), with
 docs/extraction-numbers.md and with docs/fields-numbers.md. Reads
 page/site/earlier.html and compares it with the table earlier_deals and the
 files of the sample in earlier/data (spec 010). The tiles, the map, the newest
-and the largest deals of spec 013 are checked in page.check_design. The start
-page, page/site/index.html, is the report of 2026-12-14: it is checked for
+and the largest deals of spec 013 are checked in page.check_design. The report
+of 2026-12-14, page/site/report.html, is checked for
 the rules of its script and for the seats in its details. Its map (spec 016)
 is checked for the files of its library and of the map, against
 page/vendor.csv, for the size of the map file, for the names of its sources,
@@ -70,14 +70,21 @@ FILE_IN_REPOSITORY = REPOSITORY + "/blob/main/"
 SITE_FOLDER = FILINGS_PATH.parent
 LEGAL_PAGE = "legal.html"
 EARLIER_PAGE = "earlier.html"
-SITE_PAGES = ["index.html", "filings.html", "privacy.html", LEGAL_PAGE, EARLIER_PAGE]
+SITE_PAGES = [
+    "index.html",
+    "report.html",
+    "filings.html",
+    "privacy.html",
+    LEGAL_PAGE,
+    EARLIER_PAGE,
+]
 # Spec 015, criterion 7: a page with a script runs one script of its own.
 # It holds none of these words and no address. The report that Q asked for on
-# 2026-12-14, the start page, keeps these rules, and holds its data in one
+# 2026-12-14 keeps these rules, and holds its data in one
 # block of JSON, which the browser does not run. Each page with its script and
 # the id of its block of data
 SCRIPTS = {DASHBOARD_PATH.name: ("dashboard.js", "dashboard-data")}
-# Spec 016: the start page also runs the two scripts of the library of its
+# Spec 016: the report also runs the two scripts of the library of its
 # map, before its own. They are not ours, so the words below are not looked
 # for in them. Their checksums in page/vendor.csv pin them (vendor_files)
 LIBRARIES = {
@@ -1442,7 +1449,7 @@ SEATS_SECTIONS = (
 
 
 def panel_text(html: str, panel: str) -> str | None:
-    """The text of the detail of the start page with this id, or None if it
+    """The text of the detail of the report with this id, or None if it
     has none."""
     found = html.find(f' id="{panel}" tabindex="-1"')
     if found < 0:
@@ -1454,7 +1461,7 @@ def panel_text(html: str, panel: str) -> str | None:
 def seats_match(store, rule: str, html: str) -> tuple[bool, str]:
     """Criterion 13 of spec 015: docs/seats.md says where a seat comes from and
     what it is not, every row of company_seats keeps the rule of
-    deals/seats.py, and the detail of each company on the start page names
+    deals/seats.py, and the detail of each company in the report names
     its seat and where it comes from, or says that it is not on the map.
     Since the start screen was removed on 2026-12-14, no overview counts the
     companies without a point; the report counts them on its map.
@@ -1507,7 +1514,7 @@ def seats_match(store, rule: str, html: str) -> tuple[bool, str]:
     )
 
 
-# Spec 016: the map of the start page
+# Spec 016: the map of the report
 
 # The files of the site that the build does not write: the library of the
 # map, the map file, the letters of its names, and their licences. Each is
@@ -1570,7 +1577,7 @@ def map_size(path: Path = SITE_FOLDER / MAP_FILE, limit: int = MAP_LIMIT):
 
 
 def map_sources_named(page: Page, notice: str, licence: str) -> tuple[bool, str]:
-    """The start page names OpenStreetMap as the source of the map, linked
+    """The report names OpenStreetMap as the source of the map, linked
     to its page of copyright, the notice beside the map file names the
     licence of its data, and the text of that licence lies beside it too
     (spec 016, decision 1 and criterion 8)."""
@@ -1714,7 +1721,7 @@ def checked(store) -> list[tuple[str, tuple[bool, str]]]:
         ),
         ("016-4 the map file is at most 90 MB", map_size()),
         (
-            "016-8 the start page names the source of the map, the notice its licence",
+            "016-8 the report names the source of the map, the notice its licence",
             map_sources_named(
                 site[DASHBOARD_PATH.name],
                 (SITE_FOLDER / NOTICE).read_text(),

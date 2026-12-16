@@ -1,4 +1,4 @@
-"""Tests of the map of the start page (spec 016): the reader of the map file
+"""Tests of the map of the report (spec 016): the reader of the map file
 page/maptiles.py, the style page/mapstyle.py, the files of page/vendor.csv,
 and the lines of page/check.py for the map.
 
@@ -132,7 +132,7 @@ def test_every_address_of_the_style_is_a_file_of_the_site():
 
 
 def test_the_files_the_page_runs_are_the_files_the_check_allows():
-    assert dashboard.VENDOR_SCRIPTS == check.LIBRARIES["index.html"]
+    assert dashboard.VENDOR_SCRIPTS == check.LIBRARIES["report.html"]
     listed = {row["path"] for row in check.read_csv(check.VENDOR_PATH)}
     assert {*dashboard.VENDOR_SCRIPTS, dashboard.WORKER} <= listed
 

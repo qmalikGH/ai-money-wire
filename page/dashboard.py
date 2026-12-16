@@ -1,7 +1,7 @@
 """The report: who pays whom in the AI boom, on five pages that filter each other.
 
-page.build writes it into page/site/index.html: it is the start page. Q
-asked for it on 2026-12-14, after the previews of a globe and of a first dashboard: a report
+page.build writes it into page/site/report.html. It was the start page until
+spec 018. Q asked for it on 2026-12-14, after the previews of a globe and of a first dashboard: a report
 like one of Power BI, with pages instead of one long page, a flat map instead
 of a globe, and an answer to the question which company receives the most
 money. He set spec 015 aside for the design on the same day; the rules that

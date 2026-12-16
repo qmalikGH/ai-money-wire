@@ -6,9 +6,9 @@ Usage:
 Reads the filings, the answers, the fields of each row, the deals and the
 logs from the database (spec 014), and the measurements from the files of
 the packages: the labels of a person in fresh_sample/data (spec 007) and the
-measurement of the fields in fields/data (spec 009). Writes the start page,
-the report of page/dashboard.py, into page/site/index.html, and the page of
-all filings into page/site/filings.html. Writes the privacy notice of
+measurement of the fields in fields/data (spec 009). Writes the report of
+page/dashboard.py into page/site/report.html, and the page of all filings
+into page/site/filings.html. Writes the privacy notice of
 page/privacy.py into page/site/privacy.html, and the page "Earlier deals" of
 page/earlier.py into page/site/earlier.html (spec 010). The top of the page
 of all filings, with the map of the deals, comes from page/overview.py and
@@ -62,12 +62,12 @@ from page.frame import (
     FIELDS_RESULTS,
     FILINGS_PAGE,
     FILTER,
-    HOME_PAGE,
     METHOD,
     NAME,
     NUMBERS,
     PERSON_NUMBERS,
     PERSON_RESULTS,
+    REPORT_PAGE,
     RULE,
     SOURCES_RESULTS,
     card,
@@ -83,9 +83,8 @@ from source_check.crosscheck import index_page_address
 from source_check.report import percent
 
 FOLDER = Path(__file__).parent
-# The start page is the report that Q asked for on 2026-12-14. The page of all
-# filings was the start page until then
-DASHBOARD_PATH = FOLDER / "site" / HOME_PAGE
+# The report that Q asked for on 2026-12-14
+DASHBOARD_PATH = FOLDER / "site" / REPORT_PAGE
 FILINGS_PATH = FOLDER / "site" / FILINGS_PAGE
 PRIVACY_PATH = FOLDER / "site" / "privacy.html"
 EARLIER_PATH = FOLDER / "site" / EARLIER_PAGE
@@ -994,8 +993,8 @@ def measured_of(data: dict) -> dict:
 
 
 def build_dashboard(store, **paths) -> str:
-    """The start page, the report that Q asked for on 2026-12-14: five pages
-    that filter each other."""
+    """The report that Q asked for on 2026-12-14: five pages that filter each
+    other. It was the start page until spec 018."""
     data = page_data(store, **paths)
     forms = forms_read(data["answers"], data["filings"])
     read = {

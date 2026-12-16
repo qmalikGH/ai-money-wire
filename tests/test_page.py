@@ -310,7 +310,7 @@ def test_the_committed_page_is_what_the_build_writes():
     """
     pages = build.built_pages(COPY)
     assert [path.name for path, _ in pages] == [
-        "index.html",
+        "report.html",
         "filings.html",
         "privacy.html",
         "earlier.html",
