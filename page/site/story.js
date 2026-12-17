@@ -266,10 +266,11 @@ function prepare(data) {
   data.rank.new = data.new.in;
   // the payers that are switched off in chapter 6
   data.cut = [];
-  // the scale of the city, never 0
+  // the scales of the towers, never 0: what a company receives, and in Explore also what it pays
+  // (spec 020)
   data.most = {
     rec: Math.max(0, ...data.companies.map((c) => c.rec)) || 1,
-    vol: Math.max(0, ...data.companies.map((c) => c.vol)) || 1,
+    pay: Math.max(0, ...data.companies.map((c) => c.pay)) || 1,
   };
   mapLand(data);
 }
@@ -386,17 +387,11 @@ function mapLand(data) {
 const the = (name) => (/^United|^Nether|Islands$/.test(name) ? 'the ' + name : name);
 
 // The layer or the country under the point px, py of the canvas, or null, as the shot of a frame
-// sees the ground: a shot, not a camera of cameraFor, because it reads cam. It turns the drawing of
-// the ground (pen, below) back, from the canvas to the ground
+// sees the ground. It turns the drawing of the ground (pen, below) back, from the canvas to the
+// ground (groundPoint)
 function groundAt(data, shot, px, py) {
-  const scale = shot.u * shot.cam.z;
-  const X = (px - shot.ox) / scale;
   // in the city, the top of the slabs stands above the ground
-  const Y = (py - shot.oy + (shot.m < 0.5 ? shot.u * SLAB_HEIGHT : 0)) / (scale * shot.tilt);
-  const cos = Math.cos(shot.ang);
-  const sin = Math.sin(shot.ang);
-  const x = X * cos + Y * sin + shot.cam.x;
-  const y = -X * sin + Y * cos + shot.cam.y;
+  const { x, y } = groundPoint(shot, px, py + (shot.m < 0.5 ? shot.u * SLAB_HEIGHT : 0));
   if (shot.m < 0.5) {
     for (const id in DISTRICT) {
       const left = DISTRICT[id].column * CELL;
@@ -687,9 +682,8 @@ function write(paper, text, x, y, color, halo) {
 const overlaps = (a, b) =>
   a[0] < b[0] + b[2] && b[0] < a[0] + a[2] && a[1] < b[1] + b[3] && b[1] < a[1] + a[3];
 
-// Explore: the city or the world map with all towers, the lines of money between them with cubes
-// that travel along, and the names. Gives the faces of each tower as { i, faces }, so that a click
-// can find it
+// Explore: the city or the world map with all towers, the lines of money between them, and the
+// names. Gives the faces of each tower as { i, faces }, so that a click can find it
 function drawExplore(paper, data, shot) {
   const { sel, grp, m, u, zk } = shot;
   const chosen = sel !== null || grp;
@@ -697,7 +691,7 @@ function drawExplore(paper, data, shot) {
   const lit = litTowers(data, shot);
   // What the steps below share. towers: those in sight, from the back to the front; roof: the
   // height of the top of each tower, in pixels; tags: the dollars beside the opened tower, [text,
-  // x, y]
+  // x, y]; amounts: the dollars of the lines, [text, x, y, colour]
   const scene = {
     paper,
     data,
@@ -712,8 +706,10 @@ function drawExplore(paper, data, shot) {
       .sort((a, b) => a.z - b.z),
     roof: {},
     tags: [],
+    amounts: [],
   };
-  const height = (c) => Math.max(3, (c.a + c.p) * zk) * c.show;
+  // as tall as the dollars it shows, never less than a sliver while it shows, as in chapter 1
+  const height = (c) => Math.max(2.5, c.a * zk) * c.show;
   for (const { c } of scene.towers) shade(paper, shot, c, height(c), scene.z0);
   const hits = [];
   for (const { c, i } of scene.towers) hits.push({ i, faces: drawExploreTower(scene, c, i, height(c)) });
@@ -721,6 +717,9 @@ function drawExplore(paper, data, shot) {
   writeExploreNames(scene);
   return hits;
 }
+// The dollars that the towers of Explore show of company c: what it receives, or with the switch
+// what it pays (spec 020)
+const shownDollars = (c, measure) => (measure === 'pay' ? c.pay : c.rec);
 // Whether link l belongs to the opened company or to the opened group of Explore; with nothing
 // opened, every link does
 function touches(l, shot) {
@@ -745,69 +744,54 @@ function litTowers(data, shot) {
   }
   return lit;
 }
-// One tower of Explore, h pixels tall: what it receives in full colour, on it what it pays as a
-// pale body with a fine edge, and the outline of its top where it is opened or pointed at. Gives
-// its faces
+// One tower of Explore, h pixels tall, drawn as drawTower() draws one in chapter 1 (spec 020), and
+// the outline of its top where it is opened or pointed at. Gives its faces
 function drawExploreTower(scene, c, i, h) {
   const { shot, roof, tags } = scene;
   const { toScreen, polygon, brick } = scene.tools;
-  const { sel, hov, u, zk } = shot;
+  const { sel, hov, u, zk, measure } = shot;
   const color = scene.inColour(i) ? c.color : '#c9ccd4';
-  const received = c.a + c.p ? (h * c.a) / (c.a + c.p) : 0;
-  const paid = h - received;
-  const faces = [];
   const corners = [c.x - c.b, c.y - c.b, c.x + c.b, c.y + c.b];
-  // a line on the walls for every $100 bn: the storeys of $20 bn are too low here to be counted
-  const grid = (c.a + c.p) * zk > 7 ? 5 * STOREY * zk : 0;
-  let z = scene.z0 + c.lift + c.hop;
-  // the dollars beside the opened tower, once it is lifted high enough
-  const tag = (word, dollars, y) => {
-    if (dollars && i === sel && c.lift > u * 0.45) {
-      // right of its foot: of the four corners of its foot on the canvas, the one most to the right
-      const [x0, y0, x1, y1] = corners;
-      const feet = [toScreen(x0, y0)[0], toScreen(x1, y0)[0], toScreen(x1, y1)[0], toScreen(x0, y1)[0]];
-      tags.push([word + ' ' + money(dollars), Math.max(...feet) + 9, toScreen(c.x, c.y, y)[1]]);
-    }
-  };
-  if (received > 0.4) {
-    const top = mix(color, '#ffffff', 0.18);
-    faces.push(...brick(...corners, z, z + received, top, color, grid, STOREY * zk));
-    tag('receives', c.rec, z + received / 2);
-    // a lifted tower opens a gap between the two parts
-    z += received + (paid > 0.4 ? c.lift * 0.42 : 0);
+  const z = scene.z0 + c.lift + c.hop;
+  const top = mix(color, '#ffffff', 0.18);
+  const faces = brick(...corners, z, z + h, top, color, h > 7 ? STOREY * zk : 0, STOREY * zk);
+  roof[i] = z + h;
+  // the dollars beside the opened tower, once it is lifted high enough: right of its foot, of the
+  // four corners of its foot on the canvas the one most to the right
+  const dollars = shownDollars(c, measure);
+  if (dollars && i === sel && c.lift > u * 0.45) {
+    const [x0, y0, x1, y1] = corners;
+    const feet = [toScreen(x0, y0)[0], toScreen(x1, y0)[0], toScreen(x1, y1)[0], toScreen(x0, y1)[0]];
+    const word = measure === 'pay' ? 'pays' : 'receives';
+    const y = toScreen(c.x, c.y, z + h / 2)[1];
+    const text = word + ' ' + money(dollars);
+    tags.push({ text, right: Math.max(...feet) + 9, left: Math.min(...feet) - 9, y });
   }
-  if (paid > 0.4) {
-    const walls = [mix(color, '#ffffff', 0.9), mix(color, '#ffffff', 0.62)];
-    const body = scene.tools.box(...corners, z, z + paid, mix(color, '#ffffff', 0.93), walls, 0);
-    for (const face of body) polygon(face, null, mix(color, '#ffffff', 0.25), 1);
-    faces.push(...body);
-    tag('pays', c.pay, z + paid / 2);
-    z += paid;
-  }
-  roof[i] = z;
   if (i === sel || i === hov) {
     const [x0, y0, x1, y1] = corners;
-    const lid = [toScreen(x0, y0, z), toScreen(x1, y0, z), toScreen(x1, y1, z), toScreen(x0, y1, z)];
+    const r = z + h;
+    const lid = [toScreen(x0, y0, r), toScreen(x1, y0, r), toScreen(x1, y1, r), toScreen(x0, y1, r)];
     polygon(lid, null, INK, 2.5);
   }
   return faces;
 }
-// The links of Explore as arcs from roof to roof, the first link being the largest, each with one
-// cube that travels along. At rest none: only those of the tower that is pointed at or opened, or
-// of the opened group, the eight largest (spec 019). An arc stays below the sentence: its top is
-// at most at shot.ceiling, in pixels from the top of the canvas
+// The links of Explore as arcs from roof to roof that stand still (spec 020), the first link being
+// the largest: thicker for more dollars, with an arrow where the money arrives, and its dollars
+// near there, which writeExploreNames() writes where they cover nothing. At rest none: only those of
+// the tower that is pointed at or opened, or of the opened group, the eight largest (spec 019). An
+// arc stays below the sentence: its top is at most at shot.ceiling, in pixels from the top of the
+// canvas
 function drawLinks(scene) {
   const { paper, data, shot, roof } = scene;
-  const { toScreen, box } = scene.tools;
-  const { sel, hov, t, m, cam, grp, u } = shot;
-  const scale = u * cam.z;
+  const { toScreen, polygon } = scene.tools;
+  const { sel, hov, m, cam, grp, u } = shot;
   const largest = data.links[0]?.usd || 1;
   const ready = (l) => l.from.show > 0.9 && l.to.show > 0.9 && l.from.hop + l.to.hop < u * 0.5;
   const one = sel ?? hov ?? null; // the tower whose lines are drawn: the opened one, else the pointed one
   if (one === null && !grp) return;
   const mine = (l) => (one !== null ? l.p === one || l.r === one : touches(l, shot));
   const flows = data.links.filter((l) => ready(l) && mine(l)).slice(0, 8);
-  flows.forEach((l, li) => {
+  for (const l of flows) {
     const A = l.from;
     const B = l.to;
     const distance = Math.hypot(A.x - B.x, A.y - B.y) * cam.z;
@@ -822,6 +806,7 @@ function drawLinks(scene) {
       A.y + (B.y - A.y) * k,
       za + (zb - za) * k + 4 * lift * k * (1 - k),
     ];
+    const width = 1.5 + 5 * Math.sqrt(l.usd / largest) * (1 - 0.35 * m);
     paper.beginPath();
     for (let k = 0; k <= 40; k++) {
       const point = toScreen(...along(k / 40));
@@ -830,32 +815,45 @@ function drawLinks(scene) {
     }
     paper.strokeStyle = A.color;
     paper.globalAlpha = scene.chosen ? 0.8 : 0.5;
-    paper.lineWidth = 1.2 + 3 * Math.sqrt(l.usd / largest) * (1 - 0.35 * m);
+    paper.lineWidth = width;
     paper.stroke();
+    // the arrow on the receiver's roof, pointing along the end of the arc: a triangle `size` pixels
+    // long, its tip at the end
+    const [tipX, tipY] = toScreen(...along(1));
+    const [fromX, fromY] = toScreen(...along(0.95));
+    const length = Math.hypot(tipX - fromX, tipY - fromY) || 1;
+    const ax = (tipX - fromX) / length; // the direction of the arrow
+    const ay = (tipY - fromY) / length;
+    const size = 7 + width * 1.5;
+    const baseX = tipX - ax * size;
+    const baseY = tipY - ay * size;
+    const wing = size * 0.55;
+    const left = [baseX - ay * wing, baseY + ax * wing];
+    const right = [baseX + ay * wing, baseY - ax * wing];
+    polygon([[tipX, tipY], left, right], A.color);
     paper.globalAlpha = 1;
-    // the cube, larger for a larger link, travelling with the time t from the payer to the receiver.
-    // Each link starts it at its own point of the arc (li * 0.137)
-    const half = ((0.13 + 0.1 * Math.sqrt(l.usd / largest)) / cam.z) * (1 - 0.3 * m);
-    {
-      const k = (t * 0.00011 * (7 / Math.max(4, distance)) + li * 0.137) % 1;
-      const [x, y, z] = along(k);
-      const zHalf = half * scale * 0.6;
-      const light = mix(A.color, '#ffffff', 0.35);
-      box(x - half, y - half, x + half, y + half, z - zHalf, z + zHalf, light, A.color);
-    }
-  });
+    // its dollars, three quarters of the way to the receiver
+    const [x, y] = toScreen(...along(0.75));
+    scene.amounts.push([l.usd ? money(l.usd) : LESS.company, x, y, A.color]);
+  }
 }
 // The names above the towers of Explore: the opened and the pointed one first, then the largest. A
 // name that would cover another is left out. With nothing opened only names of towers above a size
 // (minName), and on the world map also those of $10 bn outside the United States. Then the dollars
-// beside the opened tower
+// beside the opened tower, right of it, or left where the canvas ends (spec 020), and those of the
+// lines, each where it covers nothing
 function writeExploreNames(scene) {
   const { paper, shot, towers, roof, tags } = scene;
   const { toScreen } = scene.tools;
-  const { W, sel, hov, m, cam, tilt, u, near, fs } = shot;
+  const { W, sel, hov, m, cam, tilt, u, near, fs, measure } = shot;
   const scale = u * cam.z;
   const used = []; // the rectangles taken so far, [left, top, width, height]
-  for (const [text, x, y] of tags) used.push([x - 2, y - fs, text.length * fs * 0.6, fs * 2]);
+  paper.font = fontOf(700, fs + 1);
+  for (const tag of tags) {
+    tag.w = paper.measureText(tag.text).width;
+    tag.x = tag.right + tag.w > W - 4 ? tag.left - tag.w : tag.right;
+    used.push([tag.x - 2, tag.y - fs, tag.w + 4, fs * 2]);
+  }
   paper.textAlign = 'center';
   paper.textBaseline = 'alphabetic';
   paper.lineJoin = 'round';
@@ -864,9 +862,10 @@ function writeExploreNames(scene) {
     .sort((a, b) => (b.i === sel) - (a.i === sel) || (b.i === hov) - (a.i === hov) || b.c.vol - a.c.vol);
   for (const { c, i } of order) {
     const strong = i === sel || i === hov;
+    const dollars = shownDollars(c, measure);
     const named = scene.chosen
       ? scene.inColour(i) && (sel !== null || c.vol > 0.5)
-      : c.vol >= shot.minName || (m > 0.5 && !near && c.country !== 'United States' && c.vol >= 10);
+      : dollars >= shot.minName || (m > 0.5 && !near && c.country !== 'United States' && dollars >= 10);
     if (c.show < 0.6 || !(strong || named)) continue;
     const point = toScreen(c.x, c.y, roof[i]); // the middle of its roof
     if (point[0] < 0 || point[0] > W) continue;
@@ -880,12 +879,19 @@ function writeExploreNames(scene) {
     used.push(place);
     write(paper, c.name, point[0], y, INK);
   }
-  paper.textAlign = 'left';
   paper.textBaseline = 'middle';
-  for (const [text, x, y] of tags) {
-    paper.font = fontOf(700, fs + 1);
-    write(paper, text, x, y, INK, 5);
+  paper.font = fontOf(700, fs - 1);
+  for (const [text, x, y, color] of scene.amounts) {
+    const w = paper.measureText(text).width;
+    const place = [x - w / 2 - 4, y - fs / 2 - 3, w + 8, fs + 6];
+    const outside = place[0] < 0 || place[0] + place[2] > W;
+    if (outside || used.some((taken) => overlaps(place, taken))) continue;
+    used.push(place);
+    write(paper, text, x, y, TEXT[color] || INK);
   }
+  paper.textAlign = 'left';
+  paper.font = fontOf(700, fs + 1);
+  for (const { text, x, y } of tags) write(paper, text, x, y, INK, 5);
 }
 // ---------- the sentences of Explore
 
@@ -954,8 +960,9 @@ function layerName(data, f) {
 }
 
 // The two sentences of Explore: of the opened company sel, of the opened layer or country, of the
-// world map, or of the whole city
-function exploreSentence(data, sel, grp, world) {
+// world map, or of the whole city, which names who receives the most, or who pays the most where
+// the towers show what is paid (measure 'pay', spec 020)
+function exploreSentence(data, sel, grp, world, measure) {
   if (sel !== null) {
     const c = data.companies[sel];
     // About what it receives: when it receives anything; when it has a payer and both what it
@@ -990,7 +997,11 @@ function exploreSentence(data, sel, grp, world) {
     return [share, `${word} of it also comes from there.`];
   }
   if (!data.companies.length) return ['No final deal in dollars yet.', ''];
-  // the company that receives the most; of two that receive as much, the first
+  // the company that receives or pays the most; of two that are equal, the first
+  if (measure === 'pay') {
+    const payer = data.companies.reduce((a, b) => (b.pay > a.pay ? b : a));
+    return [`${payer.name} ${pays(payer.name)} the most.`, whereItGoes(payer)];
+  }
   const top = data.companies.reduce((a, b) => (b.rec > a.rec ? b : a));
   return [top.name + ' receives the most.', whoPays(top)];
 }
@@ -998,10 +1009,12 @@ function exploreSentence(data, sel, grp, world) {
 // ---------- Explore: every tower moves towards where it wants to be
 
 // Where a tower wants to be: in the city, on the world map, or on the map of the United States
-// (near). A tower without a place there sinks where it stands
+// (near). A tower without a place there sinks where it stands. On a map that is zoomed in a tower
+// grows less than the land, so that it stays slender: with the root of the zoom (spec 020)
 function targetOf(c, goal) {
   const place = goal.world ? (goal.near ? c.pos.near : c.pos.world) : c.pos.city;
-  return place ? { ...place, show: 1 } : { x: c.x, y: c.y, b: c.b, show: 0 };
+  if (!place) return { x: c.x, y: c.y, b: c.b, show: 0 };
+  return { ...place, b: goal.world ? place.b / Math.sqrt(goal.zoom || 1) : place.b, show: 1 };
 }
 // One step of dt seconds of the spring that lifts a tower to the height `want`, in pixels. It rests
 // once it is close enough and slow enough. True while it moves
@@ -1014,9 +1027,9 @@ function spring(c, want, dt) {
   }
   return c.lift !== want;
 }
-// One step of dt seconds of all towers of Explore. goal: the view (world, near), what is opened or
-// pointed at (sel, hov, grp), calm (reduced motion: at once) and pace, how fast the towers go. True
-// while a tower is still on its way
+// One step of dt seconds of all towers of Explore. goal: the view (world, near), the zoom of the
+// map, what the towers show (measure), what is opened or pointed at (sel, hov, grp), calm (reduced
+// motion: at once) and pace, how fast the towers go. True while a tower is still on its way
 function stepExplore(data, goal, dt, u) {
   const share = 1 - Math.exp(-dt * goal.pace); // the share of the rest of the way that this step goes
   let moving = false;
@@ -1028,15 +1041,15 @@ function stepExplore(data, goal, dt, u) {
       c.y = place.y;
       c.b = place.b;
     }
+    const dollars = shownDollars(c, goal.measure);
     const far = Math.hypot(place.x - c.x, place.y - c.y);
-    const rest = far + Math.abs(place.show - c.show) + Math.abs(c.rec - c.a) + Math.abs(c.pay - c.p);
+    const rest = far + Math.abs(place.b - c.b) + Math.abs(place.show - c.show) + Math.abs(dollars - c.a);
     if (rest > 1e-3 || c.hop > 0.01) moving = true;
     c.x += (place.x - c.x) * share;
     c.y += (place.y - c.y) * share;
     c.b += (place.b - c.b) * share;
     c.show += (place.show - c.show) * share;
-    c.a += (c.rec - c.a) * share;
-    c.p += (c.pay - c.p) * share;
+    c.a += (dollars - c.a) * share;
     // a tower that has far to go jumps on its way
     const hop = goal.near || goal.calm ? 0 : Math.min(u * 2.2, far * u * 0.42);
     c.hop += (hop - c.hop) * Math.min(1, dt * 9);
@@ -1351,23 +1364,33 @@ function cameraFor(data, state, W, H, side) {
   const u = phone ? W / 20 : Math.min(W / 27, H / 16.2);
   const card = side ? CARD_ROOM : 0; // the room of the card of Explore, left of the map
   const free = W - card - (side ? 24 : 0); // the width beside it
-  const zk = (u * 5) / data.most.vol; // in Explore the tallest tower is 5 u pixels tall
+  // The towers of chapter 1, and in Explore those of the city: the one that receives the most is
+  // 5.4 u pixels tall, 6.4 on a phone. In Explore the switch shows what a company pays instead, in
+  // the same way (state.measure, spec 020)
+  const most = state.ch === EXPLORE && state.measure === 'pay' ? data.most.pay : data.most.rec;
+  const zk = (u * (phone ? 6.4 : 5.4)) / most;
+  // Explore's maps can be zoomed and moved (spec 020): their zoom, and how far their middle has moved
+  const zoom = state.zoom || 1;
+  const pan = state.pan || NO_PAN;
   // The intro and chapter 7 draw on the ground of the city, without its slabs. Chapter 7 stands
-  // lower and on the right of a wide window, so that its words on the left have room
+  // lower and on the right of a wide window, so that its words on the left have room. So does the
+  // intro since its words are longer (spec 020): on a phone below them, else right of them and a
+  // little smaller
   if (state.ch === INTRO || state.ch === PROOF) {
     const proof = state.ch === PROOF;
+    let place = { ox: W * 0.5, oy: H * 0.8, z: 0.62 }; // the intro on a phone
+    if (proof) place = { ox: W * (phone ? 0.5 : 0.74), oy: H * 0.84, z: 1 };
+    else if (!phone) place = { ox: W * 0.62, oy: H * 0.7, z: 0.6 };
     return {
       u,
       m: 0,
       f: 0,
       ang: Math.PI / 4,
       tilt: 0.5,
-      ox: W * (proof && !phone ? 0.74 : 0.5),
-      oy: H * (proof ? 0.84 : phone ? 0.7 : 0.64),
+      ...place,
       zk: (u * 5.4) / data.most.rec,
       cx: CX,
       cy: CY,
-      z: proof ? 1 : phone ? 0.62 : 0.74,
     };
   }
   if (state.ch === CITY) {
@@ -1379,7 +1402,7 @@ function cameraFor(data, state, W, H, side) {
       tilt: 0.5,
       ox: W * (side ? 0.6 : 0.5),
       oy: H * (phone ? 0.65 : 0.665),
-      zk: (u * (phone ? 6.4 : 5.4)) / data.most.rec,
+      zk,
       cx: CX,
       cy: CY,
       z: phone ? 0.84 : 1,
@@ -1401,6 +1424,7 @@ function cameraFor(data, state, W, H, side) {
       z: 1,
     };
   }
+  // Explore's city: the towers as large as in chapter 1 (spec 020)
   if (state.view === 'city') {
     return {
       u,
@@ -1413,9 +1437,10 @@ function cameraFor(data, state, W, H, side) {
       zk,
       cx: CX,
       cy: CY,
-      z: 1,
+      z: phone ? 0.84 : 1,
     };
   }
+  const middle = mapMiddle(state.view);
   if (state.view === 'world') {
     const scale = Math.min(free / 23.8, (H - (side ? 220 : 90)) / 10); // pixels per unit of the map
     // beside the card: the south of the map 5.8 units below its middle and 76 pixels above the
@@ -1430,12 +1455,12 @@ function cameraFor(data, state, W, H, side) {
       ox: card + free * 0.5,
       oy,
       zk: zk * 0.55,
-      cx: CX,
-      cy: CY,
-      z: scale / u,
+      cx: middle.x + pan.x,
+      cy: middle.y + pan.y,
+      z: (scale / u) * zoom,
     };
   }
-  // the United States, from near: its middle at 97 degrees west and 37 degrees north
+  // the United States, from near
   return {
     u,
     m: 1,
@@ -1445,10 +1470,30 @@ function cameraFor(data, state, W, H, side) {
     ox: card + free * 0.54,
     oy: H * (side ? 0.64 : 0.6),
     zk: zk * 0.72,
-    cx: mapX(-97),
-    cy: mapY(37),
-    z: (free * 0.88) / 4.1 / u,
+    cx: middle.x + pan.x,
+    cy: middle.y + pan.y,
+    z: ((free * 0.88) / 4.1 / u) * zoom,
   };
+}
+// The point of the ground that the camera of a map looks at before it is moved: the world at its
+// middle (CX, CY), the United States at 97 degrees west and 37 degrees north
+const mapMiddle = (view) => (view === 'usa' ? { x: mapX(-97), y: mapY(37) } : { x: CX, y: CY });
+// A map that has not moved
+const NO_PAN = { x: 0, y: 0 };
+// How far a map can be zoomed in (spec 020): from 1, as it opens, to 6; and the step of the
+// buttons "+" and "−"
+const ZOOM = { min: 1, max: 6 };
+const ZOOM_STEP = 1.6;
+// The point of the ground under the point px, py of the canvas, as `camera` sees it: the drawing of
+// the ground (toScreen in pen) turned back. A camera of cameraFor, or a shot, which holds the same
+// parts
+function groundPoint(camera, px, py) {
+  const scale = camera.u * camera.z;
+  const X = (px - camera.ox) / scale;
+  const Y = (py - camera.oy) / (scale * camera.tilt);
+  const cos = Math.cos(camera.ang);
+  const sin = Math.sin(camera.ang);
+  return { x: X * cos + Y * sin + camera.cx, y: -X * sin + Y * cos + camera.cy };
 }
 // The shot of a frame: the camera with what the frame draws, in a canvas of W by H pixels at the
 // time t. It adds cam to the camera. minName: the dollars from which a tower shows its name, less on
@@ -1464,11 +1509,14 @@ function shotOf(data, state, camera, W, H, t) {
   else if (state.view === 'city') minName = phone ? 150 : 55;
   else if (phone) minName = near ? 100 : 400;
   else minName = near ? 40 : 110;
+  // a map zoomed in has room for more names (spec 020)
+  if (state.ch === EXPLORE && state.view !== 'city') minName /= state.zoom || 1;
   return {
     ...camera,
     cam: { x: camera.cx, y: camera.cy, z: camera.z },
     W,
     H,
+    measure: state.measure,
     sel: state.sel,
     hov: state.hov,
     grp: state.grp,
@@ -1921,112 +1969,178 @@ function drawChapter(paper, data, shot) {
 // ---------- the intro and chapter 7 (spec 019)
 
 // The intro shows what the project does, on the ground of the city: the filings that the model has
-// read, one tile each, on a field; those that it marked as reporting a deal turn dark; then the
-// deals that count rise as flat tiles in the colour of the layer of whoever receives them, those
-// read from filings on the field, those of the two lists beside it. A tile is a deal, not its
-// dollars. FIELD: the side of the field, in units of the ground; LISTS: the part of the ground
-// beside it, from x0 to x1
+// read, one tile each, on a field, in rows by their filing day, the oldest at the back (spec 020);
+// those that it marked as reporting a deal turn dark; then the deals that count rise as flat tiles
+// in the colour of the layer of whoever receives them, those read from filings on the field in the
+// row of their day, those of the two lists beside it. A tile is a deal, not its dollars. FIELD: the
+// side of the field, in units of the ground; LISTS: the part of the ground beside it, from x0 to x1;
+// DAY_GAP: the gap between the rows of two days
 const FIELD = 12.4;
 const LISTS = { x0: 13.8, x1: 19.2 };
+const DAY_GAP = 0.22;
 // When each part begins and how long it takes, in milliseconds after the intro began
 const INTRO_TIMES = { tiles: 1200, mark: 1500, marked: 600, rise: 2400, lists: 2900, end: 4400 };
 // The share of the way of a part that begins at `from` and takes d milliseconds
 const partDone = (since, from, d) => Math.max(0, Math.min(1, (since - from) / d));
+// "16 Dec" for "2026-12-16"
+const shortDay = (date) => Number(date.slice(8)) + ' ' + MONTH[Number(date.slice(5, 7)) - 1];
 // The deals that count, read from filings and taken from the lists, each with the colour of its
-// receiver's layer
+// receiver's layer; one read from a filing also with its day
 function introDeals(data) {
   const ranked = data.list.filter((l) => l.g === 'inv' || l.g === 'ord');
   const colour = (l) => DISTRICT[l.f]?.color || GREY;
-  const fromFilings = ranked.filter((l) => l.from === 'filing').map(colour);
+  const read = ranked.filter((l) => l.from === 'filing');
+  const fromFilings = read.map((l) => ({ color: colour(l), day: l.day }));
   const fromLists = ranked.filter((l) => l.from !== 'filing').map(colour);
   return { fromFilings, fromLists };
 }
-// The tiles of the field that the model marked: as many as it marked, spread at fixed places that
-// look random. The first of them carry the deals read from filings
-function markedTiles(n, marked) {
+// The tiles of a row that the model marked: as many as it marked, spread at fixed places that look
+// random, each row in its own way (seed)
+function markedTiles(n, marked, seed) {
   const taken = [];
   const used = new Set();
   for (let j = 0; j < Math.min(n, marked); j++) {
-    let k = Math.floor(fixedRandom(j, 11) * n);
+    let k = Math.floor(fixedRandom(j, seed) * n);
     while (used.has(k)) k = (k + 1) % n;
     used.add(k);
     taken.push(k);
   }
   return taken;
 }
+// The rows of the field (spec 020): each filing day of proof.days is a band of lines of tiles
+// across the field, the oldest at the back. The cells are as small as they must be for all bands to
+// fit into the field. Gives the side of a cell, how many cells stand across, and each row with its
+// day, the filings read and marked on it, its first line (y0, in units of the ground), how many
+// lines it has, and which of its tiles are marked
+function introLayout(proof) {
+  const days = proof.days?.length ? proof.days : [['', proof.read, proof.flagged]];
+  // how deep the bands are with n cells across, with the gaps between them
+  const depth = (n) => {
+    const lines = days.reduce((sum, [, read]) => sum + Math.ceil(read / n), 0);
+    return lines * (FIELD / n) + (days.length - 1) * DAY_GAP;
+  };
+  let across = Math.max(1, Math.ceil(Math.sqrt(proof.read)));
+  while (depth(across) > FIELD) across++;
+  const cell = FIELD / across;
+  let y0 = 0;
+  const rows = days.map(([date, read, marked], d) => {
+    const lines = Math.ceil(read / across);
+    const row = { day: date, read, marked, y0, lines, marks: markedTiles(read, marked, 11 + d) };
+    y0 += lines * cell + DAY_GAP;
+    return row;
+  });
+  return { cell, across, rows };
+}
 function drawIntro(scene) {
   const { paper, data, shot, tools } = scene;
   const { toScreen, polygon, box } = tools;
-  const { u, fs } = shot;
+  const { u, fs, W } = shot;
   const since = shot.t - (data.intro?.t0 ?? -1e9);
   const proof = data.proof;
-  const columns = Math.max(1, Math.ceil(Math.sqrt(proof.read)));
-  const rows = Math.ceil(proof.read / columns);
-  const cell = FIELD / columns;
-  const marked = markedTiles(proof.read, proof.flagged);
+  const { cell, across, rows } = introLayout(proof);
+  const allLines = rows.reduce((sum, row) => sum + row.lines, 0) || 1;
   const dark = partDone(since, INTRO_TIMES.mark, INTRO_TIMES.marked);
+  const side = cell * 0.78;
   // a square on the ground, from x, y with the given side
-  const square = (x, y, side) => [
+  const square = (x, y, s) => [
     toScreen(x, y),
-    toScreen(x + side, y),
-    toScreen(x + side, y + side),
-    toScreen(x, y + side),
+    toScreen(x + s, y),
+    toScreen(x + s, y + s),
+    toScreen(x, y + s),
   ];
-  // the filings: a tile each, row by row from the back
+  // where tile k of a row lies: its corner at the back
+  const spot = (row, k) => [(k % across) * cell, row.y0 + Math.floor(k / across) * cell];
+  // the filings: a tile each, line by line from the back, so the days come one after the other. at:
+  // when the first line of each row shows
   const grey = mix('#d7dae2', '#eceef3', dark);
-  for (let k = 0; k < proof.read; k++) {
-    const row = Math.floor(k / columns);
-    const shown = partDone(since, (row / rows) * INTRO_TIMES.tiles, 250);
-    if (!shown) continue;
-    const x = (k % columns) * cell;
-    const y = row * cell;
-    const side = cell * 0.78;
-    paper.globalAlpha = shown;
-    polygon(square(x, y, side), grey);
+  let before = 0; // the lines of the rows before
+  for (const row of rows) {
+    row.at = (before / allLines) * INTRO_TIMES.tiles;
+    for (let k = 0; k < row.read; k++) {
+      const line = before + Math.floor(k / across);
+      const shown = partDone(since, (line / allLines) * INTRO_TIMES.tiles, 250);
+      if (!shown) continue;
+      paper.globalAlpha = shown;
+      polygon(square(...spot(row, k), side), grey);
+    }
+    before += row.lines;
   }
-  // the marked ones turn dark
   paper.globalAlpha = 1;
-  for (const k of marked) {
+  // the marked ones turn dark
+  for (const row of rows) {
     if (!dark) break;
-    const x = (k % columns) * cell;
-    const y = Math.floor(k / columns) * cell;
-    const side = cell * 0.78;
-    polygon(square(x, y, side), mix(grey, INK, dark));
+    for (const k of row.marks) polygon(square(...spot(row, k), side), mix(grey, INK, dark));
   }
-  // the deals that count rise as flat tiles: those read from filings on their marked tiles, those of
-  // the lists beside the field
+  // the last day has a frame, once it is there
+  const last = rows[rows.length - 1];
+  const lastEnd = last.y0 + last.lines * cell; // the front edge of its row
+  if (last.read && since > last.at + 250) {
+    const [x0, y0, x1] = [-0.12, last.y0 - 0.12, FIELD + 0.12];
+    const corners = [toScreen(x0, y0), toScreen(x1, y0), toScreen(x1, lastEnd), toScreen(x0, lastEnd)];
+    polygon(corners, null, INK, 1.2);
+  }
+  // the deals that count rise as flat tiles: those read from filings on the marked tiles of the row
+  // of their day (after the marked ones, on other tiles of it), those of the lists beside the field
   const { fromFilings, fromLists } = introDeals(data);
   const flat = u * 0.12;
-  fromFilings.forEach((color, j) => {
+  const placed = new Map(); // how many deals each row holds so far
+  fromFilings.forEach(({ color, day }, j) => {
+    const row = rows.find((r) => r.day === day) || last;
+    const n = placed.get(row) || 0;
+    placed.set(row, n + 1);
     const up = partDone(since, INTRO_TIMES.rise + j * 40, 400);
-    const k = marked[j];
-    if (!up || k === undefined) return;
-    const x = (k % columns) * cell - cell * 0.6;
-    const y = Math.floor(k / columns) * cell - cell * 0.6;
-    const side = cell * 2;
-    box(x, y, x + side, y + side, 0, flat * up, mix(color, '#ffffff', 0.18), color);
+    if (!up || !row.read) return;
+    const k = row.marks[n] ?? Math.floor(fixedRandom(n, 13) * row.read);
+    const [x0, y0] = spot(row, k);
+    const x = x0 - cell * 0.6;
+    const y = y0 - cell * 0.6;
+    box(x, y, x + cell * 2, y + cell * 2, 0, flat * up, mix(color, '#ffffff', 0.18), color);
   });
   const width = LISTS.x1 - LISTS.x0;
   const step = Math.min(1.1, 0.9 * Math.sqrt((width * FIELD) / Math.max(1, fromLists.length)));
-  const across = Math.max(1, Math.floor(width / step));
+  const listAcross = Math.max(1, Math.floor(width / step));
   fromLists.forEach((color, j) => {
     const up = partDone(since, INTRO_TIMES.lists + j * 20, 300);
     if (!up) return;
-    const x = LISTS.x0 + (j % across) * step;
-    const y = Math.floor(j / across) * step;
-    const side = step * 0.72;
-    box(x, y, x + side, y + side, 0, flat * up, mix(color, '#ffffff', 0.18), color);
+    const x = LISTS.x0 + (j % listAcross) * step;
+    const y = Math.floor(j / listAcross) * step;
+    const s = step * 0.72;
+    box(x, y, x + s, y + s, 0, flat * up, mix(color, '#ffffff', 0.18), color);
   });
-  // under each part what it is, once it is there
-  setFont(paper, 600, fs);
-  paper.textAlign = 'center';
+  // the words, once their part is there: the first and the last day beside their rows, what the
+  // field is under it, and what the deals beside it are
   paper.textBaseline = 'alphabetic';
   paper.lineJoin = 'round';
+  // beside the left end of a row: left of it where there is room, else at the left edge of the
+  // canvas, under the front edge of the row, which falls to the right
+  const beside = (row, text, weight) => {
+    setFont(paper, weight, fs);
+    const w = paper.measureText(text).width;
+    const [x, y] = toScreen(0, row.y0 + (row.lines * cell) / 2);
+    if (x - 12 - w >= 4) {
+      paper.textAlign = 'right';
+      write(paper, text, x - 12, y + fs / 3, INK);
+    } else {
+      const front = row.y0 + row.lines * cell;
+      const [edgeX] = toScreen(0, front);
+      // how far along the front edge, in units of the ground, the right end of the text stands
+      const along = Math.max(0, (4 + w - edgeX) / (tools.cos * tools.scale));
+      paper.textAlign = 'left';
+      write(paper, text, 4, toScreen(along, front)[1] + fs + 6, INK);
+    }
+  };
+  const first = rows[0];
+  if (rows.length > 1 && first.day && since > first.at + 250) beside(first, shortDay(first.day), 600);
+  if (last.day && since > last.at + 250) {
+    beside(last, `${shortDay(last.day)}: ${last.read.toLocaleString('en-US')} filings`, 700);
+  }
+  setFont(paper, 600, fs);
+  paper.textAlign = 'center';
   const [fx, fy] = toScreen(FIELD, FIELD);
   const filings = `${proof.read.toLocaleString('en-US')} filings read`;
   if (since > INTRO_TIMES.tiles) write(paper, filings, fx, fy + 26, INK);
   // the front corner of the deals of the lists
-  const [lx, ly] = toScreen(LISTS.x0 + across * step, Math.ceil(fromLists.length / across) * step);
+  const [lx, ly] = toScreen(LISTS.x0 + listAcross * step, Math.ceil(fromLists.length / listAcross) * step);
   if (since > INTRO_TIMES.lists) write(paper, `${fromLists.length} deals of two lists`, lx, ly + 26, INK);
   paper.textAlign = 'left';
   return [];
@@ -2537,6 +2651,11 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 //   (chapter 4), 'fund' (chapter 5), 'dep' (chapter 6). In chapter 1 and in Explore it is the one of
 //   PATH
 // - view: what Explore shows: 'city', 'world', or 'usa', the United States from near
+// - measure: what the towers of Explore show: 'rec', what a company receives, or 'pay', what it
+//   pays (spec 020)
+// - zoom and pan: how far a map of Explore is zoomed in (ZOOM), and how far its middle has moved,
+//   { x, y } in units of the ground (spec 020). Every view button and the way into Explore set them
+//   back to 1 and NO_PAN
 // - turn: how far the visitor has turned the city or the map, in radians (chapter 1 and Explore)
 // - sel: the place in data.companies of the opened tower, or null
 // - hov: the place of the tower under the pointer or with the focus, or null
@@ -2551,6 +2670,9 @@ const state = {
   ch: INTRO,
   g: 'inv',
   view: 'city',
+  measure: 'rec',
+  zoom: 1,
+  pan: NO_PAN,
   turn: 0,
   sel: null,
   hov: null,
@@ -2572,6 +2694,10 @@ let groundKey = ''; // the camera and the opened group with which the ground was
 let cardBeside = true; // the window is wider than CARD_BESIDE: the card of Explore stands beside the map
 // the first frame starts the intro, or the rain of chapter 1; start() sets it again for the rain
 let firstFrame = true;
+// Explore begins in the city, as chapter 1 shows it, and turns to the world map WORLD_AFTER
+// milliseconds later (spec 020): when that is, 0 when nothing waits for it
+const WORLD_AFTER = 900;
+let worldAt = 0;
 // The ground has a canvas of its own: drawFrame() draws it again only when the camera or the opened
 // group has changed, or the font has come
 const groundCanvas = document.createElement('canvas');
@@ -2606,21 +2732,24 @@ const day = (date) =>
   Number(date.slice(8)) + ' ' + MONTH[Number(date.slice(5, 7)) - 1] + ' ' + date.slice(0, 4);
 
 // The header: the last run, with or without something new, at full length and short, and the dialog
-// of the newest deals
+// of the newest deals. It says that the data grow every filing day (spec 020)
 function writeHeader() {
   const run = data.run;
   const short = (date) => day(date).slice(0, -5); // without the year
   const at = short(run.at.slice(0, 10));
-  const checked = () => el('span', { class: 'word' }, 'Last run ');
+  const word = (text) => el('span', { class: 'word' }, text);
   let news = 'nothing new';
   if (run.new) news = `${run.new} new`;
   else if (run.last) news = 'nothing new since ' + short(run.last);
   const read = run.read ? run.read + ' filings read, ' : '';
+  const full = `${at}, ${run.at.slice(11)} UTC, ${read}${news}`;
   fill(
     $('asof'),
-    el('span', { class: 'far' }, checked(), `${at}, ${run.at.slice(11)} UTC: ${read}${news}`),
-    el('span', { class: 'near2' }, checked(), `${at}, ${run.new ? news : 'nothing new'}`),
+    el('span', { class: 'far' }, word('Updated every filing day: '), full),
+    el('span', { class: 'near2' }, word('Updated '), `${at}, ${run.new ? news : 'nothing new'}`),
   );
+  // a day with nothing new names the last day with news: its full line needs more room
+  $('asof').classList.toggle('quiet', !run.new && !!run.last);
   const lowerFirst = (text) => text.charAt(0).toLowerCase() + text.slice(1);
   const item = (l) => {
     const when = el('small', null, day(l.day));
@@ -2747,26 +2876,19 @@ function worldLines() {
     countryTable(),
   ];
 }
-// The lines of the card of the city: the total, what the city shows, and how to read it
+// The lines of the card of the city: the total, what the city shows, and how to read it: a storey
+// as in chapter 1 (spec 020)
 function cityLines() {
-  const swatch = (background) => el('i', { class: 'sw', css: { background } });
   const city = data.said.city;
+  const lines = 'linear-gradient(#2b66ff 0 11px,#ffffff80 11px)'; // a storey of a blue tower
+  const storey = el('i', { class: 'sw', css: { background: lines } });
   return [
     el('p', { class: 'big' }, money(data.total)),
     note(
       `in ${data.deals} final deals. Agreed, not necessarily paid. ` +
         `The city shows ${city.companies} companies and ${city.share}% of the dollars between them.`,
     ),
-    el(
-      'div',
-      { class: 'key' },
-      swatch('#2b66ff'),
-      'Full colour: dollars received',
-      swatch('#95b3ff'),
-      'Light colour: dollars paid',
-      swatch('repeating-linear-gradient(#2b66ff 0 6px,#95b3ff 6px 7px)'),
-      `One line: $${5 * STOREY} bn`,
-    ),
+    el('div', { class: 'key' }, storey, `One storey: $${STOREY} bn`),
   ];
 }
 
@@ -2776,7 +2898,7 @@ function card() {
   const sel = state.sel;
   const world = state.view !== 'city';
   const grp = state.grp || (state.view === 'usa' ? { country: 'United States' } : null);
-  const [first, second] = exploreSentence(data, sel, grp, world);
+  const [first, second] = exploreSentence(data, sel, grp, world, state.measure);
   $('say').className = first.includes('less than') ? 'less' : '';
   fill($('say'), first, second ? el('i', null, second) : '');
   let lines;
@@ -2797,20 +2919,69 @@ function card() {
     el('p', { class: 'all' }, el('a', { href: 'report.html' }, 'All deals')),
   );
   $('stage').classList.toggle('map', world);
-  $('stage').classList.toggle('near', state.view === 'usa');
   for (const button of document.querySelectorAll('[data-view]')) {
     button.setAttribute('aria-pressed', button.dataset.view === state.view);
   }
+  for (const button of document.querySelectorAll('[data-measure]')) {
+    button.setAttribute('aria-pressed', button.dataset.measure === state.measure);
+  }
+  // the city turns, a map moves and zooms (spec 020)
+  const how = world ? 'Drag to move, zoom with + and −' : 'Drag to turn';
+  $('hint').textContent = `Point at a tower to see who pays it. ${how}`;
   wake();
 }
-// The city, the world or the United States
+// Another view of Explore, as it opens: not turned, moved or zoomed
+function setView(view) {
+  Object.assign(state, { view, turn: 0, zoom: 1, pan: NO_PAN });
+}
+// The city, the world or the United States, with nothing opened but a company that is there
 function showView(view) {
-  state.view = view;
-  state.turn = 0;
+  setView(view);
   state.grp = null;
   state.hov = null;
   if (state.sel !== null && !inView(data.companies[state.sel])) state.sel = null;
   card();
+}
+// The towers of Explore show what a company receives ('rec') or what it pays ('pay')
+function showMeasure(measure) {
+  state.measure = measure;
+  card();
+}
+// Zooms a map of Explore by `factor` towards the point px, py of the canvas, within ZOOM: the point
+// of the ground under it stays where it is (spec 020). Without a point it zooms towards the middle
+function zoomMap(factor, px, py) {
+  if (state.ch !== EXPLORE || state.view === 'city') return;
+  const zoom = Math.max(ZOOM.min, Math.min(ZOOM.max, state.zoom * factor));
+  const k = zoom / state.zoom; // the factor within the limits
+  if (k === 1) return;
+  const camera = cameraFor(data, state, W, H, cardBeside);
+  const point = px === undefined ? { x: camera.cx, y: camera.cy } : groundPoint(camera, px, py);
+  state.zoom = zoom;
+  const toward = 1 - 1 / k; // the share of the way to the point that the middle goes
+  movePan(state.pan.x + (point.x - camera.cx) * toward, state.pan.y + (point.y - camera.cy) * toward);
+}
+// Moves the middle of a map to `pan` from where it opens, as far as the land of the map reaches:
+// from 170 degrees west to 170 degrees east, from 70 degrees north to 50 degrees south
+function movePan(x, y) {
+  const middle = mapMiddle(state.view);
+  const within = (v, from, to) => Math.max(from, Math.min(to, v));
+  state.pan = {
+    x: within(x, mapX(-170) - middle.x, mapX(170) - middle.x),
+    y: within(y, mapY(70) - middle.y, mapY(-50) - middle.y),
+  };
+  wake();
+}
+// Moves a map with a drag of dx, dy pixels on the canvas from where it stood at `from` (a pan): the
+// land under the pointer goes with it. The drag is turned back by the camera's angle, and its
+// height grows by the tilt
+function dragMap(from, dx, dy) {
+  const camera = cameraFor(data, state, W, H, cardBeside);
+  const scale = camera.u * camera.z;
+  const X = dx / scale;
+  const Y = dy / (scale * camera.tilt);
+  const cos = Math.cos(camera.ang);
+  const sin = Math.sin(camera.ang);
+  movePan(from.x - (X * cos + Y * sin), from.y - (-X * sin + Y * cos));
 }
 // A company opens, or closes when it is open. Where it has no place in the view, the view changes
 function selectCompany(i) {
@@ -2818,13 +2989,8 @@ function selectCompany(i) {
   state.grp = null;
   state.sel = i === state.sel ? null : i;
   if (state.sel !== null) {
-    if (!inView(c)) {
-      state.view = c.lon !== null ? 'world' : 'city';
-      state.turn = 0;
-    } else if (state.view === 'usa' && c.country !== 'United States') {
-      state.view = 'world';
-      state.turn = 0;
-    }
+    if (!inView(c)) setView(c.lon !== null ? 'world' : 'city');
+    else if (state.view === 'usa' && c.country !== 'United States') setView('world');
   }
   card();
 }
@@ -2841,9 +3007,20 @@ function selectGroup(group) {
   state.grp = same ? null : group;
   card();
 }
+// A view chosen by the visitor: Explore no longer waits to turn to the world map
 $('views').addEventListener('click', (e) => {
   const button = e.target.closest('[data-view]');
-  if (button) showView(button.dataset.view);
+  if (button) {
+    worldAt = 0;
+    showView(button.dataset.view);
+  }
+});
+// What the towers show, and the zoom of a map (spec 020)
+$('tools').addEventListener('click', (e) => {
+  const measure = e.target.closest('[data-measure]');
+  const zoom = e.target.closest('[data-zoom]');
+  if (measure) showMeasure(measure.dataset.measure);
+  else if (zoom) zoomMap(zoom.dataset.zoom === 'in' ? ZOOM_STEP : 1 / ZOOM_STEP);
 });
 // A click in the card: a partner, a country, or "Back"
 $('card').addEventListener('click', (e) => {
@@ -2857,7 +3034,7 @@ $('card').addEventListener('click', (e) => {
     if (name === 'United States') {
       showView('usa');
     } else {
-      if (state.view === 'usa') state.view = 'world';
+      if (state.view === 'usa') setView('world');
       state.grp = { country: name };
       card();
     }
@@ -2908,27 +3085,62 @@ function towerAt(x, y) {
   }
   return null;
 }
-// A drag that turns the city or the map: where it started, the turn at its start, and whether it
-// has moved
+// A drag that turns the city or moves a map: where it started, the turn and the pan at its start,
+// and whether it has moved
 let drag = null;
+// The pointers on the canvas, by their id: where each is, [x, y] of the window. Two of them on a map
+// zoom it (spec 020): pinch holds their distance, their middle on the canvas, the zoom and the pan
+// when they began
+const pointers = new Map();
+let pinch = null;
 // Chapter 1 and Explore can be turned
 const turnable = () => state.ch === CITY || state.ch === EXPLORE;
+// A map of Explore is shown: a drag moves it, and it zooms
+const onMap = () => state.ch === EXPLORE && state.view !== 'city';
 // The city turns all the way round, the map at most 0.7 either way
 const limitTurn = (a) => (state.ch === CITY || state.view === 'city' ? a : Math.max(-0.7, Math.min(0.7, a)));
 canvas.addEventListener('pointerdown', (e) => {
-  drag = { x: e.clientX, a: state.turn, moved: false };
+  pointers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pointers.size === 2 && onMap()) {
+    // a second finger: the two zoom the map, and nothing opens when they lift
+    const [a, b] = [...pointers.values()];
+    const box = canvas.getBoundingClientRect();
+    const middle = [(a[0] + b[0]) / 2 - box.left, (a[1] + b[1]) / 2 - box.top];
+    pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, middle, zoom: state.zoom, pan: state.pan };
+    if (drag) drag.moved = true;
+    return;
+  }
+  drag = { x: e.clientX, y: e.clientY, a: state.turn, pan: state.pan, moved: false };
   try {
     canvas.setPointerCapture(e.pointerId);
   } catch {
     // a pointer that has gone already cannot be captured; the drag works without it
   }
 });
+// Two fingers on a map: as they part or close, the map zooms towards the point between them where
+// they began, and it follows that point as they move
+function pinchMap() {
+  const [a, b] = [...pointers.values()];
+  const box = canvas.getBoundingClientRect();
+  const middle = [(a[0] + b[0]) / 2 - box.left, (a[1] + b[1]) / 2 - box.top];
+  state.zoom = pinch.zoom;
+  state.pan = pinch.pan;
+  zoomMap(Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d, ...pinch.middle);
+  dragMap(state.pan, middle[0] - pinch.middle[0], middle[1] - pinch.middle[1]);
+}
 canvas.addEventListener('pointermove', (e) => {
+  if (pointers.has(e.pointerId)) pointers.set(e.pointerId, [e.clientX, e.clientY]);
+  if (pinch && pointers.size === 2) {
+    pinchMap();
+    return;
+  }
   if (drag) {
     const dx = e.clientX - drag.x; // pixels across since the drag began
-    if (Math.abs(dx) > 5) drag.moved = true;
-    if (drag.moved && turnable() && !data.rain) {
-      state.turn = limitTurn(drag.a - dx * 0.006);
+    const dy = e.clientY - drag.y; // and down
+    if (Math.hypot(dx, dy) > 5) drag.moved = true;
+    if (drag.moved && turnable() && !data.rain && !pinch) {
+      if (onMap()) dragMap(drag.pan, dx, dy);
+      else state.turn = limitTurn(drag.a - dx * 0.006);
       canvas.classList.add('drag');
       wake();
     }
@@ -2946,6 +3158,7 @@ canvas.addEventListener('pointermove', (e) => {
 });
 // A click that was no drag: a tower opens, or in Explore a layer or a country
 canvas.addEventListener('pointerup', (e) => {
+  pointers.delete(e.pointerId);
   if (drag && !(drag.moved && turnable())) {
     const [x, y] = pointerAt(e);
     const i = towerAt(x, y);
@@ -2953,13 +3166,30 @@ canvas.addEventListener('pointerup', (e) => {
     else if (i !== null) selectCompany(i);
     else selectGroup(cameraNow && groundAt(data, cameraNow, x, y));
   }
-  drag = null;
-  canvas.classList.remove('drag');
+  endDrag();
 });
-canvas.addEventListener('pointercancel', () => {
+// The end of a drag, and of two fingers once one of them has lifted: the finger that stays moves
+// nothing until it lifts too
+function endDrag() {
   drag = null;
+  if (pointers.size < 2) pinch = null;
   canvas.classList.remove('drag');
+}
+canvas.addEventListener('pointercancel', (e) => {
+  pointers.delete(e.pointerId);
+  endDrag();
 });
+// The wheel zooms a map towards the pointer (spec 020). A line of the wheel counts as 16 pixels
+canvas.addEventListener(
+  'wheel',
+  (e) => {
+    if (!onMap()) return;
+    e.preventDefault();
+    const pixels = e.deltaY * (e.deltaMode === 1 ? 16 : 1);
+    zoomMap(Math.exp(-pixels * 0.0015), ...pointerAt(e));
+  },
+  { passive: false },
+);
 canvas.addEventListener('pointerleave', () => {
   state.hov = null;
   wake();
@@ -3046,7 +3276,14 @@ function goTo(place) {
   }
   Object.assign(state, { ch, g, sel: null, hov: null, grp: null, list: null, turn: 0 });
   data.cut = [];
-  if (ch === EXPLORE) state.view = 'city';
+  // Explore begins with the towers of chapter 1 in the city, then turns to the world map, with
+  // reduced motion at once (spec 020)
+  worldAt = 0;
+  if (ch === EXPLORE) {
+    setView(calm ? 'world' : 'city');
+    state.measure = 'rec';
+    if (!calm) worldAt = performance.now() + WORLD_AFTER;
+  }
   paint();
   // The words fade in after the towers (the style in page/story.py): after 3 seconds where blocks
   // fly first ('late': chapters 4 and 5), else after about 1.5 seconds. They fade when the page
@@ -3068,6 +3305,7 @@ function goTo(place) {
       c.tw = [];
       c.hop = 0;
       c.open = 0;
+      c.p = 0;
     }
   } else if (ch !== PROOF) {
     // chapter 7 draws no tower of a company: they wait where they are for the next chapter
@@ -3090,6 +3328,7 @@ function showIntro() {
   data.fly = null;
   data.rain = null;
   data.cut = [];
+  worldAt = 0;
   Object.assign(state, { ch: INTRO, g: 'inv', sel: null, hov: null, grp: null, list: null, turn: 0 });
   startTowers(data);
   for (const c of data.companies) c.tw = [];
@@ -3300,14 +3539,18 @@ function paintStage(open) {
   if (ch === INTRO) $('next').textContent = 'Start';
   else if (ch !== EXPLORE) $('next').textContent = 'Next: ' + NEXT[placeNow()];
 }
-// The intro: the question, why this project is there, and what its picture shows
+// The intro: the question, why this project is there, and three lines on what its picture shows,
+// which come one after the other with it (the style in page/story.py): what a filing is, which of
+// them report a deal, and when a deal counts, with the colours of the six layers (spec 020)
 function writeIntro(say, under) {
   say.className = 'intro';
   fill(say, 'Who pays for the AI boom?');
   const proof = data.proof;
   const { fromFilings, fromLists } = introDeals(data);
   const swatch = (background) => el('i', { class: 'sw', css: { background } });
-  const span = proof.first ? ` from ${day(proof.first).slice(0, -5)} to ${day(proof.last).slice(0, -5)}` : '';
+  const span = proof.first ? ` from ${shortDay(proof.first)} to ${shortDay(proof.last)}` : '';
+  const line = (k, color, text) => el('p', { class: 'line l' + k }, swatch(color), el('span', null, text));
+  const layers = data.floors.map((layer) => el('span', null, swatchOf(layer), layer.name));
   fill(
     under,
     el(
@@ -3316,17 +3559,21 @@ function writeIntro(say, under) {
       'Billions are promised every month. Who promised them to whom is spread over thousands of ' +
         'company filings. This project reads them every filing day and shows it.',
     ),
-    el(
-      'div',
-      { class: 'key' },
-      swatch('#d7dae2'),
-      `${proof.read.toLocaleString('en-US')} filings read${span}`,
-      swatch(INK),
-      `${proof.flagged} of them report a deal`,
-      swatch('#2b66ff'),
-      `${data.deals} deals count: ${fromFilings.length} read from filings, ` +
-        `${fromLists.length} from two public lists`,
+    line(
+      1,
+      '#d7dae2',
+      'Companies must report large agreements to the SEC. These reports are filings: ' +
+        `${proof.read.toLocaleString('en-US')} filings read${span}, a row for each filing day.`,
     ),
+    line(2, INK, `${proof.flagged} of them report a deal: a language model reads each one and marks those.`),
+    line(
+      3,
+      'linear-gradient(90deg,#e0489b 0 33%,#ffbf1f 33% 66%,#2b66ff 66%)',
+      'A deal counts once it is final, names both sides and states dollars: ' +
+        `${fromFilings.length} from these filings, ${fromLists.length} more from two public lists. ` +
+        'Its colour is the layer of the company that receives the money:',
+    ),
+    el('div', { class: 'layers l3' }, layers),
   );
 }
 // How long ago the last run started, in words: "3 hours ago"
@@ -3756,6 +4003,12 @@ function frame(now) {
   if (lastTime && now - lastTime < 200) dt = Math.min(0.034, (now - lastTime) / 1000);
   lastTime = now;
   if (!W) return;
+  // Explore turns from the city to the world map, unless the visitor has opened something there
+  if (worldAt && now >= worldAt) {
+    worldAt = 0;
+    const untouched = state.view === 'city' && state.sel === null && !state.grp;
+    if (state.ch === EXPLORE && untouched) showView('world');
+  }
   const target = cameraFor(data, state, W, H, cardBeside);
   if (firstFrame) {
     firstFrame = false;
@@ -3769,9 +4022,8 @@ function frame(now) {
     if (now >= data.rain.end) endRain(now);
   }
   if (inStory()) busy = moveChapter(now, dt, camera.u) || busy;
-  else busy = moveExplore(dt, camera.u) || busy;
-  // with reduced motion the cubes of Explore stand still, where they are at 4 seconds
-  const shot = shotOf(data, state, camera, W, H, calm && !inStory() ? 4000 : now);
+  else busy = moveExplore(dt, camera.u) || worldAt > 0 || busy;
+  const shot = shotOf(data, state, camera, W, H, now);
   // in Explore the arcs stay below the sentence, which stands over the canvas
   if (!inStory()) {
     shot.ceiling = $('tale').getBoundingClientRect().bottom - canvas.getBoundingClientRect().top;
@@ -3815,10 +4067,10 @@ function followCameraMove(now, target) {
   }
   return { camera, moving: true };
 }
-// In Explore the camera goes a share of the rest of its way in each frame, the turn faster while it
-// is dragged. It goes all of its way at once with reduced motion, and in the first frame after the
-// window changed its size, when there is no shot of a last frame yet (resizeWatch). Gives the
-// camera of this frame, and whether it is still on its way
+// In Explore the camera goes a share of the rest of its way in each frame, the turn and the move of
+// a map faster while they are dragged. It goes all of its way at once with reduced motion, and in
+// the first frame after the window changed its size, when there is no shot of a last frame yet
+// (resizeWatch). Gives the camera of this frame, and whether it is still on its way
 function approachTarget(dt, target) {
   const camera = { u: target.u };
   const slow = calm || !cameraNow ? 1 : 1 - Math.exp(-dt * 4.2);
@@ -3826,7 +4078,9 @@ function approachTarget(dt, target) {
   const from = cameraNow || target;
   for (const part of CAMERA_PARTS) {
     const way = target[part] - from[part]; // the rest of its way
-    const share = part === 'ang' && drag ? fast : slow;
+    // a drag turns the city or moves a map, two fingers zoom it: the camera follows them closely
+    const followed = (drag || pinch) && ['ang', 'cx', 'cy', 'z'].includes(part);
+    const share = followed ? fast : slow;
     camera[part] = Math.abs(way) < tolerance(part) ? target[part] : from[part] + way * share;
   }
   const moving = CAMERA_PARTS.some((part) => camera[part] !== target[part]);
@@ -3895,12 +4149,14 @@ function floatTowers(dt, u) {
   return busy;
 }
 // The motion of Explore in one frame: two half steps, with reduced motion one step that ends every
-// move. u: the camera's unit
+// move. u: the camera's unit. True while a tower moves: the lines stand still (spec 020)
 function moveExplore(dt, u) {
   const steps = calm ? 1 : 2;
   const goal = {
     world: state.view !== 'city',
     near: state.view === 'usa' && !inStory(),
+    zoom: state.zoom,
+    measure: state.measure,
     sel: state.sel,
     hov: state.hov,
     grp: state.grp,
@@ -3909,9 +4165,7 @@ function moveExplore(dt, u) {
   };
   let moving = false;
   for (let i = 0; i < steps; i++) moving = stepExplore(data, goal, calm ? 1 : dt / steps, u) || moving;
-  // the cubes of the lines of a pointed or opened tower or group travel
-  const lines = state.sel !== null || state.hov !== null || state.grp;
-  return moving || (lines && !calm);
+  return moving;
 }
 // Draws a shot: the ground, which has a canvas of its own and is drawn again only when the camera or
 // the opened group has changed (groundKey), or the font has come, then the towers. Gives the faces of

@@ -65,6 +65,9 @@ STEPS = [
 ]
 # The three views of Explore
 VIEWS = [("city", "City"), ("world", "World"), ("usa", "USA")]
+# What the towers of Explore show, and the two buttons that zoom a map (spec 020)
+MEASURES = [("rec", "Receives"), ("pay", "Pays")]
+ZOOMS = [("in", "+", "Zoom in"), ("out", "\u2212", "Zoom out")]
 
 
 def policy(style: str) -> str:
@@ -139,14 +142,28 @@ def chapter_part() -> list[str]:
 
 
 def explore_part() -> list[str]:
-    """The views, the legend and the card of Explore. The script fills the
-    legend and the card; the card ends with the link to the report."""
+    """The views, the switch of what the towers show, the zoom of a map, the
+    legend and the card of Explore. The script fills the legend, the hint and
+    the card; the card ends with the link to the report."""
     return [
         '<nav id="views" aria-label="View">',
         *(f'<button data-view="{view}">{name}</button>' for view, name in VIEWS),
         "</nav>",
+        # Spec 020: the towers show what a company receives or what it pays, and a
+        # map zooms; the class "map" of the stage shows the zoom
+        '<div id="tools">',
+        '<div id="measure" role="group" aria-label="What the towers show">',
+        *(f'<button data-measure="{key}">{name}</button>' for key, name in MEASURES),
+        "</div>",
+        '<div id="zoom" role="group" aria-label="Zoom">',
+        *(
+            f'<button data-zoom="{key}" aria-label="{label}">{sign}</button>'
+            for key, sign, label in ZOOMS
+        ),
+        "</div>",
+        "</div>",
         '<div class="legend" id="legend"></div>',
-        '<div class="foot"><p>Point at a tower to see who pays it. Drag to turn</p></div>',
+        '<div class="foot"><p id="hint"></p></div>',
         '<aside id="card"></aside>',
     ]
 
@@ -284,7 +301,7 @@ header button { background: none; border: 0; padding: 8px 0; font-size: 13px; cu
 /* The sentence of a chapter, and the small line under it */
 #tale { position: absolute; left: clamp(16px, 3vw, 44px); right: 24px; top: 72px; pointer-events: none; z-index: 2; }
 #tale button, #tale a, #tale ul { pointer-events: auto; }
-.near #tale { background: linear-gradient(#fff 80%, #fff0); left: 0; right: 0; padding-left: clamp(16px, 3vw, 44px); top: 0; padding-top: 72px; }
+.map #tale { background: linear-gradient(#fff 80%, #fff0); left: 0; right: 0; padding-left: clamp(16px, 3vw, 44px); top: 0; padding-top: 72px; }
 h1 { font-weight: 400; font-size: clamp(30px, min(4vw, 6.2vh), 58px); line-height: 1.04; letter-spacing: -.04em; margin: 8px 0 0; text-wrap: balance; }
 h1 i { display: block; font-style: normal; color: #85828e; }
 h1 b { font-weight: 600; }
@@ -312,10 +329,19 @@ h1.one strong { display: block; font-size: clamp(50px, min(8.4vw, 14vh), 128px);
 #under p { margin: 10px 0 0; color: var(--mute); font-size: 17px; }
 
 /* The intro and chapter 7 (spec 019): the question large, then a few short lines; in chapter 7 the
-   lines keep to the left, where its three towers leave room */
+   lines keep to the left, where its three towers leave room. Spec 020: the three lines of the intro
+   come with its picture, one after the other, and the last names the colours of the six layers */
 h1.intro { font-size: clamp(34px, min(5vw, 8vh), 72px); }
-.c0 .key, .c7 #under, #ways { pointer-events: auto; }
-.c0 .key { font-size: 15px; max-width: 34em; }
+.c7 #under, #ways { pointer-events: auto; }
+.c0 #under .line { display: grid; grid-template-columns: 20px 1fr; gap: 8px; align-items: start; margin: 8px 0 0; font-size: 15px; color: var(--ink); max-width: 34em; }
+.c0 .line .sw { margin-top: 5px; }
+.c0 .layers { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 6px 0 0 28px; font-size: 13px; max-width: 34em; }
+.c0 .layers span { display: flex; gap: 6px; align-items: center; }
+@media (prefers-reduced-motion: no-preference) {
+  .c0 .l1 { animation: arrive .5s .3s both; }
+  .c0 .l2 { animation: arrive .5s 1.5s both; }
+  .c0 .l3 { animation: arrive .5s 2.4s both; }
+}
 .c7 #under, .c7 h1 { max-width: min(44em, 40vw); }
 .c7 #under p { font-size: 15px; }
 .c7 #under .credits { font-size: 13px; }
@@ -436,10 +462,14 @@ td:first-child { text-align: left; }
 td button { background: none; border: 0; padding: 0; min-height: 30px; width: 100%; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: #b9bcc8; text-underline-offset: 3px; }
 td button:hover { text-decoration-color: currentColor; }
 
-/* Narrower windows */
-@media (max-width: 1599px) {
+/* Narrower windows. Spec 020: the last run at full length, which says that the data grow every filing day, needs 1760 pixels */
+@media (max-width: 1759px) {
   header .far { display: none; }
   header .near2 { display: inline; }
+}
+@media (max-width: 1889px) {
+  header .quiet .far { display: none; }
+  header .quiet .near2 { display: inline; }
 }
 @media (max-width: 1300px) {
   #steps button { font-size: 13px; }
@@ -463,7 +493,7 @@ td button:hover { text-decoration-color: currentColor; }
   .c2 h1 { margin-top: 12px; }
   .x#stage { height: auto; min-height: 0; display: flex; flex-direction: column; }
   .x canvas { position: static; height: clamp(430px, 64vh, 640px); order: 4; }
-  .x header, .x #steps, .x #tale, .x.near #tale { position: static; padding: 0 16px; }
+  .x header, .x #steps, .x #tale, .x.map #tale { position: static; padding: 0 16px; }
   .x #steps { order: 1; padding: 0; margin: 0 16px; }
   .x #tale { order: 2; margin: 8px 0 10px; background: none; }
   .x #views { position: static; order: 3; margin: 0 16px 8px; }
@@ -516,11 +546,15 @@ li .less { flex: none; font-size: inherit; line-height: inherit; }
   h1.less, .x #say { margin-right: 230px; }
 }
 
-/* "Legal" needs room in the header. So the word "Checked" before the last run is only for screen readers on a phone, and in two more ranges of width: with it the last run would touch the steps there, at 1200 pixels by 10 on a usual day and by 50 on a day with nothing new */
+/* "Legal" needs room in the header. So the word "Updated" before the last run (spec 020; "Last run" before, as wide) is only for screen readers on a phone and from 1181 to 1340 pixels: with it the last run would touch the steps there, at 1200 pixels by 10 on a usual day and by 50 on a day with nothing new */
 @media (max-width: 699px) {
   .c7 #under, .c7 h1 { max-width: none; }
+  /* Spec 020: the intro's words smaller on a phone, so that its picture has room below them */
+  .c0 #under p { font-size: 15px; }
+  .c0 #under .line { font-size: 13px; margin-top: 6px; }
+  .c0 .layers { font-size: 12px; gap: 2px 12px; }
 }
-@media (max-width: 699px), (min-width: 1181px) and (max-width: 1340px), (min-width: 1600px) and (max-width: 1699px) {
+@media (max-width: 699px), (min-width: 1181px) and (max-width: 1340px) {
   header { gap: 10px; }
   header .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
@@ -529,6 +563,31 @@ li .less { flex: none; font-size: inherit; line-height: inherit; }
 }
 @media (max-width: 374px) {
   header button { font-size: 12px; }
+}
+/* Spec 020: from 1440 to 1495 pixels, where all steps have their names, the last run touched them, by up to 7 pixels on a usual day and by 21 on a day with nothing new. So the steps have a little less room there, and on such a day the word "Updated" is only for screen readers */
+@media (min-width: 1440px) and (max-width: 1495px) {
+  #steps button { padding: 0 8px; }
+  header .quiet .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+}
+
+/* Spec 020: under the views of Explore the switch of what the towers show, and on a map the two buttons that zoom it. A map takes every touch, so that a finger moves it and two zoom it */
+#tools { position: absolute; right: clamp(16px, 3vw, 44px); top: 124px; display: flex; flex-direction: column; align-items: flex-end; gap: 8px; z-index: 3; }
+.story #tools, #zoom { display: none; }
+#measure, .map #zoom { display: flex; border: 1px solid var(--ink); background: #fff; }
+#zoom { flex-direction: column; }
+#tools button { border: 0; background: none; height: 40px; padding: 0 16px; cursor: pointer; }
+#measure button + button { border-left: 1px solid var(--ink); }
+#zoom button { width: 40px; padding: 0; font-size: 20px; line-height: 1; }
+#zoom button + button { border-top: 1px solid var(--ink); }
+#tools button:hover { background: #f3f4f7; }
+#measure [aria-pressed=true], #measure [aria-pressed=true]:hover { background: var(--ink); color: #fff; }
+.map canvas { touch-action: none; }
+@media (max-width: 980px) {
+  .x #tools { position: static; order: 3; margin: 0 16px 8px; flex-direction: row; }
+  .x #measure { flex: 1; }
+  .x #measure button { flex: 1; }
+  .x #zoom { flex-direction: row; }
+  .x #zoom button + button { border-top: 0; border-left: 1px solid var(--ink); }
 }
 
 /* Without a script: the text, and no empty button */

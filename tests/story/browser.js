@@ -54,6 +54,10 @@ const NAMES = [
   'pen',
   'TILT',
   'TONE',
+  // spec 020: the rows of the intro, and its field; the point of the ground under a point of the canvas
+  'introLayout',
+  'FIELD',
+  'groundPoint',
   // the words
   'chapterWords',
   'exploreSentence',
@@ -581,12 +585,14 @@ function open(options = {}) {
     frames,
     fontArrives,
     waiting: () => page.asked.length > 0, // whether the script has asked for another frame
-    // what a visitor does: a click, a key on the element with the focus, a change of a list, and a
-    // pointer on the canvas ('pointerdown', 'pointermove' or 'pointerup') at x, y of the window
+    // what a visitor does: a click, a key on the element with the focus, a change of a list, a
+    // pointer on the canvas ('pointerdown', 'pointermove' or 'pointerup') at x, y of the window (a
+    // second finger has another id), and the wheel turned by deltaY pixels at x, y
     click: (element) => page.fire(element, 'click'),
     key: (key) => page.fire(document.activeElement, 'keydown', { key }),
     change: (element) => page.fire(element, 'change'),
-    pointer: (type, x, y) => page.fire(canvas, type, { clientX: x, clientY: y, pointerId: 1 }),
+    pointer: (type, x, y, id = 1) => page.fire(canvas, type, { clientX: x, clientY: y, pointerId: id }),
+    wheel: (x, y, deltaY) => page.fire(canvas, 'wheel', { clientX: x, clientY: y, deltaY, deltaMode: 0 }),
     // the window gets another size, which the next frame reports to the script
     resize: (w, h) => {
       page.width = w;

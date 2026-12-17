@@ -170,9 +170,10 @@ for (const [W, H] of SIZES) {
       check(neverDown && steps > 2, `${at}: the counter does not count up with the blocks: ${readings}`);
     }
     const far = page.$$('#asof .far')[0]?.textContent;
-    check(far === 'Last run 16 Dec, 18:13 UTC: 379 filings read, 5 new', `${at}: wrong header line: ${far}`);
+    const daily = 'Updated every filing day: 16 Dec, 18:13 UTC, 379 filings read, 5 new';
+    check(far === daily, `${at}: wrong header line: ${far}`);
     const near = page.$$('#asof .near2')[0]?.textContent;
-    check(near === 'Last run 16 Dec, 5 new', `${at}: wrong short header line: ${near}`);
+    check(near === 'Updated 16 Dec, 5 new', `${at}: wrong short header line: ${near}`);
     const counter = text(page, 'num');
     check(counter === '$2.29 trillion', `${at}: the counter ends at ${counter}, not at the total`);
     const countsDeals = text(page, 'say').startsWith(`${data.deals} final deals add up to`);
@@ -351,34 +352,38 @@ for (const [W, H] of SIZES) {
     check(data.cut.length === 0, at + ': a payer stays switched off after the chapter changed');
     still(page, 'dep', at);
 
-    // Explore: it moves until it rests (with reduced motion at once), in each of its three views. At
-    // rest it draws no line and stops; the cubes of the lines of an opened company travel (spec 019)
+    // Explore: it begins in the city and ends on the world map, with reduced motion at once (spec
+    // 020). It moves until it rests, in each of its three views. At rest it draws no line and stops;
+    // with a company opened its lines stand still, so it stops too (spec 020)
     page.key('ArrowRight');
     page.frames();
     check(state.ch === api.PROOF, at + ': Next does not lead from chapter 6 to chapter 7');
     check(!page.waiting(), at + ': chapter 7 does not come to rest');
     page.key('ArrowRight');
-    page.frames(6000);
+    page.frames(calm ? 0 : 300);
+    const begins = state.view;
+    check(begins === (calm ? 'world' : 'city'), `${at}: Explore begins in the view ${begins}`);
+    page.frames(8000);
     check(state.ch === api.EXPLORE, at + ': Next does not lead from chapter 7 to Explore');
+    check(state.view === 'world', `${at}: Explore ends in the view ${state.view}, not on the world map`);
     check(!page.waiting(), at + ': Explore does not come to rest');
     const largestPayer = data.rank.pay[0].i;
     api.selectCompany(largestPayer);
-    page.frames(500);
-    if (calm) check(!page.waiting(), at + ': Explore does not stop with reduced motion');
-    else check(page.waiting(), at + ': the cubes of an opened company do not travel');
+    page.frames(8000);
+    check(!page.waiting(), at + ': Explore does not rest with a company opened');
     api.selectCompany(largestPayer);
     for (const view of ['world', 'usa', 'city']) {
       press(page, `[data-view="${view}"]`);
       page.frames(6000);
       check(!page.waiting(), `${at}: Explore does not come to rest in the view ${view}`);
     }
-    // where every tower of the city stands: as tall as what it receives and pays
-    const whole = (c) => !c.city || (Math.abs(c.a - c.rec) < 0.1 && Math.abs(c.p - c.pay) < 0.1);
+    // where every tower of the city stands: as tall as what it receives (spec 020)
+    const whole = (c) => !c.city || Math.abs(c.a - c.rec) < 0.1;
     check(data.companies.every(whole), at + ': Explore: a tower is not as tall as its dollars');
     clean(page, at + ' Explore');
 
-    // A drag of 100 pixels to the right turns the city, which stands at rest: in the first frame the
-    // camera goes at least DRAG_SHARE of the way
+    // A drag of 100 pixels to the right turns the city (the view of the last button pressed), which
+    // stands at rest: in the first frame the camera goes at least DRAG_SHARE of the way
     const turnBefore = state.turn;
     const angleBefore = api.cameraNow.ang;
     page.pointer('pointerdown', W / 2, H / 2);
@@ -519,6 +524,8 @@ for (const [W, H] of SIZES) {
   page.frames();
   page.api.goTo(EXPLORE_PLACE);
   page.frames(500);
+  press(page, '[data-view="city"]');
+  page.frames(500);
   // a choice in the list: the place of a company in data.companies, or '' for none
   const choose = (value) => {
     const pick = page.$('pick');
@@ -577,7 +584,7 @@ for (const [W, H] of [SIZES[0], SIZES[2]]) {
     [5, 'story c2 g-fund'],
     [6, 'story c2 g-dep'],
     [7, 'story c7 g-proof'],
-    [8, 'x'],
+    [8, 'x map'],
     [6, 'story c2 g-dep fresh'],
     [0, 'story c1 g-inv'],
     [5, 'story c2 g-fund late'],
@@ -836,6 +843,8 @@ for (const [W, H] of [SIZES[0], SIZES[2]]) {
   page.frames();
   api.goTo(EXPLORE_PLACE);
   page.frames();
+  press(page, '[data-view="city"]');
+  page.frames();
   // the two sums of the card, each as "label sum", against what is expected in this state of the card
   const sums = (expected, what) => {
     const sum = (d) => `${d.children[1].textContent} ${d.children[0].textContent}`;
@@ -885,6 +894,75 @@ for (const [W, H] of [SIZES[0], SIZES[2]]) {
   last('USA');
 }
 
+// ---------- the maps of Explore (spec 020): the buttons "+" and "−", the wheel and two fingers zoom a map
+// within 1 and 6, the wheel towards the pointer; a drag moves the map with the pointer and opens nothing;
+// every view button sets the zoom and the move back. In the city the wheel does nothing and a drag turns
+// it. The switch "Pays" makes each tower of the city as tall as what its company pays
+for (const calm of [false, true]) {
+  const at = calm ? 'maps calm' : 'maps';
+  const [W, H] = SIZES[0];
+  const page = open({ width: W, height: H, calm });
+  const { api } = page;
+  const { state, data } = api;
+  page.frames();
+  api.goTo(EXPLORE_PLACE);
+  page.frames(8000);
+  check(state.view === 'world' && state.zoom === 1, `${at}: Explore does not open on the world map, unzoomed`);
+  check(/zoom/.test(text(page, 'hint')), `${at}: the hint on the map says ${text(page, 'hint')}`);
+  press(page, '[data-zoom="in"]');
+  page.frames();
+  check(state.zoom > 1, `${at}: "+" does not zoom in`);
+  check(!page.waiting(), `${at}: the map does not come to rest after "+"`);
+  for (let k = 0; k < 9; k++) press(page, '[data-zoom="in"]');
+  check(state.zoom === 6, `${at}: "+" zooms to ${state.zoom}, not at most to 6`);
+  for (let k = 0; k < 9; k++) press(page, '[data-zoom="out"]');
+  check(state.zoom === 1, `${at}: "−" zooms to ${state.zoom}, not at least to 1`);
+  page.frames();
+  // the point of the ground under a point of the canvas, as the camera will see it
+  const groundAt = (x, y) => api.groundPoint(api.cameraFor(data, state, W, H, true), x, y);
+  const same = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) < 1e-9;
+  const before = groundAt(900, 400);
+  page.wheel(900, 400, -300);
+  check(state.zoom > 1 && same(groundAt(900, 400), before), `${at}: the wheel does not zoom towards the pointer`);
+  page.frames();
+  check(!page.waiting(), `${at}: the map does not come to rest after the wheel`);
+  const grabbed = groundAt(800, 500);
+  page.pointer('pointerdown', 800, 500);
+  page.pointer('pointermove', 740, 540);
+  page.pointer('pointerup', 740, 540);
+  const moved = same(groundAt(740, 540), grabbed) && state.turn === 0;
+  check(moved, `${at}: a drag does not move the map with the pointer`);
+  check(state.sel === null && !state.grp, `${at}: a drag on the map opens something`);
+  // two fingers 200 pixels apart, then 300
+  const zoomBefore = state.zoom;
+  page.pointer('pointerdown', 600, 450, 1);
+  page.pointer('pointerdown', 800, 450, 2);
+  page.pointer('pointermove', 900, 450, 2);
+  page.pointer('pointerup', 900, 450, 2);
+  page.pointer('pointerup', 600, 450, 1);
+  const pinched = Math.abs(state.zoom - Math.min(6, zoomBefore * 1.5)) < 1e-9;
+  check(pinched, `${at}: two fingers zoom from ${zoomBefore} to ${state.zoom}`);
+  check(state.sel === null && !state.grp, `${at}: two fingers on the map open something`);
+  page.frames();
+  check(!page.waiting(), `${at}: the map does not come to rest after two fingers`);
+  press(page, '[data-view="usa"]');
+  check(state.zoom === 1 && state.pan.x === 0 && state.pan.y === 0, `${at}: a view button does not set the zoom back`);
+  press(page, '[data-view="city"]');
+  page.frames();
+  page.wheel(900, 400, -300);
+  check(state.zoom === 1, `${at}: the wheel zooms the city`);
+  page.pointer('pointerdown', 700, 450);
+  page.pointer('pointermove', 800, 450);
+  page.pointer('pointerup', 800, 450);
+  check(state.turn !== 0 && state.pan.x === 0, `${at}: a drag in the city does not turn it`);
+  press(page, '[data-measure="pay"]');
+  page.frames(8000);
+  const paid = data.companies.every((c) => !c.city || Math.abs(c.a - c.pay) < 0.1);
+  check(state.measure === 'pay' && paid, `${at}: with "Pays" a tower is not as tall as what its company pays`);
+  check(!page.waiting(), `${at}: Explore does not come to rest after "Pays"`);
+  clean(page, at);
+}
+
 // ---------- the intro (spec 019): the page opens on it, it plays once and comes to rest, "Start" leads to
 // the rain of chapter 1, and the name at the top leads back to it
 for (const calm of [false, true]) {
@@ -896,9 +974,18 @@ for (const calm of [false, true]) {
   check(state.ch === api.INTRO, `${at}: the page does not open on the intro`);
   check(text(page, 'say') === 'Who pays for the AI boom?', `${at}: the intro asks ${text(page, 'say')}`);
   check(text(page, 'next') === 'Start', `${at}: the button reads "${text(page, 'next')}", not "Start"`);
-  const key = text(page, 'under');
-  const counts = [`${data.proof.read.toLocaleString('en-US')} filings read`, `${data.proof.flagged} of them`];
-  check(counts.every((words) => key.includes(words)), `${at}: the intro does not count the filings: ${key}`);
+  // its three lines (spec 020): what a filing is, which report a deal, when a deal counts, with the
+  // names of the six layers
+  const lines = text(page, 'under');
+  const said = [
+    'These reports are filings',
+    `${data.proof.read.toLocaleString('en-US')} filings read`,
+    `${data.proof.flagged} of them report a deal`,
+    'A deal counts once it is final',
+    ...data.floors.map((layer) => layer.name),
+  ];
+  const missing = said.filter((words) => !lines.includes(words));
+  check(!missing.length, `${at}: the intro does not say "${missing[0]}"`);
   check(!page.waiting(), `${at}: the intro does not come to rest`);
   check(page.$('ways').hidden, `${at}: the ways of chapter 7 show in the intro`);
   clean(page, at);
