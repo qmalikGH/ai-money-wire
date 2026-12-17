@@ -80,7 +80,7 @@ KEYS = {
     "said.city": "companies share",
     "said.world": "country share seats",
     "said.from": "ledger tracker filing",
-    "proof": "read flagged first last person lists",
+    "proof": "read flagged first last days person lists",
     "proof.person": "rows first final",
     "proof.lists": "agree checked",
 }
@@ -1364,10 +1364,18 @@ LISTS_LINE = re.compile(r"\*\*(\d+) of the (\d+) deals with a filing agreed")
 
 def proof_matches(data: dict, tables: Tables) -> tuple[bool, str]:
     """The filings that the model read, on which filing days, those it marked as
-    reporting a deal, and the measurements of a person and of the lists."""
+    reporting a deal, the filings read and marked on each day (spec 020), and
+    the measurements of a person and of the lists."""
     proof = data["proof"]
     days = [tables.filing_days[row["accession"]] for row in tables.answers]
     flagged = sum(row["label"] in ("yes", "borderline") for row in tables.answers)
+    marked = Counter(
+        tables.filing_days[row["accession"]]
+        for row in tables.answers
+        if row["label"] in ("yes", "borderline")
+    )
+    per_day = Counter(days)
+    each_day = [[day, per_day[day], marked[day]] for day in sorted(per_day)]
     first, rows, final = map(
         int, PERSON_LINE.search(PERSON_NUMBERS.read_text()).groups()
     )
@@ -1377,6 +1385,7 @@ def proof_matches(data: dict, tables: Tables) -> tuple[bool, str]:
         *compare("proof.flagged", proof["flagged"], flagged),
         *compare("proof.first", proof["first"], min(days, default="")),
         *compare("proof.last", proof["last"], max(days, default="")),
+        *compare("proof.days", proof["days"], each_day),
         *compare(
             "proof.person",
             proof["person"],
