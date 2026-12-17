@@ -53,6 +53,7 @@ from fields.values import AMOUNT_NONE, FIELDS, NOT_STATED
 from fresh_sample.files import LABELS_Q_PATH, ROW, SAMPLE_PATH
 from labelled_set.files import LABELS_CLAUDE_PATH, SET_PATH
 from page import overview as overview_part
+from page.corrections import corrected
 from page.dashboard import dashboard_page
 from page.details import Details
 from page.earlier import earlier_page
@@ -146,10 +147,12 @@ def read_fields(store) -> dict[str, dict]:
     """The stored fields of the rows of the page, by accession number.
 
     Only an answer that did not fail. A row without one is shown without fields.
+    A value that was checked against its filing and found wrong is corrected
+    (page/corrections.csv).
     """
     return {
         row["accession"]: row
-        for row in store.rows("fields")
+        for row in corrected(store.rows("fields"))
         if row["state"] == ANSWERED
     }
 

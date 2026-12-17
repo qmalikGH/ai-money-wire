@@ -7,7 +7,9 @@ database, as spec 018 and DESIGN.md say it, and not with the code of
 page.story_data. A mistake in the build shows here.
 
 What counts in the sums of money (docs/design.md): a deal that is final, names
-who pays whom and states dollars. Who pays in a deal, and which of its filings
+who pays whom and states dollars. Since spec 019 only its investments and orders
+make the total and the dollars of each company; a deal that is not ranked stands
+in the list alone. Who pays in a deal, and which of its filings
 gives its facts, is the rule of spec 013, as page.check_design reads it.
 
 Three things to know when you read this file:
@@ -39,6 +41,7 @@ from pathlib import Path
 from daily.files import PASSED
 from deals.companies import earlier_names, shown_names
 from page.check_design import FINAL, filing_deals, listed_deals, result
+from page.corrections import corrected
 from page.places import city_of, country_of, point_of, read_lists
 
 DATA_ID = "story-data"
@@ -92,6 +95,10 @@ GROUPS = {
 GROUP_OF = {kind: group for group, text in GROUPS.items() for kind in text.split(", ")}
 # Apollo buys equipment and leases it to SpaceX: no order, and no cash either
 EXCEPTIONS = {"0001628280-26-077444": "lease"}
+# A backlog is all the orders a company has at a time, not one deal: not ranked
+# either (spec 019). The ledger marks it in its column value_basis
+BACKLOG = "backlog"
+BACKLOG_BASES = {"total_backlog", "order_intake", "program_envelope"}
 
 # The rankings of chapters 2 and 4: whose dollars each one adds up, and over
 # which deals
@@ -184,9 +191,11 @@ class Tables:
 
     # By name: floor, lat, lon, country, place
     companies: dict[str, dict]
-    # Every deal, then those that count in the sums
+    # Every deal, then those that count in the sums, then of these the
+    # investments and orders, which make the total
     deals: list[dict]
     final: list[dict]
+    ranked: list[dict]
     daily_runs: list[dict]
     # When the filings were last read, as "2026-12-16 18:13"
     read_at: str
@@ -211,6 +220,11 @@ def read_tables(store) -> Tables:
         companies=read_companies(store, company_rows),
         deals=deals,
         final=[deal for deal in deals if deal["counts"]],
+        ranked=[
+            deal
+            for deal in deals
+            if deal["counts"] and deal["group"] in (INVESTMENT, ORDER)
+        ],
         daily_runs=store.rows("daily_runs"),
         # A run for a filing day has the day as the name of its filings
         read_at=max(
@@ -299,7 +313,7 @@ def deals_in_filings(store, company_rows: list[dict]) -> list[dict]:
     cik = {row["accession"]: row["cik"] for row in store.rows("filings")}
     stored = {
         row["accession"]: row
-        for row in store.rows("fields")
+        for row in corrected(store.rows("fields"))
         if row["state"] == "answered"
     }
     filings = defaultdict(list)
@@ -348,6 +362,7 @@ def deals_in_lists(store, company_rows: list[dict]) -> list[dict]:
     key_of = {row["name"]: row["key"] for row in company_rows}
     names_in = earlier_names(store.rows("earlier_names"))
     limits = ledger_limits()
+    backlogs = ledger_backlogs()
 
     def named(value: str) -> list[str]:
         """The companies that a value of a list names."""
@@ -370,6 +385,7 @@ def deals_in_lists(store, company_rows: list[dict]) -> list[dict]:
                 named={name for value in sides for name in named(value)},
                 links=row["sec_sources"].split()[:1] or [LIST_PAGES[row["list"]]],
                 limit=limits.get(deal["deal"], ""),
+                **({"group": BACKLOG} if deal["deal"] in backlogs else {}),
             )
         )
     return found
@@ -380,6 +396,13 @@ def ledger_limits() -> dict[str, str]:
     with LEDGER_PATH.open(newline="", encoding="utf-8") as file:
         rows = csv.DictReader(line for line in file if not line.startswith("#"))
         return {row["id"]: LIMITS.get(row["value_qualifier"], "") for row in rows}
+
+
+def ledger_backlogs() -> set[str]:
+    """The deals of the ledger whose amount is a backlog, not one deal."""
+    with LEDGER_PATH.open(newline="", encoding="utf-8") as file:
+        rows = csv.DictReader(line for line in file if not line.startswith("#"))
+        return {row["id"] for row in rows if row.get("value_basis") in BACKLOG_BASES}
 
 
 def payers_in(text: str) -> list[str]:
@@ -432,8 +455,8 @@ def ranked(tables: Tables, rank: str) -> dict[str, Decimal]:
 def money_of(tables: Tables) -> dict[str, Decimal]:
     """What each company receives and pays together in the final deals. Without
     those whose deals state 0 dollars: they are on no map and in no count."""
-    sums = Counter(by_company(tables.final, "receiver"))
-    sums.update(by_company(tables.final, "payer"))
+    sums = Counter(by_company(tables.ranked, "receiver"))
+    sums.update(by_company(tables.ranked, "payer"))
     return {name: usd for name, usd in sums.items() if usd}
 
 
@@ -641,10 +664,14 @@ def deals_match(data: dict, tables: Tables) -> tuple[bool, str]:
     for key, row, deal in pairs:
         problems += compare(f"{key}, usd", row["usd"], deal["usd"], 6)
     problems += largest_first("list", [row["usd"] for row in data["list"]])
-    total = dollars(tables.final)
-    problems += compare("deals", data["deals"], len(tables.final))
+    total = dollars(tables.ranked)
+    problems += compare("deals", data["deals"], len(tables.ranked))
     problems += compare("total", data["total"], total, 3)
-    return line(problems, f"{len(tables.final)} final deals, {written(total)} bn")
+    return line(
+        problems,
+        f"{len(tables.ranked)} of {len(tables.final)} final deals ranked, "
+        f"{written(total)} bn",
+    )
 
 
 def groups_match(data: dict, tables: Tables) -> tuple[bool, str]:
@@ -985,12 +1012,12 @@ def first_two_said(data: dict, tables: Tables, rank: str) -> dict:
 def explore_said(data: dict, tables: Tables) -> dict[str, dict]:
     """What Explore says: the towers of the city and the share of the dollars
     between them, and the country that receives the most."""
-    total = dollars(tables.final)
+    total = dollars(tables.ranked)
     towers = {company["name"] for company in data["companies"] if company["city"]}
-    between = [d for d in tables.final if {d["payer"], d["receiver"]} <= towers]
+    between = [d for d in tables.ranked if {d["payer"], d["receiver"]} <= towers]
     countries = on_the_map(tables)
     received = {
-        country: dollars([d for d in tables.final if d["receiver"] in names])
+        country: dollars([d for d in tables.ranked if d["receiver"] in names])
         for country, names in countries.items()
     }
     country = first_of(data["said"]["world"]["country"], received)
@@ -1035,7 +1062,7 @@ def partner_problems(
     """The largest partner of these companies, with its dollars: who pays them
     the most ("payer"), or whom they pay the most ("receiver")."""
     own_side = "receiver" if side == "payer" else "payer"
-    deals = [deal for deal in tables.final if deal[own_side] in names]
+    deals = [deal for deal in tables.ranked if deal[own_side] in names]
     if not deals:
         return compare(key, on_page, None)
     sums = by_company(deals, side)
@@ -1059,8 +1086,8 @@ def sums_problems(
     key: str, row: dict, tables: Tables, names: set[str], digits: int
 ) -> list[str]:
     """What these companies receive and pay together, and their largest partners."""
-    received = dollars([d for d in tables.final if d["receiver"] in names])
-    paid = dollars([d for d in tables.final if d["payer"] in names])
+    received = dollars([d for d in tables.ranked if d["receiver"] in names])
+    paid = dollars([d for d in tables.ranked if d["payer"] in names])
     return [
         *compare(f"{key}, rec", row["rec"], received, digits),
         *compare(f"{key}, pay", row["pay"], paid, digits),
@@ -1114,7 +1141,7 @@ def city_matches(data: dict, tables: Tables) -> tuple[bool, str]:
         return name not in in_rankings, -money[name]
 
     towers = [row["name"] for row in data["companies"] if row["city"]]
-    received = by_company(tables.final, "receiver")
+    received = by_company(tables.ranked, "receiver")
     problems, in_order = [], []
     for row in data["companies"]:
         name, counted = row["name"], int(row["name"] in towers)
@@ -1182,7 +1209,7 @@ def flows_match(data: dict, tables: Tables) -> tuple[bool, str]:
     to companies without a head office on the map."""
     abroad = defaultdict(Decimal)
     unseated = Decimal(0)
-    for deal in tables.final:
+    for deal in tables.ranked:
         payer = tables.companies[deal["payer"]]["country"]
         receiver = tables.companies[deal["receiver"]]
         if receiver["country"] == HOME and payer not in ("", HOME):
@@ -1208,7 +1235,7 @@ def pairs_match(data: dict, tables: Tables) -> tuple[bool, str]:
     with the sum of their deals and the names of who pays."""
     counted = defaultdict(list)
     names = set(standing(data))
-    for deal in tables.final:
+    for deal in tables.ranked:
         if {deal["payer"], deal["receiver"]} <= names:
             counted[f"{deal['payer']} pays {deal['receiver']}"].append(deal)
     on_page = [
@@ -1237,15 +1264,15 @@ def sources_match(data: dict, tables: Tables) -> tuple[bool, str]:
     said = data["said"]["from"]
     parts = []
     for source in (*LIST_PAGES, FILING):
-        usd = dollars([deal for deal in tables.final if deal["source"] == source])
+        usd = dollars([deal for deal in tables.ranked if deal["source"] == source])
         problems += compare(f"said.from.{source}", said[source], usd, 6)
         parts.append(f"{source} {written(usd)} bn")
     return line(problems, ", ".join(parts))
 
 
 def run_matches(data: dict, tables: Tables) -> tuple[bool, str]:
-    """The last run that passed, and so wrote the page: when, the filings it read
-    and its new deals."""
+    """The last run that passed, and so wrote the page: when it started, and the
+    filings read and the new deals of all runs that passed on its day."""
     passed = [row for row in tables.daily_runs if row["outcome"] in PASSED]
 
     def new_deals(row: dict) -> int:
@@ -1253,18 +1280,20 @@ def run_matches(data: dict, tables: Tables) -> tuple[bool, str]:
         return int(row["new_deals"] or row["new_rows"] or 0)
 
     last, run = passed[-1], data["run"]
+    day = minute(last["run"])[:10]
+    of_day = [row for row in passed if minute(row["run"])[:10] == day]
+    read = sum(int(row["fetched"] or 0) for row in of_day)
+    new = sum(new_deals(row) for row in of_day)
     with_news = [minute(row["run"])[:10] for row in passed if new_deals(row)]
     at = max(minute(last["run"]), tables.read_at)
     problems = [
         *compare("asof", data["asof"], tables.read_at[:10]),
         *compare("run.at", run["at"], at),
-        *compare("run.read", run["read"], int(last["fetched"])),
-        *compare("run.new", run["new"], new_deals(last)),
+        *compare("run.read", run["read"], read),
+        *compare("run.new", run["new"], new),
         *compare("run.last", run["last"], with_news[-1] if with_news else ""),
     ]
-    return line(
-        problems, f"{at} UTC, {last['fetched']} filings, {new_deals(last)} new deals"
-    )
+    return line(problems, f"{at} UTC, {read} filings and {new} new deals that day")
 
 
 def news_match(data: dict, tables: Tables) -> tuple[bool, str]:

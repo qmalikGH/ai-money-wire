@@ -1691,7 +1691,10 @@ function planChapter(data, state, t, plan) {
       add({ show: 1 }, up - 60, 60, EASE.out);
       add({ a: to.a }, up, 850, EASE.back);
     } else {
-      // a tower that was there loses what it pays, jumps to its place and grows or shrinks
+      // a tower that was there loses what it pays, jumps to its place and grows or shrinks. One
+      // that was still fading out when the visitor clicked on comes back first: its height is
+      // drawn times show, so without this it would stay as low as it was at the click (spec 019)
+      if (c.show < 1) add({ show: 1 }, 0, 200, EASE.out);
       let pace = 30; // the milliseconds from one tower to the next
       if (state.ch !== CITY && slow) pace = 75;
       const start = 300 + k * pace;
@@ -3060,12 +3063,14 @@ const WHAT = {
   guarantee: 'A guarantee by',
   takeover: 'A takeover by',
   lease: 'Equipment on lease from',
+  backlog: 'A backlog of orders from',
   unstated: 'A deal with',
 };
 const WHY_NOT = {
   guarantee: 'It brings no cash.',
   takeover: 'It pays the old owners.',
   lease: 'It is neither cash nor an order.',
+  backlog: 'It adds up all the orders the company has, not one deal.',
   unstated: 'Its kind was not confirmed in the filing.',
 };
 // "Inc." ends a sentence by itself
@@ -3106,6 +3111,7 @@ const KIND = {
   guarantee: ['a guarantee', 'guarantees'],
   takeover: ['a takeover', 'takeovers'],
   lease: ['a lease', 'leases'],
+  backlog: ['a backlog', 'backlogs'],
   unstated: ['a deal of unconfirmed kind', 'deals of unconfirmed kind'],
 };
 // The deals that are not ranked, the words for their kinds ("a guarantee, takeovers and a lease"),
@@ -3119,12 +3125,16 @@ const notRankedKinds = joinNames(
     })
     .filter(Boolean),
 );
-const unconfirmed = notRanked.filter((l) => l.g === 'unstated').length;
-let notRankedReason = 'The kind of the deal was not confirmed in the filing.';
-if (!unconfirmed) notRankedReason = 'The companies get no cash and no order.';
-else if (unconfirmed < notRanked.length) {
-  notRankedReason = 'The companies get no cash and no order, or the kind of the deal was not confirmed.';
-}
+// Why: each reason that one of them has, in one sentence
+const hasKind = (...kinds) => notRanked.some((l) => kinds.includes(l.g));
+const reasons = [
+  hasKind('guarantee', 'takeover', 'lease') ? 'the companies get no cash and no order' : '',
+  hasKind('backlog') ? 'a backlog adds up many orders' : '',
+  hasKind('unstated') ? 'the kind of the deal was not confirmed' : '',
+].filter(Boolean);
+const notRankedReason = reasons.length
+  ? reasons[0].charAt(0).toUpperCase() + reasons.join(', or ').slice(1) + '.'
+  : '';
 // The words on the two switches of chapter 2
 const SWITCH = { inv: 'Investments', ord: 'Orders' };
 

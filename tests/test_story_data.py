@@ -10,7 +10,7 @@ daily run changes it every day, so they test only what is true on any day.
 """
 
 import json
-from collections import Counter
+from collections import Counter, defaultdict
 from decimal import Decimal
 from itertools import pairwise
 
@@ -229,9 +229,11 @@ def complete(data: dict) -> None:
         sums[row["g"] if row["g"] in ("inv", "ord") else "off"] += row["usd"]
     for group in ("inv", "ord", "off"):
         assert data["sum"][group] == pytest.approx(sums[group], abs=1e-4)
-    assert sum(data["sum"].values()) == pytest.approx(data["total"], abs=0.001)
+    # Only the investments and orders make the total (spec 019)
+    ranked = data["sum"]["inv"] + data["sum"]["ord"]
+    assert ranked == pytest.approx(data["total"], abs=0.001)
     assert sum(data["said"]["from"].values()) == pytest.approx(data["total"], abs=0.001)
-    assert data["deals"] == len(data["list"])
+    assert data["deals"] == sum(row["g"] in ("inv", "ord") for row in data["list"])
     for key, group in (("inv", "inv"), ("ord", "ord"), ("pay", "ord")):
         of_all = sum(row["usd"] for row in rank[key])
         assert of_all == pytest.approx(data["sum"][group], abs=1e-4)
@@ -305,7 +307,7 @@ def test_a_deal_by_its_id_can_stand_outside_the_rule_of_its_kind():
     assert story_data.group_of("deal-1", "hardware") == "ord"
 
 
-def test_only_investments_and_orders_are_ranked_and_all_groups_make_the_total():
+def test_only_investments_and_orders_are_ranked_and_make_the_total():
     data = story(
         filed("Fund", "Alpha", 8, "equity"),
         filed("Alpha", "Beta", 5),
@@ -314,7 +316,7 @@ def test_only_investments_and_orders_are_ranked_and_all_groups_make_the_total():
         filed("Alpha", "Unclear", 2, ""),
     )
     assert data["sum"] == {"inv": 8, "ord": 5, "off": 132}
-    assert data["total"] == 145
+    assert data["total"] == 13
     assert names(data["rank"]["inv"]) == ["Alpha"]
     assert names(data["rank"]["ord"]) == ["Beta"]
     assert names(data["rank"]["pay"]) == ["Alpha"]
@@ -497,7 +499,8 @@ def test_a_floor_of_the_city_has_nine_places_for_those_of_the_rows_first():
         row for row in data["companies"] if row["city"] and row["floor"] == "cloud"
     ]
     assert names(cloud) == [f"Seller {n:02d}" for n in range(9)]
-    assert company(data, "Large")["city"] == 0
+    # A takeover is not ranked: Large has no dollars on the page (spec 019)
+    assert "Large" not in names(data["companies"])
     assert company(data, "Seller 10")["city"] == 0
 
 
@@ -756,6 +759,27 @@ def test_a_limit_is_said_for_a_filing_and_for_a_deal_of_the_ledger(
     }
 
 
+def test_a_backlog_of_the_ledger_is_not_ranked(monkeypatch, tmp_path):
+    """The ledger marks a sum of all orders of a company as its backlog. It is
+    not one deal, so it is not ranked and not in the total (spec 019)."""
+    ledger = tmp_path / "ledger.csv"
+    ledger.write_text(
+        "id,value_qualifier,value_basis\nbacklog,,total_backlog\norder,,base_term\n"
+    )
+    monkeypatch.setattr(story_data, "LEDGER_PATH", ledger)
+    data = story(
+        listed("Alpha", "One", 400, deal="backlog", list="ledger", kind="capacity"),
+        listed("Beta", "One", 5, deal="order", list="ledger", kind="capacity"),
+    )
+    assert {row["to"]: row["g"] for row in data["list"]} == {
+        "Alpha": "backlog",
+        "Beta": "ord",
+    }
+    assert data["total"] == 5 and data["sum"]["off"] == 400
+    assert names(data["rank"]["ord"]) == ["Beta"]
+    assert company(data, "One")["pay"] == 5
+
+
 def test_the_news_are_the_newest_filings_also_those_outside_the_sums():
     data = story(
         *(filed("One", "Old", n, day="2026-12-01") for n in range(1, 9)),
@@ -819,6 +843,22 @@ def test_the_top_names_the_last_run_that_published_the_page():
         "read": 0,
         "new": 0,
         "last": "",
+    }
+
+
+def test_a_second_run_of_the_day_does_not_hide_the_news_of_the_first():
+    """Two runs of one day: the page says when the last one started, and the
+    filings and new deals of both (spec 019)."""
+    runs = [
+        run("20261216T215101", fetched="9", new="1"),
+        run("20261217T142743", fetched="335", new="12"),
+        run("20261217T150111", outcome="nothing new", fetched="0", new="0"),
+    ]
+    assert story_data.run_data(runs, "2026-12-17 14:35") == {
+        "at": "2026-12-17 15:01",
+        "read": 335,
+        "new": 12,
+        "last": "2026-12-17",
     }
 
 
@@ -910,20 +950,34 @@ def test_the_data_of_the_copy_are_complete(data):
     }
 
 
-def test_the_total_is_the_sum_of_the_deals_that_count_in_the_report(report, data):
-    sums = company_sums(report.facts)
+def ranked_sums(data: dict) -> dict[str, dict[str, float]]:
+    """What each company receives and pays in the investments and orders of
+    the list, by its name."""
+    sums = defaultdict(lambda: {"receives": 0.0, "pays": 0.0})
+    for row in data["list"]:
+        if row["g"] in ("inv", "ord"):
+            sums[row["to"]]["receives"] += row["usd"]
+            sums[row["by"]]["pays"] += row["usd"]
+    return sums
+
+
+def test_the_total_is_the_sum_of_the_investments_and_orders(report, data):
+    """Since spec 019 a deal that counts in the report but is not ranked, such
+    as a guarantee, adds nothing to the total or to a company."""
+    sums = ranked_sums(data)
     for side in ("receives", "pays"):
-        total = sum(entry[side] for entry in sums.values()) / 10**9
-        assert data["total"] == pytest.approx(float(total), abs=0.001)
+        total = sum(entry[side] for entry in sums.values())
+        assert data["total"] == pytest.approx(total, abs=0.001)
+    in_report = company_sums(report.facts)
+    assert data["total"] < sum(e["receives"] for e in in_report.values()) / 10**9
     for row in data["companies"]:
-        key = next(key for key, name in report.names.items() if name == row["name"])
-        received, paid = sums[key]["receives"], sums[key]["pays"]
-        assert row["rec"] == pytest.approx(float(received / 10**9), abs=0.00051)
-        assert row["pay"] == pytest.approx(float(paid / 10**9), abs=0.00051)
+        assert row["rec"] == pytest.approx(sums[row["name"]]["receives"], abs=0.0011)
+        assert row["pay"] == pytest.approx(sums[row["name"]]["pays"], abs=0.0011)
 
 
 def test_every_company_with_money_and_a_seat_is_on_the_map(report, data):
-    sums = company_sums(report.facts)
+    by_name = ranked_sums(data)
+    sums = {key: by_name[name] for key, name in report.names.items() if name in by_name}
     # A filing can state an amount of 0 dollars
     seated = {key for key in sums if key in report.seats and any(sums[key].values())}
     on_map = [row["name"] for row in data["companies"] if row["lon"] is not None]
@@ -957,7 +1011,11 @@ def test_the_newcomers_of_the_copy_obey_their_rule(report, data):
 
 
 def test_the_links_hold_the_deals_between_the_companies_shown(data):
-    between = [row["usd"] for row in data["list"] if min(row["r"], row["p"]) >= 0]
+    between = [
+        row["usd"]
+        for row in data["list"]
+        if min(row["r"], row["p"]) >= 0 and row["g"] in ("inv", "ord")
+    ]
     links = [row["usd"] for row in data["links"]]
     assert sum(links) == pytest.approx(sum(between), abs=0.001 * len(links) + 0.001)
     assert links == sorted(links, reverse=True)

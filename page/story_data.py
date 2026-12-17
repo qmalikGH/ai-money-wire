@@ -11,8 +11,11 @@ an amount in dollars. Each such deal stands in one of three groups:
 
 - Investments: the money goes into a company.
 - Orders: a customer buys computing, buildings, chips or the like.
-- Not ranked: everything else. The rules stand below, at GROUP_OF_KIND and
-  EXCEPTIONS, each with its reason.
+- Not ranked: everything else. The rules stand below, at GROUP_OF_KIND,
+  EXCEPTIONS and BACKLOG_BASES, each with its reason.
+
+Since spec 019 only investments and orders make the total of the page and the
+dollars of each company: a deal that is not ranked stands in its own list.
 
 In this file a company is its key, and dollars are Decimals, so that no cent
 gets lost in a sum. Only the data for the page name a company by its position
@@ -30,7 +33,7 @@ from functools import cache
 from daily.files import PASSED
 from earlier.files import LEDGER_PATH, LICENCE_ADDRESS, LISTS
 from earlier.merge import read_copy
-from page.dashboard import company_sums, counts_in_sums, crossings
+from page.dashboard import counts_in_sums, crossings
 from page.details import Details, big_amount, panel_id
 from page.map import usd
 from page.places import (
@@ -60,6 +63,11 @@ LEASE = "lease"
 # Not ranked. The kind is empty: no quote in the filing confirmed it. The
 # report says "not stated"
 UNSTATED = "unstated"
+# Not ranked. All the orders that a company has at a time, as it reports them:
+# not one deal, and the ledger does not add them up either (spec 019)
+BACKLOG = "backlog"
+# How the ledger marks such an amount in its column value_basis
+BACKLOG_BASES = ("total_backlog", "order_intake", "program_envelope")
 
 GROUP_OF_KIND = {
     "equity": INVESTMENT,
@@ -275,17 +283,21 @@ def source_of(report: Details, fact: dict) -> tuple[str, str, str]:
 def deals_of(store, report: Details) -> list[Deal]:
     """The deals that count in the sums, in the order of the report."""
     agents = agents_in(store)
-    bounds = {row["id"]: row["value_qualifier"] for row in read_copy(LEDGER_PATH)}
+    ledger = {row["id"]: row for row in read_copy(LEDGER_PATH)}
     deals = []
     for fact in report.facts:
         if not counts_in_sums(fact):
             continue
         who, payer_count = payers_of(report, fact, agents)
         address, label, origin = source_of(report, fact)
-        bound = BOUNDS.get(bounds.get(fact["deal"], ""), "")
+        listed = {} if fact["from_filing"] else ledger.get(fact["deal"], {})
+        bound = BOUNDS.get(listed.get("value_qualifier", ""), "")
+        group = group_of(panel_id(fact), fact["kind"])
+        if listed.get("value_basis") in BACKLOG_BASES:
+            group = BACKLOG
         deals.append(
             Deal(
-                group=group_of(panel_id(fact), fact["kind"]),
+                group=group,
                 payer=fact["payer"],
                 receiver=fact["receiver"],
                 dollars=fact["amount"],
@@ -347,12 +359,16 @@ class Story:
     def __init__(self, report: Details, deals: list[Deal], month: str):
         # The order matters: a later value builds on earlier ones
         self.report = report
+        # Every deal, the ones that are not ranked too, and the ranked ones,
+        # which alone make the total and the dollars of each company
         self.deals = deals
-        self.total = total_of(deals)
-        self.sums = company_sums(report.facts)
+        self.ranked = [deal for deal in deals if deal.group in RANKED]
+        self.total = total_of(self.ranked)
+        self.received = ranking(self.ranked, "receiver")
+        self.paid = ranking(self.ranked, "payer")
         # The deals of each payer and receiver, a pair of companies
         self.pairs: dict[tuple[str, str], list[Deal]] = defaultdict(list)
-        for deal in deals:
+        for deal in self.ranked:
             self.pairs[(deal.payer, deal.receiver)].append(deal)
 
         # Chapters 2 and 4: who gets investments and orders, and who pays the
@@ -381,10 +397,10 @@ class Story:
         self.positions = {key: index for index, key in enumerate(self.shown)}
 
     def receives(self, key: str) -> Decimal:
-        return self.sums[key]["receives"] if key in self.sums else Decimal(0)
+        return self.received.get(key, Decimal(0))
 
     def pays(self, key: str) -> Decimal:
-        return self.sums[key]["pays"] if key in self.sums else Decimal(0)
+        return self.paid.get(key, Decimal(0))
 
     def volume(self, key: str) -> Decimal:
         return self.receives(key) + self.pays(key)
@@ -534,7 +550,7 @@ class Story:
 
     def largest_payer(self, receivers: set[str]) -> list | None:
         """Who pays these companies the most, and how much."""
-        deals = [deal for deal in self.deals if deal.receiver in receivers]
+        deals = [deal for deal in self.ranked if deal.receiver in receivers]
         if not deals:
             return None
         payer, dollars = next(iter(ranking(deals, "payer").items()))
@@ -548,7 +564,7 @@ class Story:
 
     def largest_receiver(self, payers: set[str]) -> list | None:
         """Whom these companies pay the most, and how much."""
-        deals = [deal for deal in self.deals if deal.payer in payers]
+        deals = [deal for deal in self.ranked if deal.payer in payers]
         if not deals:
             return None
         receiver, dollars = next(iter(ranking(deals, "receiver").items()))
@@ -631,7 +647,7 @@ class Story:
         """What companies of other countries pay to companies in the United
         States, the most first."""
         paid: dict[str, Decimal] = defaultdict(Decimal)
-        for deal in self.deals:
+        for deal in self.ranked:
             country = self.country(deal.payer)
             if self.country(deal.receiver) != UNITED_STATES_SHORT:
                 continue
@@ -643,7 +659,7 @@ class Story:
     def without_seat(self) -> Decimal:
         """What the companies receive that have no place on the map."""
         return total_of(
-            [deal for deal in self.deals if deal.receiver not in self.report.seats]
+            [deal for deal in self.ranked if deal.receiver not in self.report.seats]
         )
 
     # The data of the page: the deals
@@ -825,7 +841,7 @@ class Story:
         """How many companies stand in the city, and the share of all dollars
         that flows between them."""
         city = {*self.city}
-        between = [d for d in self.deals if d.payer in city and d.receiver in city]
+        between = [d for d in self.ranked if d.payer in city and d.receiver in city]
         return {
             "companies": len(city),
             "share": percent(total_of(between), self.total),
@@ -856,7 +872,7 @@ class Story:
             "world": self.said_of_world(),
             "from": {
                 origin: billions(
-                    total_of([deal for deal in self.deals if deal.origin == origin])
+                    total_of([deal for deal in self.ranked if deal.origin == origin])
                 )
                 for origin in (*LISTS, "filing")
             },
@@ -877,7 +893,10 @@ def new_deals(run: dict) -> int:
 
 
 def run_data(runs: list[dict], read_at: str) -> dict:
-    """What the top of the page says of the last run that published the page.
+    """What the page says of the runs that published it: when the last one
+    started, and the filings read and the new deals of all runs of its day, so
+    that a second run without news does not hide the news of the first (spec
+    019).
 
     "read_at" is the time at which the filings were last read. "last" is the
     day of the last run that found something new.
@@ -885,11 +904,13 @@ def run_data(runs: list[dict], read_at: str) -> dict:
     runs = [run for run in runs if run["outcome"] in PASSED]
     if not runs:
         return {"at": read_at, "read": 0, "new": 0, "last": ""}
+    day = f"{run_time(runs[-1]):%Y-%m-%d}"
+    of_day = [run for run in runs if f"{run_time(run):%Y-%m-%d}" == day]
     with_news = [run for run in runs if new_deals(run)]
     return {
         "at": max(f"{run_time(runs[-1]):%Y-%m-%d %H:%M}", read_at),
-        "read": int(runs[-1]["fetched"] or 0),
-        "new": new_deals(runs[-1]),
+        "read": sum(int(run["fetched"] or 0) for run in of_day),
+        "new": sum(map(new_deals, of_day)),
         "last": f"{run_time(with_news[-1]):%Y-%m-%d}" if with_news else "",
     }
 
@@ -990,7 +1011,7 @@ def story_data(store, report: Details, read: dict) -> dict:
     off_rank = [deal for deal in story.deals if deal.group not in RANKED]
     return {
         "asof": read["run_time"][:10],
-        "deals": len(story.deals),
+        "deals": len(story.ranked),
         "total": billions(story.total, 3),
         "floors": story.floor_rows(),
         "countries": story.country_rows(),

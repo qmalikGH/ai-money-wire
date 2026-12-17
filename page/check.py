@@ -56,6 +56,7 @@ from page.build import (
 )
 from page.check_design import design_results
 from page.check_story import story_results
+from page.corrections import corrected
 from page.earlier import read_names
 from page.maptiles import texts as map_texts
 from page.places import point_of, read_lists, seat_text
@@ -1080,10 +1081,11 @@ def field_accuracy_matches(
 
 
 def stored_fields(store) -> dict[str, dict]:
-    """The fields of the rows as they are stored, without the answers that failed."""
+    """The fields of the rows as they are stored, without the answers that failed,
+    and with the corrections of page/corrections.csv, which the pages show."""
     return {
         row["accession"]: row
-        for row in store.rows("fields")
+        for row in corrected(store.rows("fields"))
         if row["state"] == "answered"
     }
 
