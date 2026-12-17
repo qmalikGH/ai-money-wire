@@ -561,6 +561,15 @@ const METRON = 'Metron, Inc.';
       check(lighter, `${W} Explore: what ${c.name} pays is not lighter than what it receives`);
     }
     check(both > 5, `${W} Explore: only ${both} towers show both what they receive and what they pay`);
+    // at rest no line of money is drawn: an arc is a path of 41 points; with a company opened, its
+    // lines are, at most eight (spec 019)
+    const arcs = (drawn) => drawn.shapes.filter((shape) => shape.stroke && shape.points.length > 80).length;
+    check(arcs(paper) === 0, `${W} Explore draws ${arcs(paper)} lines of money at rest`);
+    const opened = new Paper();
+    const payer = data.rank.pay[0].i;
+    api.drawExplore(opened, data, api.shotOf(data, { ...state, sel: payer }, camera, W, H, 4000));
+    const lines = arcs(opened);
+    check(lines > 0 && lines <= 8, `${W} Explore draws ${lines} lines of an opened company, not 1 to 8`);
   }
 }
 

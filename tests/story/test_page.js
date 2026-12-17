@@ -99,6 +99,8 @@ function still(page, g, at) {
   for (const q of list) {
     const c = data.companies[q.i];
     check(Math.abs(c.a - q.usd) < 1e-9, `${at} ${g}: ${q.name} is not as tall as its dollars`);
+    // its height is drawn times show
+    check(c.show === 1, `${at} ${g}: ${q.name} is only partly shown, so it is drawn too low`);
     check(c.lab === 1, `${at} ${g}: the name and number of ${q.name} do not fully show`);
   }
 }
@@ -347,15 +349,22 @@ for (const [W, H] of SIZES) {
     check(data.cut.length === 0, at + ': a payer stays switched off after the chapter changed');
     still(page, 'dep', at);
 
-    // Explore: it moves until it rests (with reduced motion at once), in each of its three views
+    // Explore: it moves until it rests (with reduced motion at once), in each of its three views. At
+    // rest it draws no line and stops; the cubes of the lines of an opened company travel (spec 019)
     page.key('ArrowRight');
-    page.frames(4000);
+    page.frames(6000);
     check(state.ch === api.EXPLORE, at + ': Next does not lead from chapter 6 to Explore');
+    check(!page.waiting(), at + ': Explore does not come to rest');
+    const largestPayer = data.rank.pay[0].i;
+    api.selectCompany(largestPayer);
+    page.frames(500);
     if (calm) check(!page.waiting(), at + ': Explore does not stop with reduced motion');
-    else check(page.waiting(), at + ': Explore stops, although its cubes travel');
+    else check(page.waiting(), at + ': the cubes of an opened company do not travel');
+    api.selectCompany(largestPayer);
     for (const view of ['world', 'usa', 'city']) {
       press(page, `[data-view="${view}"]`);
-      page.frames(3000);
+      page.frames(6000);
+      check(!page.waiting(), `${at}: Explore does not come to rest in the view ${view}`);
     }
     // where every tower of the city stands: as tall as what it receives and pays
     const whole = (c) => !c.city || (Math.abs(c.a - c.rec) < 0.1 && Math.abs(c.p - c.pay) < 0.1);
@@ -407,6 +416,19 @@ for (const [W, H] of SIZES) {
     const atRest = !early.waiting() && early.api.data.companies[top.i].a === top.usd;
     check(atRest, at + ': Next during the rain does not end in chapter 2 at rest');
   }
+}
+
+// ---------- two clicks on "Next" in quick succession, as a visitor makes them: the second comes while
+// the towers of the first still fade, and the ranking still ends with every tower as tall as its
+// dollars (spec 019)
+for (const gap of [150, 250, 350]) {
+  const page = open({ calm: false });
+  page.frames();
+  press(page, '#next');
+  page.frames(gap);
+  press(page, '#next');
+  page.frames();
+  still(page, 'ord', `two clicks ${gap} ms apart`);
 }
 
 // ---------- the buttons over the towers, for the keyboard and a screen reader: in every ranking, at

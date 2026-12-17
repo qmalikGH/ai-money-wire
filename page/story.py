@@ -126,7 +126,7 @@ def explore_part() -> list[str]:
         *(f'<button data-view="{view}">{name}</button>' for view, name in VIEWS),
         "</nav>",
         '<div class="legend" id="legend"></div>',
-        '<div class="foot"><p>Drag to turn, click a tower to lift it</p></div>',
+        '<div class="foot"><p>Point at a tower to see who pays it. Drag to turn</p></div>',
         '<aside id="card"></aside>',
     ]
 
@@ -474,7 +474,7 @@ aside .all a { color: inherit; text-decoration-color: #b9bcc8; text-underline-of
 aside .less { font-size: 17px; line-height: 33px; }
 li .less { flex: none; font-size: inherit; line-height: inherit; }
 @media (min-width: 981px) {
-  h1.less { margin-right: 230px; }
+  h1.less, .x #say { margin-right: 230px; }
 }
 
 /* "Legal" needs room in the header. So the word "Checked" before the last run is only for screen readers on a phone, and in two more ranges of width: with it the last run would touch the steps there, at 1200 pixels by 10 on a usual day and by 50 on a day with nothing new */

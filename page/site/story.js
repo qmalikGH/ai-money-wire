@@ -94,123 +94,16 @@ const TEXT = {
 // The colour of a company without one of the six layers
 const GREY = '#8d93a3';
 
-// n points on a circle of radius r around the middle of a roof
-function ring(r, n = 14) {
-  const points = [];
-  for (let i = 0; i < n; i++) {
-    const angle = (i * 2 * Math.PI) / n;
-    points.push([Math.cos(angle) * r, Math.sin(angle) * r]);
-  }
-  return points;
-}
-
-// The roof of a data centre: four fans, each with its hub
-function fans() {
-  const shapes = [];
-  // the middle of each fan, x0 and y0
-  for (const [x0, y0] of [[-0.42, -0.42], [0.42, -0.42], [-0.42, 0.42], [0.42, 0.42]]) {
-    shapes.push([2, ring(0.3).map(([x, y]) => [x + x0, y + y0])]);
-    shapes.push([1, ring(0.1, 8).map(([x, y]) => [x + x0, y + y0])]);
-  }
-  return shapes;
-}
-
-// The roof of a chip: the die, its core, and four contacts on each edge, each a rectangle from
-// corner a to corner b
-function chip() {
-  const contact = (a, b) => [0, [a, [b[0], a[1]], b, [a[0], b[1]]]];
-  const shapes = [
-    [2, [[-0.48, -0.48], [0.48, -0.48], [0.48, 0.48], [-0.48, 0.48]]],
-    [1, [[-0.26, -0.26], [0.26, -0.26], [0.26, 0.26], [-0.26, 0.26]]],
-  ];
-  for (const a of [-0.36, -0.12, 0.12, 0.36]) {
-    shapes.push(contact([a - 0.05, 0.62], [a + 0.05, 0.86]));
-    shapes.push(contact([a - 0.05, -0.86], [a + 0.05, -0.62]));
-    shapes.push(contact([0.62, a - 0.05], [0.86, a + 0.05]));
-    shapes.push(contact([-0.86, a - 0.05], [-0.62, a + 0.05]));
-  }
-  return shapes;
-}
-
-// The surface of each layer (DESIGN.md, "Materials"), which brick() draws only where it is large
-// enough to be read. side(put, i, k) puts the shapes on one row of windows of a wall: put(tone,
-// from, to, low, high), with from and to along the wall and low and high within the row, each from
-// 0 to 1. i is the row and k the wall, so that each row gets its own lit windows from fixedRandom.
-// flat: shapes on the roof that follow its edges; roof: shapes on the roof that are turned by 45
-// degrees, so that they face the viewer. A shape is [tone, points], the tone a place in TONE, the
-// points from -1 to 1 across.
-const SKIN = {
-  'data-centres': {
-    // server racks: a slot and two small lights
-    side: (put, i, k) => {
-      put(2, 0.12, 0.62, 0.36, 0.64);
-      if (fixedRandom(i, k) > 0.2) put(0, 0.72, 0.78, 0.36, 0.64);
-      if (fixedRandom(i + 9, k) > 0.35) put(0, 0.84, 0.9, 0.36, 0.64);
-    },
-    flat: fans(),
-  },
-  chips: {
-    // the legs of a chip
-    side: (put) => {
-      for (let t = 0.12; t < 0.85; t += 0.17) put(1, t, t + 0.08, 0.14, 0.58);
-    },
-    flat: chip(),
-  },
-  cloud: {
-    // a glass front, some windows lit
-    side: (put, i, k) => {
-      for (let j = 0; j < 3; j++) {
-        const tone = fixedRandom(i * 3 + j, k + 5) > 0.72 ? 0 : 1;
-        put(tone, 0.1 + j * 0.28, 0.34 + j * 0.28, 0.24, 0.78);
-      }
-    },
-    // a cloud
-    roof: [
-      [0, [
-        [-0.5, 0.24], [-0.6, 0.1], [-0.52, -0.06], [-0.34, -0.1], [-0.26, -0.3], [-0.04, -0.4],
-        [0.18, -0.3], [0.28, -0.1], [0.48, -0.06], [0.58, 0.1], [0.48, 0.24],
-      ]],
-    ],
-  },
-  models: {
-    // two lines of text of their own length
-    side: (put, i, k) => {
-      const first = 0.14 + 0.2 * fixedRandom(i, k + 2);
-      const second = 0.25 + 0.3 * fixedRandom(i + 4, k);
-      put(0, 0.12, first + 0.08, 0.38, 0.62);
-      put(1, first + 0.15, Math.min(0.88, first + 0.15 + second), 0.38, 0.62);
-    },
-    // a spark
-    roof: [
-      [0, [
-        [0, -0.66], [0.1, -0.12], [0.62, 0], [0.1, 0.12], [0, 0.66], [-0.1, 0.12], [-0.62, 0], [-0.1, -0.12],
-      ]],
-    ],
-  },
-  money: {
-    // the edge of a coin
-    side: (put) => {
-      for (let t = 0.07; t < 0.94; t += 0.11) put(1, t, t + 0.04, 0.12, 0.88);
-    },
-    // a coin
-    roof: [
-      [2, ring(0.56)],
-      [0, ring(0.44)],
-      [2, [[-0.07, -0.26], [0.07, -0.26], [0.07, 0.26], [-0.07, 0.26]]],
-    ],
-  },
-  power: {
-    // panels
-    side: (put) => {
-      put(2, 0.1, 0.46, 0.2, 0.8);
-      put(2, 0.54, 0.9, 0.2, 0.8);
-    },
-    // a flash
-    roof: [[0, [[0.12, -0.66], [-0.3, 0.1], [-0.03, 0.1], [-0.12, 0.66], [0.3, -0.1], [0.03, -0.1]]]],
-  },
+// The facade of every tower (DESIGN.md, "Shapes"): a band of glass along each row of a wall, which
+// brick() draws only where it is large enough to be read. side(put) puts the shapes on one row of a
+// wall: put(tone, from, to, low, high), with from and to along the wall and low and high within the
+// row, each from 0 to 1, and the tone a place in TONE. The layer is told by the colour alone (spec
+// 019)
+const FACADE = {
+  side: (put) => put(1, 0.1, 0.9, 0.3, 0.72),
 };
 // The three tones of a surface: light, faintly light, and dark
-const TONE = ['rgba(255,255,255,.7)', 'rgba(255,255,255,.28)', 'rgba(20,16,31,.26)'];
+const TONE = ['rgba(255,255,255,.62)', 'rgba(255,255,255,.2)', 'rgba(20,16,31,.2)'];
 
 // The city stands on a grid of 3 by 2 districts, one for each layer: its column, its row and its
 // colour
@@ -265,8 +158,17 @@ function mix(a, b, t) {
   mixed[key] = '#' + channels.join('');
   return mixed[key];
 }
-// A number from 0 to 1 that looks random but is always the same for the same a and b: so the lit
-// windows and the tiles of the ground stay where they are from one frame to the next
+// A deeper tone of colour c, darker by share t: each channel goes towards black, and those below
+// the strongest one go a quarter further, so that the hue stays and a wall does not turn brown or
+// grey (spec 019)
+function deep(c, t) {
+  const channels = rgb(c);
+  const most = Math.max(...channels);
+  const darker = (v) => Math.max(0, Math.min(255, Math.round(v * (1 - t) - (most - v) * t * 0.25)));
+  return '#' + channels.map((v) => darker(v).toString(16).padStart(2, '0')).join('');
+}
+// A number from 0 to 1 that looks random but is always the same for the same a and b: so the
+// companies of a spread stay where they are from one frame to the next
 function fixedRandom(a, b) {
   const sine = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
   return sine - Math.floor(sine);
@@ -549,9 +451,11 @@ function pen(paper, shot) {
     }
   };
   // A box from x0, y0 to x1, y1 on the ground and from z0 to z1 above it: the walls that face the
-  // camera and the top. A wall is darker the more it faces right, in steps of 1/20. `grid` is the
-  // height of a storey, whose lines are drawn on the walls (0: none). Gives the faces, so that a
-  // click can find the box
+  // camera and the top. A wall is darker the more it faces right, in steps of 1/20: a deeper tone of
+  // `side`, or, where `side` is two colours [light, dark], a colour between them. `grid` is the
+  // height of a storey, whose lines are drawn on the walls (0: none); where it is lower than 9
+  // pixels, so that the lines would make stripes, only every fifth line is drawn: one for $100 bn.
+  // Gives the faces, so that a click can find the box
   const box = (x0, y0, x1, y1, z0, z1, top, side, grid) => {
     const faces = [];
     // each wall: where it faces (nx, ny), and its lower edge
@@ -563,8 +467,10 @@ function pen(paper, shot) {
     ];
     for (const [nx, ny, edge] of walls) {
       if (nx * sin + ny * cos <= 0.001) continue; // it faces away
-      const right = nx * cos - ny * sin;
-      const color = mix(side, '#14101f', 0.2 + (0.17 * Math.round(right * 20)) / 20);
+      const right = Math.round((nx * cos - ny * sin) * 20) / 20;
+      const color = Array.isArray(side)
+        ? mix(side[0], side[1], (1 + right) / 2)
+        : deep(side, 0.1 + 0.2 * right);
       const face = [
         toScreen(...edge[0], z0),
         toScreen(...edge[1], z0),
@@ -574,10 +480,11 @@ function pen(paper, shot) {
       polygon(face, color, color, 0.6);
       faces.push(face);
       if (grid > 0 && z1 - z0 < TALL) {
-        paper.strokeStyle = 'rgba(255,255,255,.3)';
-        paper.lineWidth = 1;
+        const step = grid < 9 ? grid * 5 : grid;
+        paper.strokeStyle = grid < 9 ? 'rgba(255,255,255,.55)' : 'rgba(255,255,255,.22)';
+        paper.lineWidth = grid < 9 ? 1.5 : 1;
         paper.beginPath();
-        for (let z = z0 + grid; z < z1 - 1; z += grid) {
+        for (let z = z0 + step; z < z1 - 2; z += step) {
           paper.moveTo(...toScreen(...edge[0], z));
           paper.lineTo(...toScreen(...edge[1], z));
         }
@@ -627,13 +534,13 @@ function pen(paper, shot) {
       }
     }
   };
-  // A box with the surface of its layer (SKIN). `storey` is the height of a storey in pixels. The
-  // surface is left out where it would be too small to be read
-  const brick = (x0, y0, x1, y1, z0, z1, top, side, grid, floor, storey) => {
+  // A box with the facade (FACADE) and a plain roof: a field behind a narrow edge. `storey` is the
+  // height of a storey in pixels. The facade and the roof are left out where they would be too small
+  // to be read
+  const brick = (x0, y0, x1, y1, z0, z1, top, side, grid, storey) => {
     const faces = box(x0, y0, x1, y1, z0, z1, top, side, grid);
-    const skin = SKIN[floor];
     const width = (x1 - x0) * scale * 0.7;
-    if (!skin || width < 13 || !(z1 - z0 < TALL)) return faces;
+    if (width < 13 || !(z1 - z0 < TALL)) return faces;
     const shapes = [[], [], []]; // by their tone
     // a storey taller than 26 pixels gets rows of windows of about 14 pixels
     const rows = storey > 26 ? Math.round(storey / 14) : 1;
@@ -642,14 +549,9 @@ function pen(paper, shot) {
     const middleX = x0 + half;
     const middleY = y0 + half;
     // the walls get their surface where a row of windows is at least 9 pixels high
-    if (rowHeight >= 9) wallSkin(shapes, skin, x0, y0, x1, y1, z0, z1, rowHeight);
-    for (const [tone, points] of skin.flat || []) {
-      shapes[tone].push(points.map(([i, j]) => toScreen(middleX + i * half, middleY + j * half, z1)));
-    }
-    for (const [tone, points] of skin.roof || []) {
-      const turned = ([i, j]) => toScreen(middleX + (i + j) * half * 0.9, middleY + (j - i) * half * 0.9, z1);
-      shapes[tone].push(points.map(turned));
-    }
+    if (rowHeight >= 9) wallSkin(shapes, FACADE, x0, y0, x1, y1, z0, z1, rowHeight);
+    const corner = ([i, j]) => toScreen(middleX + i * half * 0.8, middleY + j * half * 0.8, z1);
+    shapes[1].push([[-1, -1], [1, -1], [1, 1], [-1, 1]].map(corner));
     // the dark tone first, then the light ones on it
     for (const tone of [2, 0, 1]) {
       if (!shapes[tone].length) continue;
@@ -666,7 +568,7 @@ function pen(paper, shot) {
   return { toScreen, depth, polygon, box, brick, cos, sin, scale };
 }
 
-// The ground: in the city the tiles around it and the slabs of the six layers with their names, on
+// The ground: in the city the slabs of the six layers with their names, plain (spec 019), on
 // the world map the land. It has a canvas of its own, which drawFrame() draws again only when the
 // camera or the opened group has changed, or the font has come
 function ground(paper, data, shot) {
@@ -675,21 +577,6 @@ function ground(paper, data, shot) {
   const slab = u * SLAB_HEIGHT;
   if (m < 0.99 && shot.f > 0.01) {
     paper.globalAlpha = (1 - m) * shot.f;
-    // the tiles around the city, some left out
-    for (let i = -2; i < CELL * 3 + 1.6; i++) {
-      for (let j = -2; j < CELL * 2 + 1.6; j++) {
-        const chance = fixedRandom(i, j);
-        if (chance < 0.3) continue;
-        const gap = 0.06;
-        const tile = [
-          toScreen(i + gap, j + gap),
-          toScreen(i + 1 - gap, j + gap),
-          toScreen(i + 1 - gap, j + 1 - gap),
-          toScreen(i + gap, j + 1 - gap),
-        ];
-        polygon(tile, chance > 0.86 ? '#e6e8ee' : '#f3f4f7');
-      }
-    }
     // the slabs, from the back to the front. Another layer than the opened one is grey
     const districts = Object.entries(DISTRICT)
       .map(([id, district]) => ({ id, district, z: depth(district.column * CELL, district.row * CELL) }))
@@ -698,23 +585,7 @@ function ground(paper, data, shot) {
       const x = district.column * CELL;
       const y = district.row * CELL;
       const color = grp && grp.floor && grp.floor !== id ? '#c3c7d1' : district.color;
-      box(x, y, x + SLAB, y + SLAB, 0, slab, mix(color, '#ffffff', 0.8), mix(color, '#ffffff', 0.25));
-      // the tiles on the slab: 7 by 7, some of them lighter
-      const n = 7;
-      const size = SLAB / n;
-      for (let i = 0; i < n; i++) {
-        for (let j = 0; j < n; j++) {
-          const chance = fixedRandom(i + x * 3, j + y * 7);
-          if (chance < 0.62) continue;
-          const tile = [
-            toScreen(x + i * size + 0.03, y + j * size + 0.03, slab),
-            toScreen(x + (i + 1) * size - 0.03, y + j * size + 0.03, slab),
-            toScreen(x + (i + 1) * size - 0.03, y + (j + 1) * size - 0.03, slab),
-            toScreen(x + i * size + 0.03, y + (j + 1) * size - 0.03, slab),
-          ];
-          polygon(tile, mix(color, '#ffffff', chance > 0.88 ? 0.56 : 0.69));
-        }
-      }
+      box(x, y, x + SLAB, y + SLAB, 0, slab, mix(color, '#ffffff', 0.86), mix(color, '#ffffff', 0.45));
     }
     // The names after all slabs, so that no slab covers one. A name lies flat on the ground, along
     // the edge of its slab that is in front, so that it reads from left to right
@@ -870,8 +741,9 @@ function litTowers(data, shot) {
   }
   return lit;
 }
-// One tower of Explore, h pixels tall: what it receives in full colour, on it what it pays in
-// light colour, and the outline of its top where it is opened or pointed at. Gives its faces
+// One tower of Explore, h pixels tall: what it receives in full colour, on it what it pays as a
+// pale body with a fine edge, and the outline of its top where it is opened or pointed at. Gives
+// its faces
 function drawExploreTower(scene, c, i, h) {
   const { shot, roof, tags } = scene;
   const { toScreen, polygon, brick } = scene.tools;
@@ -881,7 +753,8 @@ function drawExploreTower(scene, c, i, h) {
   const paid = h - received;
   const faces = [];
   const corners = [c.x - c.b, c.y - c.b, c.x + c.b, c.y + c.b];
-  const grid = (c.a + c.p) * zk > 7 ? STOREY * zk : 0;
+  // a line on the walls for every $100 bn: the storeys of $20 bn are too low here to be counted
+  const grid = (c.a + c.p) * zk > 7 ? 5 * STOREY * zk : 0;
   let z = scene.z0 + c.lift + c.hop;
   // the dollars beside the opened tower, once it is lifted high enough
   const tag = (word, dollars, y) => {
@@ -894,15 +767,16 @@ function drawExploreTower(scene, c, i, h) {
   };
   if (received > 0.4) {
     const top = mix(color, '#ffffff', 0.18);
-    faces.push(...brick(...corners, z, z + received, top, color, grid, c.floor, STOREY * zk));
+    faces.push(...brick(...corners, z, z + received, top, color, grid, STOREY * zk));
     tag('receives', c.rec, z + received / 2);
     // a lifted tower opens a gap between the two parts
     z += received + (paid > 0.4 ? c.lift * 0.42 : 0);
   }
   if (paid > 0.4) {
-    const top = mix(color, '#ffffff', 0.72);
-    const side = mix(color, '#ffffff', 0.5);
-    faces.push(...brick(...corners, z, z + paid, top, side, grid, c.floor, STOREY * zk));
+    const walls = [mix(color, '#ffffff', 0.9), mix(color, '#ffffff', 0.62)];
+    const body = scene.tools.box(...corners, z, z + paid, mix(color, '#ffffff', 0.93), walls, 0);
+    for (const face of body) polygon(face, null, mix(color, '#ffffff', 0.25), 1);
+    faces.push(...body);
     tag('pays', c.pay, z + paid / 2);
     z += paid;
   }
@@ -914,29 +788,30 @@ function drawExploreTower(scene, c, i, h) {
   }
   return faces;
 }
-// The links of Explore as arcs from roof to roof, the first link being the largest, with cubes
-// that travel along. With nothing opened: in the city the 12 largest, on the world map those
-// between two countries and the 5 largest, in the United States the 14 largest inside one country
+// The links of Explore as arcs from roof to roof, the first link being the largest, each with one
+// cube that travels along. At rest none: only those of the tower that is pointed at or opened, or
+// of the opened group, the eight largest (spec 019). An arc stays below the sentence: its top is
+// at most at shot.ceiling, in pixels from the top of the canvas
 function drawLinks(scene) {
   const { paper, data, shot, roof } = scene;
   const { toScreen, box } = scene.tools;
-  const { sel, t, m, cam, grp, u, near } = shot;
+  const { sel, hov, t, m, cam, grp, u } = shot;
   const scale = u * cam.z;
   const largest = data.links[0]?.usd || 1;
   const ready = (l) => l.from.show > 0.9 && l.to.show > 0.9 && l.from.hop + l.to.hop < u * 0.5;
-  let flows = data.links.filter((l) => ready(l) && touches(l, shot));
-  if (sel === null && !grp) {
-    if (near) flows = flows.filter((l) => l.from.country === l.to.country).slice(0, 14);
-    else if (m > 0.5) flows = flows.filter((l, i) => l.from.country !== l.to.country || i < 5);
-    else flows = flows.slice(0, 12);
-  }
-  flows.slice(0, 40).forEach((l, li) => {
+  const one = sel ?? hov ?? null; // the tower whose lines are drawn: the opened one, else the pointed one
+  if (one === null && !grp) return;
+  const mine = (l) => (one !== null ? l.p === one || l.r === one : touches(l, shot));
+  const flows = data.links.filter((l) => ready(l) && mine(l)).slice(0, 8);
+  flows.forEach((l, li) => {
     const A = l.from;
     const B = l.to;
     const distance = Math.hypot(A.x - B.x, A.y - B.y) * cam.z;
     const za = roof[l.p];
     const zb = roof[l.r];
-    const lift = u * (0.35 + distance * 0.15 + 0.2 * (1 - m));
+    // the height of the arc above the line from roof to roof, at most up to the ceiling
+    const middle = toScreen((A.x + B.x) / 2, (A.y + B.y) / 2, (za + zb) / 2)[1];
+    const lift = Math.max(0, Math.min(u * (0.25 + distance * 0.1), middle - (shot.ceiling || 0)));
     // the point at share k of the arc: on the ground, and z pixels above it
     const along = (k) => [
       A.x + (B.x - A.x) * k,
@@ -951,15 +826,14 @@ function drawLinks(scene) {
     }
     paper.strokeStyle = A.color;
     paper.globalAlpha = scene.chosen ? 0.8 : 0.5;
-    paper.lineWidth = 1.2 + 5 * Math.sqrt(l.usd / largest) * (1 - 0.35 * m);
+    paper.lineWidth = 1.2 + 3 * Math.sqrt(l.usd / largest) * (1 - 0.35 * m);
     paper.stroke();
     paper.globalAlpha = 1;
-    // the cubes: one for every $45 bn, from 1 to 9, larger for a larger link, travelling with the
-    // time t. Each link starts its cubes at its own point of the arc (li * 0.137)
-    const cubes = Math.max(1, Math.min(9, Math.round(l.usd / 45)));
+    // the cube, larger for a larger link, travelling with the time t from the payer to the receiver.
+    // Each link starts it at its own point of the arc (li * 0.137)
     const half = ((0.13 + 0.1 * Math.sqrt(l.usd / largest)) / cam.z) * (1 - 0.3 * m);
-    for (let i = 0; i < cubes; i++) {
-      const k = (t * 0.00011 * (7 / Math.max(4, distance)) + i / cubes + li * 0.137) % 1;
+    {
+      const k = (t * 0.00011 * (7 / Math.max(4, distance)) + li * 0.137) % 1;
       const [x, y, z] = along(k);
       const zHalf = half * scale * 0.6;
       const light = mix(A.color, '#ffffff', 0.35);
@@ -1137,9 +1011,11 @@ function spring(c, want, dt) {
   return c.lift !== want;
 }
 // One step of dt seconds of all towers of Explore. goal: the view (world, near), what is opened or
-// pointed at (sel, hov, grp), calm (reduced motion: at once) and pace, how fast the towers go
+// pointed at (sel, hov, grp), calm (reduced motion: at once) and pace, how fast the towers go. True
+// while a tower is still on its way
 function stepExplore(data, goal, dt, u) {
   const share = 1 - Math.exp(-dt * goal.pace); // the share of the rest of the way that this step goes
+  let moving = false;
   data.companies.forEach((c, i) => {
     const place = targetOf(c, goal);
     // a tower that comes into sight starts at its place
@@ -1149,6 +1025,8 @@ function stepExplore(data, goal, dt, u) {
       c.b = place.b;
     }
     const far = Math.hypot(place.x - c.x, place.y - c.y);
+    const rest = far + Math.abs(place.show - c.show) + Math.abs(c.rec - c.a) + Math.abs(c.pay - c.p);
+    if (rest > 1e-3 || c.hop > 0.01) moving = true;
     c.x += (place.x - c.x) * share;
     c.y += (place.y - c.y) * share;
     c.b += (place.b - c.b) * share;
@@ -1169,10 +1047,11 @@ function stepExplore(data, goal, dt, u) {
     if (goal.calm) {
       c.lift = want;
       c.vl = 0;
-    } else {
-      spring(c, want, dt);
+    } else if (spring(c, want, dt)) {
+      moving = true;
     }
   });
+  return moving;
 }
 
 // ---------- the camera: where it wants to be for a chapter or a view
@@ -1226,7 +1105,7 @@ function dealsOf(data, g, i) {
       .sort((a, b) => (a.day < b.day ? 1 : -1));
     return rounds.map((l) => {
       const backer = data.companies[l.ks.find(backsThisLab)];
-      return backer ? { ...l, tone: backer.color, skin: backer.floor } : { ...l };
+      return backer ? { ...l, tone: backer.color } : { ...l };
     });
   }
   // its deals; in chapter 6 without the orders of the payers that are switched off
@@ -2038,7 +1917,7 @@ function drawBackTowers(scene) {
       const z = z0 * (1 - moved);
       const top = mix(tower.color, '#ffffff', 0.18);
       const grid = h > 7 ? STOREY * zk : 0;
-      brick(x - half, y - half, x + half, y + half, z, z + h, top, tower.color, grid, tower.f, STOREY * zk);
+      brick(x - half, y - half, x + half, y + half, z, z + h, top, tower.color, grid, STOREY * zk);
     }
   });
 }
@@ -2107,7 +1986,7 @@ function drawTower(scene, { c, i }) {
   } else {
     const z = scene.z0 + c.lift + c.hop;
     const h = towerHeight(shot, c);
-    faces.push(...brick(...corners, z, z + h, top, tone, h > 7 ? STOREY * zk : 0, c.floor, STOREY * zk));
+    faces.push(...brick(...corners, z, z + h, top, tone, h > 7 ? STOREY * zk : 0, STOREY * zk));
     scene.roof[i] = z + h;
   }
   // Chapter 6: the outline of the full tower above what is left of it
@@ -2133,7 +2012,7 @@ function drawRainTower(scene, c, corners, top, tone, faces) {
   const blocks = Math.ceil(c.rec / STOREY);
   const z1 = z0 + Math.max(2.5, arrived * zk);
   const grid = arrived * zk > 7 ? STOREY * zk : 0;
-  faces.push(...brick(...corners, z0, z1, top, tone, grid, c.floor, STOREY * zk));
+  faces.push(...brick(...corners, z0, z1, top, tone, grid, STOREY * zk));
   // each block that has not landed yet, by its number: 0 is the lowest block of the tower
   for (let block = Math.ceil(arrived / STOREY); block < blocks; block++) {
     const fallen = (t - c.at - block * BEAT) / FALL; // how far it has fallen, from 0 to 1
@@ -2179,7 +2058,7 @@ function drawApartTower(scene, c, i, corners, tone, faces) {
     }
     const grid = hb > STOREY * zk * 1.2 ? STOREY * zk : 0;
     const blockTop = mix(color, '#ffffff', 0.18);
-    faces.push(...brick(...corners, z, z + hb, blockTop, color, grid, l.skin || c.floor, STOREY * zk));
+    faces.push(...brick(...corners, z, z + hb, blockTop, color, grid, STOREY * zk));
     if (c.open > 0.5 && (count > 1 || (lines && row.roundRoom && l.g === 'inv'))) {
       const label = amountText(l);
       if (lines && row.roundRoom) {
@@ -2226,7 +2105,7 @@ function drawBlocksInFlight(scene) {
     const z = block.z * zk * along + u * 2.6 * 4 * along * (1 - along);
     const top = mix(block.color, '#ffffff', 0.18);
     const z1 = z + block.usd * zk;
-    brick(x - half, y - half, x + half, y + half, z, z1, top, block.color, 0, block.f, STOREY * zk);
+    brick(x - half, y - half, x + half, y + half, z, z1, top, block.color, 0, STOREY * zk);
   }
 }
 // A ranking: the number on top of each tower, the name below it, all numbers in one size and all
@@ -2703,10 +2582,8 @@ function cityLines() {
       'Full colour: dollars received',
       swatch('#95b3ff'),
       'Light colour: dollars paid',
-      swatch('repeating-linear-gradient(#2b66ff 0 3px,#95b3ff 3px 4px)'),
-      `One storey: $${STOREY} bn`,
-      swatch('#ff5a36'),
-      'Cubes: money on its way, in the colour of who pays',
+      swatch('repeating-linear-gradient(#2b66ff 0 6px,#95b3ff 6px 7px)'),
+      `One line: $${5 * STOREY} bn`,
     ),
   ];
 }
@@ -3620,9 +3497,13 @@ function frame(now) {
     if (now >= data.rain.end) endRain(now);
   }
   if (inStory()) busy = moveChapter(now, dt, camera.u) || busy;
-  else moveExplore(dt, camera.u);
+  else busy = moveExplore(dt, camera.u) || busy;
   // with reduced motion the cubes of Explore stand still, where they are at 4 seconds
   const shot = shotOf(data, state, camera, W, H, calm && !inStory() ? 4000 : now);
+  // in Explore the arcs stay below the sentence, which stands over the canvas
+  if (!inStory()) {
+    shot.ceiling = $('tale').getBoundingClientRect().bottom - canvas.getBoundingClientRect().top;
+  }
   cameraNow = shot;
   hits = drawFrame(shot);
   if (busy) wake();
@@ -3665,8 +3546,7 @@ function followCameraMove(now, target) {
 // In Explore the camera goes a share of the rest of its way in each frame, the turn faster while it
 // is dragged. It goes all of its way at once with reduced motion, and in the first frame after the
 // window changed its size, when there is no shot of a last frame yet (resizeWatch). Gives the
-// camera of this frame, and whether to go on: Explore never stops, because its cubes travel, except
-// with reduced motion
+// camera of this frame, and whether it is still on its way
 function approachTarget(dt, target) {
   const camera = { u: target.u };
   const slow = calm || !cameraNow ? 1 : 1 - Math.exp(-dt * 4.2);
@@ -3677,7 +3557,8 @@ function approachTarget(dt, target) {
     const share = part === 'ang' && drag ? fast : slow;
     camera[part] = Math.abs(way) < tolerance(part) ? target[part] : from[part] + way * share;
   }
-  return { camera, moving: !calm };
+  const moving = CAMERA_PARTS.some((part) => camera[part] !== target[part]);
+  return { camera, moving };
 }
 // The end of the rain: every tower has its dollars, and its name comes
 function endRain(now) {
@@ -3754,7 +3635,11 @@ function moveExplore(dt, u) {
     calm,
     pace: calm ? 1e6 : 4.2,
   };
-  for (let i = 0; i < steps; i++) stepExplore(data, goal, calm ? 1 : dt / steps, u);
+  let moving = false;
+  for (let i = 0; i < steps; i++) moving = stepExplore(data, goal, calm ? 1 : dt / steps, u) || moving;
+  // the cubes of the lines of a pointed or opened tower or group travel
+  const lines = state.sel !== null || state.hov !== null || state.grp;
+  return moving || (lines && !calm);
 }
 // Draws a shot: the ground, which has a canvas of its own and is drawn again only when the camera or
 // the opened group has changed (groundKey), or the font has come, then the towers. Gives the faces of
