@@ -1,4 +1,4 @@
-"""Tests of the start page, the report that Q asked for on 2026-12-14:
+"""Tests of the report that Q asked for on 2026-12-14:
 page/dashboard.py, the details of page/details.py and the rules of its script
 page/site/dashboard.js in page/check.py.
 
@@ -21,7 +21,7 @@ from page import build, check, dashboard, details, places, stack
 
 SCRIPT_PATH = Path(build.FOLDER) / "site" / "dashboard.js"
 # The scripts of the library of the map, which run before the page's own
-LIBRARIES = check.LIBRARIES["index.html"]
+LIBRARIES = check.LIBRARIES["report.html"]
 # The one address in the data block: the map file of the site (spec 016)
 MAP_SOURCE = "pmtiles://map/world.pmtiles"
 # The statuses that make a deal final, as the page "About the data" says it

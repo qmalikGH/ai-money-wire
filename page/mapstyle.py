@@ -1,4 +1,4 @@
-"""The style of the map of the start page: OpenStreetMap in look B.
+"""The style of the map of the report: OpenStreetMap in look B.
 
 Spec 016. MapLibre draws the map from page/site/map/world.pmtiles, the
 basemap of Protomaps cut to zoom 6 (docs/map.md). This style says what it

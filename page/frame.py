@@ -30,10 +30,12 @@ DEALS_RESULTS = f"{REPOSITORY}/blob/main/docs/deals.md"
 
 # The pages of the site. The workflow writes the page of the legal notice when
 # it publishes the site, because the legal notice is kept as a secret. The
-# start page is the report that Q asked for on 2026-12-14 (page/dashboard.py).
-# The page of all filings, with the map, the counts and the method of package
-# 013, was the start page until then.
+# start page is the story page of spec 018 (page/story.py). The report that Q
+# asked for on 2026-12-14 (page/dashboard.py) was the start page until then,
+# and before it the page of all filings, with the map, the counts and the
+# method of package 013.
 HOME_PAGE = "index.html"
+REPORT_PAGE = "report.html"
 FILINGS_PAGE = "filings.html"
 PRIVACY_PAGE = "privacy.html"
 # The deals from before the main page starts, from public lists (spec 010)

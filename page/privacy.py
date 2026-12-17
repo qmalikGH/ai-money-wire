@@ -19,7 +19,7 @@ def privacy_page() -> str:
         *back_part(),
         '<main class="text">',
         "<h1>Privacy notice</h1>",
-        "<p>As of 2026-12-15.</p>",
+        "<p>As of 2026-12-16.</p>",
         "<h2>Who is responsible</h2>",
         (
             f"<p>The person named in the {link(LEGAL_PAGE, 'legal notice')} "
@@ -29,15 +29,18 @@ def privacy_page() -> str:
         ),
         "<h2>What this site does not do</h2>",
         (
-            "<p>The site sets no cookie and has no form. Its start page runs its "
-            "own script and the two scripts of the map library MapLibre, all part "
-            "of the site and from the same address. They draw the charts and the "
-            "map in your browser from the data in the page. When the map opens, "
-            "and while you move or zoom it, your browser loads the parts of the "
-            "map it needs and the letters of the place names from the same "
-            "address, and GitHub sees these requests like any other request for "
-            "a page of the site. The scripts store nothing in your browser and "
-            "send no data about you: the page tells your browser not to let them "
+            "<p>The site sets no cookie and has no form. Its start page runs one "
+            "script of the site, which draws the page in your browser from the "
+            "data in the page, and loads its font, Inter, from the same address. "
+            "The page “All deals” runs its own script and the two scripts of the "
+            "map library MapLibre, all part of the site and from the same "
+            "address. They draw the charts and the map in your browser from the "
+            "data in the page. When the map opens, and while you move or zoom it, "
+            "your browser loads the parts of the map it needs and the letters of "
+            "the place names from the same address, and GitHub sees these "
+            "requests like any other request for a page of the site. The scripts "
+            "store nothing in your browser and "
+            "send no data about you: the pages tell your browser not to let them "
             "connect to any other address. The site makes your browser load "
             "nothing from another address: no font, no picture, no counter. The "
             "publisher collects no data about visitors and keeps no statistics "

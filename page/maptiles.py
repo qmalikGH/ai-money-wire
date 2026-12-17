@@ -1,4 +1,4 @@
-"""Read the map file of the start page: what its tiles hold, as text.
+"""Read the map file of the report: what its tiles hold, as text.
 
 Spec 016. page/site/map/world.pmtiles holds the basemap of Protomaps, cut
 from OpenStreetMap, as one PMTiles archive of vector tiles (docs/map.md).

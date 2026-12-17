@@ -1,4 +1,4 @@
-"""Tests the page against criteria 2 to 9 of spec 005, criterion 8 of specs 007 and 009, criterion 6 of spec 010, criteria 1 to 4 of spec 013, criteria 1 and 7 of spec 015, and the rules of spec 016 for the map.
+"""Tests the pages against criteria 2 to 9 of spec 005, criterion 8 of specs 007 and 009, criterion 6 of spec 010, criteria 1 to 4 of spec 013, criteria 1 and 7 of spec 015, the rules of spec 016 for the map, and criteria 5 and 8 of spec 018.
 
 Usage:
     python -m page.check
@@ -9,11 +9,12 @@ docs/extraction-numbers.md and with docs/fields-numbers.md. Reads
 page/site/earlier.html and compares it with the table earlier_deals and the
 files of the sample in earlier/data (spec 010). The tiles, the map, the newest
 and the largest deals of spec 013 are checked in page.check_design. The start
-page, page/site/index.html, is the report of 2026-12-14: it is checked for
-the rules of its script and for the seats in its details. Its map (spec 016)
-is checked for the files of its library and of the map, against
-page/vendor.csv, for the size of the map file, for the names of its sources,
-and for what the map file holds. What the page must hold is written
+page of spec 018, page/site/index.html, is checked for the rules of its script
+and its font, and page.check_story counts its numbers again. The report of
+2026-12-14, page/site/report.html, is checked for the rules of its script and
+for the seats in its details. Its map (spec 016) is checked for the files of
+its library and of the map, against page/vendor.csv, for the size of the map
+file, for the names of its sources, and for what the map file holds. What the page must hold is written
 here once more, as the spec says it, and not taken from page/build.py. So a
 mistake in the build shows here.
 
@@ -46,8 +47,15 @@ from extraction.check import (
 from extraction.files import MODELS, read_prices, read_rows
 from extraction.report import chosen_model, model_results, read_measurement
 from fresh_sample.files import LABELS_Q_PATH, SAMPLE_PATH
-from page.build import DASHBOARD_PATH, FILINGS_PATH, read_answers, read_filings
+from page.build import (
+    DASHBOARD_PATH,
+    FILINGS_PATH,
+    STORY_PATH,
+    read_answers,
+    read_filings,
+)
 from page.check_design import design_results
+from page.check_story import story_results
 from page.earlier import read_names
 from page.maptiles import texts as map_texts
 from page.places import point_of, read_lists, seat_text
@@ -70,14 +78,24 @@ FILE_IN_REPOSITORY = REPOSITORY + "/blob/main/"
 SITE_FOLDER = FILINGS_PATH.parent
 LEGAL_PAGE = "legal.html"
 EARLIER_PAGE = "earlier.html"
-SITE_PAGES = ["index.html", "filings.html", "privacy.html", LEGAL_PAGE, EARLIER_PAGE]
+SITE_PAGES = [
+    "index.html",
+    "report.html",
+    "filings.html",
+    "privacy.html",
+    LEGAL_PAGE,
+    EARLIER_PAGE,
+]
 # Spec 015, criterion 7: a page with a script runs one script of its own.
 # It holds none of these words and no address. The report that Q asked for on
-# 2026-12-14, the start page, keeps these rules, and holds its data in one
-# block of JSON, which the browser does not run. Each page with its script and
-# the id of its block of data
-SCRIPTS = {DASHBOARD_PATH.name: ("dashboard.js", "dashboard-data")}
-# Spec 016: the start page also runs the two scripts of the library of its
+# 2026-12-14 and the start page of spec 018 keep these rules, and hold their
+# data in one block of JSON, which the browser does not run. Each page with its
+# script and the id of its block of data
+SCRIPTS = {
+    STORY_PATH.name: ("story.js", "story-data"),
+    DASHBOARD_PATH.name: ("dashboard.js", "dashboard-data"),
+}
+# Spec 016: the report also runs the two scripts of the library of its
 # map, before its own. They are not ours, so the words below are not looked
 # for in them. Their checksums in page/vendor.csv pin them (vendor_files)
 LIBRARIES = {
@@ -113,6 +131,21 @@ POLICY = (
     "connect-src 'self'; style-src '{style}'; img-src 'self'; "
     "base-uri 'none'; form-action 'none'"
 )
+# The policy of the start page (spec 018, criterion 5): it connects to nothing
+# and starts no helper, and its font is a file of the site
+STORY_POLICY = (
+    "default-src 'none'; script-src 'self'; style-src '{style}'; "
+    "font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+)
+POLICIES = {STORY_PATH.name: STORY_POLICY, DASHBOARD_PATH.name: POLICY}
+# The one address that the style of a page may hold: its font (spec 018)
+FONTS = {STORY_PATH.name: "fonts/inter-latin.woff2"}
+# What the start page must link to, in its window "Legal" and in "Explore"
+# (spec 018, In scope 1 and 6)
+STORY_LINKS = [
+    ("Legal notice", LEGAL_PAGE),
+    ("Privacy notice", "privacy.html"),
+]
 # A reference of a picture to a part of the page itself, which fetches nothing
 OWN_PART = re.compile(r"url\(#[A-Za-z][\w-]*\)")
 
@@ -726,6 +759,16 @@ def person_column(
 # Criterion 7
 
 
+def inert_button(tag: str, attributes: dict) -> bool:
+    """A button that only its page's script listens to (spec 018). It belongs
+    to no form and sends nothing: the page holds no form, and none of these
+    attributes."""
+    return tag == "button" and not any(
+        name.startswith("form") or name == "type" and value != "button"
+        for name, value in attributes.items()
+    )
+
+
 def allowed_tags(
     page: Page, name: str, data: str = "", libraries: list[str] = ()
 ) -> set[int]:
@@ -771,18 +814,28 @@ def allowed_tags(
 
 
 def nothing_fetched(
-    page: Page, with_script: str = "", data: str = "", libraries: list[str] = ()
+    page: Page,
+    with_script: str = "",
+    data: str = "",
+    libraries: list[str] = (),
+    font: str = "",
 ) -> tuple[bool, str]:
     """No script, no form, no frame, and no address the browser fetches by itself.
 
     With "with_script", the name of a script of the site, the page may run
-    that script and carry the Content Security Policy (spec 015, criterion 7),
-    with "data" hold its data in one block of JSON, and with "libraries" run
-    the scripts of the library of the map (spec 016). A picture may point to
-    a part of itself, such as url(#plate).
+    that script, hold buttons that only the script listens to (spec 018), and
+    carry the Content Security Policy (spec 015, criterion 7), with "data"
+    hold its data in one block of JSON, and with "libraries" run the scripts
+    of the library of the map (spec 016). With "font", a file of the site, the
+    style may load it once (spec 018). A picture may point to a part of
+    itself, such as url(#plate).
     """
     allowed = allowed_tags(page, with_script, data, libraries) if with_script else set()
-    tags = [entry for place, entry in enumerate(page.tags) if place not in allowed]
+    tags = [
+        entry
+        for place, entry in enumerate(page.tags)
+        if place not in allowed and not (with_script and inert_button(*entry))
+    ]
     problems = sorted({f"<{tag}>" for tag, _ in tags if tag in FETCHING_TAGS})
     problems += sorted(
         {
@@ -795,6 +848,8 @@ def nothing_fetched(
     style = page.style + "".join(
         attributes.get("style") or "" for _, attributes in page.tags
     )
+    if font:
+        style = style.replace(f"url({font})", "", 1)
     if "url(" in style.replace(" ", "").lower() or "@import" in style.lower():
         problems.append("an address in the style")
     # In a picture (SVG), fill, filter, marker-end and the like can fetch too
@@ -827,13 +882,19 @@ def style_hash(style: str) -> str:
 
 
 def script_rules(
-    page: Page, script: str, name: str, data: str = "", libraries: list[str] = ()
+    page: Page,
+    script: str,
+    name: str,
+    data: str = "",
+    libraries: list[str] = (),
+    policy: str = POLICY,
 ) -> tuple[bool, str]:
     """Spec 015, criterion 7: a page with a script carries its Content Security
     Policy, and its script holds none of the words of the spec and no address.
     "script" is the text of the script, "name" its file, "data" the id of the
     page's block of data, where it has one, and "libraries" the scripts of the
-    library of the map, which run before it (spec 016).
+    library of the map, which run before it (spec 016). "policy" is the one the
+    page must carry.
 
     The policy allows the style block of the page by its hash, so a change to
     the style that is not built again shows here.
@@ -844,7 +905,7 @@ def script_rules(
         for tag, attributes in page.tags
         if tag == "meta" and attributes.get("http-equiv") == "Content-Security-Policy"
     ]
-    expected = POLICY.format(style=style_hash(page.style))
+    expected = policy.format(style=style_hash(page.style))
     if policies != [expected]:
         problems.append(f"the policy is {policies!r}, not {expected!r}")
     scripts = [attributes for tag, attributes in page.tags if tag == "script"]
@@ -1442,7 +1503,7 @@ SEATS_SECTIONS = (
 
 
 def panel_text(html: str, panel: str) -> str | None:
-    """The text of the detail of the start page with this id, or None if it
+    """The text of the detail of the report with this id, or None if it
     has none."""
     found = html.find(f' id="{panel}" tabindex="-1"')
     if found < 0:
@@ -1454,7 +1515,7 @@ def panel_text(html: str, panel: str) -> str | None:
 def seats_match(store, rule: str, html: str) -> tuple[bool, str]:
     """Criterion 13 of spec 015: docs/seats.md says where a seat comes from and
     what it is not, every row of company_seats keeps the rule of
-    deals/seats.py, and the detail of each company on the start page names
+    deals/seats.py, and the detail of each company in the report names
     its seat and where it comes from, or says that it is not on the map.
     Since the start screen was removed on 2026-12-14, no overview counts the
     companies without a point; the report counts them on its map.
@@ -1507,7 +1568,7 @@ def seats_match(store, rule: str, html: str) -> tuple[bool, str]:
     )
 
 
-# Spec 016: the map of the start page
+# Spec 016: the map of the report
 
 # The files of the site that the build does not write: the library of the
 # map, the map file, the letters of its names, and their licences. Each is
@@ -1515,7 +1576,7 @@ def seats_match(store, rule: str, html: str) -> tuple[bool, str]:
 # and its checksum
 VENDOR_PATH = ROOT / "page" / "vendor.csv"
 VENDOR_HEADER = ["path", "source", "version", "licence", "sha256"]
-VENDOR_FOLDERS = ["vendor", "map"]
+VENDOR_FOLDERS = ["vendor", "map", "fonts"]
 MAP_FILE = "map/world.pmtiles"
 # Decided before the measurement (spec 016, decision 2). GitHub takes no file
 # of 100 MB or more
@@ -1532,7 +1593,7 @@ LICENCE_TITLE = "Open Data Commons Open Database License (ODbL)"
 
 
 def vendor_files(rows: list[dict], site: Path = SITE_FOLDER) -> tuple[bool, str]:
-    """Every file in the folders vendor and map of the site is listed once in
+    """Every file in the folders vendor, map and fonts of the site is listed once in
     page/vendor.csv, with its source, version and licence, and has the
     checksum written there. So no file of the library or of the map changes
     without a change to that list."""
@@ -1570,7 +1631,7 @@ def map_size(path: Path = SITE_FOLDER / MAP_FILE, limit: int = MAP_LIMIT):
 
 
 def map_sources_named(page: Page, notice: str, licence: str) -> tuple[bool, str]:
-    """The start page names OpenStreetMap as the source of the map, linked
+    """The report names OpenStreetMap as the source of the map, linked
     to its page of copyright, the notice beside the map file names the
     licence of its data, and the text of that licence lies beside it too
     (spec 016, decision 1 and criterion 8)."""
@@ -1585,6 +1646,12 @@ def map_sources_named(page: Page, notice: str, licence: str) -> tuple[bool, str]
         problems,
         f"the link to OpenStreetMap, the licence in {NOTICE} and {LICENCE_TEXT}",
     )
+
+
+def links_there(page: Page, wanted: list[tuple[str, str]]) -> tuple[bool, str]:
+    """The page holds each of these links, with its text and its address."""
+    problems = [f"no link {link!r}" for link in wanted if link not in page.links]
+    return result(problems, ", ".join(text for text, _ in wanted))
 
 
 def map_texts_clean(texts: set[str]) -> tuple[bool, str]:
@@ -1634,7 +1701,10 @@ def checked(store) -> list[tuple[str, tuple[bool, str]]]:
         (
             f"7 nothing the browser runs or fetches by itself, {name}",
             nothing_fetched(
-                other, *SCRIPTS.get(name, ("", "")), LIBRARIES.get(name, [])
+                other,
+                *SCRIPTS.get(name, ("", "")),
+                LIBRARIES.get(name, []),
+                FONTS.get(name, ""),
             ),
         )
         for name, other in site.items()
@@ -1643,13 +1713,14 @@ def checked(store) -> list[tuple[str, tuple[bool, str]]]:
         if name in site:
             fetched.append(
                 (
-                    f"015-7 the scripts and the policy of {name} (016-5, 016-6)",
+                    f"015-7 the scripts and the policy of {name} (016-5, 016-6, 018-5)",
                     script_rules(
                         site[name],
                         (SITE_FOLDER / script).read_text(),
                         script,
                         data,
                         LIBRARIES.get(name, []),
+                        POLICIES[name],
                     ),
                 )
             )
@@ -1709,18 +1780,23 @@ def checked(store) -> list[tuple[str, tuple[bool, str]]]:
             shown_fields_model(),
         ),
         (
-            "016-4 the library and the map are the files of page/vendor.csv",
+            "016-4 the library, the map and the font are the files of page/vendor.csv",
             vendor_files(read_csv(VENDOR_PATH)),
         ),
         ("016-4 the map file is at most 90 MB", map_size()),
         (
-            "016-8 the start page names the source of the map, the notice its licence",
+            "016-8 the report names the source of the map, the notice its licence",
             map_sources_named(
                 site[DASHBOARD_PATH.name],
                 (SITE_FOLDER / NOTICE).read_text(),
                 (SITE_FOLDER / LICENCE_TEXT).read_text(),
             ),
         ),
+        (
+            "018-6 the start page links the legal notice and the privacy notice",
+            links_there(site[STORY_PATH.name], STORY_LINKS),
+        ),
+        *story_results(STORY_PATH.read_text(), store),
         ("9 no e-mail address or telephone number", no_contact_details(paths)),
         ("9 no key for the API", no_api_keys(paths)),
         (

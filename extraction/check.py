@@ -58,7 +58,7 @@ API_KEY = re.compile(r"sk-ant-[\w-]{20,}")
 # Reserved for examples, so they reach nobody. The tests and .env.example use them.
 EXAMPLE_EMAIL_DOMAIN = "@example.com"
 FICTIONAL_PHONE = re.compile(r"555-01\d\d")
-# The map of the start page (spec 016). Its tiles are compressed, so a search
+# The map of the report (spec 016). Its tiles are compressed, so a search
 # of its bytes finds nothing that it holds and, by chance, things that it does
 # not hold: four "addresses" of seven letters. page.check searches the texts
 # in its tiles instead (page/maptiles.py)

@@ -1,6 +1,6 @@
 # 016 Detailed map
 
-Status: approved by Q on 2026-12-15, with its eight decisions and the plan, and with the changes A to C of the same day ("Open questions")
+Status: done on 2026-12-15 (pull request 13 of `ai-money-wire`), criterion 12 met for a range request as a browser sends it; Q's look on his phone not done: on 2026-12-15 he said that the view on the iPhone does not interest him. The published map file answers a range request without `Accept-Encoding` or with `identity`, as a browser asks, with 206, uncompressed and with the bytes of the file; asked with `gzip`, GitHub compresses it, and the range is one of the compressed file. The map loads on the published page in Chromium, and Q looked at it in Opera. Safari and Firefox not checked. Details in `docs/map.md`, "After the merge". Approved by Q on 2026-12-15, with its eight decisions and the plan, and with the changes A to C of the same day ("Open questions")
 
 ## Goal
 

@@ -1,6 +1,99 @@
 # Design of the page
 
-The design of the page, newest first: the detailed map of package 016, the report of 2026-12-14, then the results of package 013.
+The design of the page, newest first: the story page of package 018, the detailed map of package 016, the report of 2026-12-14, then the results of package 013.
+
+## The story page of package 018
+
+Since package 018 the start page tells in six chapters and a free part who pays for the AI boom: 1 How big?, 2 Who gets it? (investments and orders), 3 Who is new?, 4 Who pays?, 5 Who funds them?, 6 Who depends on them?, and Explore. Every company is a tower of coloured blocks in an isometric city, one storey is 20 billion dollars, and the same towers walk from the city into each ranking. Q approved its look, motion, sentences and order on 2026-12-16 as a prototype made in a chat outside this repository, and asked that its code be taken over, not rebuilt. How it looks and moves: [`DESIGN.md`](../DESIGN.md). The spec, because it changes the policy, brings a font file into the site and adds a rule that stops a run: [`specs/018-story.md`](../specs/018-story.md). The report of 2026-12-14 is the page "All deals", `page/site/report.html`, unchanged; Explore links to it.
+
+### The parts
+
+| File | What it does |
+|---|---|
+| `page/story_data.py` | Builds the data of the page from the tables: the deals that count in the sums of the report, their groups, the rankings, the newcomers, the rounds of chapter 5, the orders of chapter 6, the numbers inside the sentences, the companies with their seats, the layers and countries, and the land of the map in Explore |
+| `page/story.py` | Writes the page: its markup, its style with the font, its policy, and the data as one block of JSON |
+| `page/site/story.js` | Draws the page on one canvas and writes the words around it, in the browser |
+| `page/check_story.py` | Counts every number of the data again from the tables, with code of its own; `python -m page.check` prints its lines as "018-8" |
+| `page/site/fonts/` | Inter, the Latin letters of version 21 of Google Fonts, with its licence (SIL Open Font License 1.1) |
+| `page/geo/countries.json` | The countries of Natural Earth at 1:110 million, as `countries-110m.json` of world-atlas 2.0.2, with its licence: the land of the map in Explore |
+| `tests/story/` | The tests of the drawing and the script in Node, on data that do not change |
+
+### The rules of the groups
+
+A deal counts when it counts in the sums of the report: it is final, names who pays whom, and states dollars. Each stands in one group:
+
+- **Investments**: equity, compute equity, debt, project finance, JV. Cash for the company.
+- **Orders**: cloud services, capacity, capacity lease, chip purchase, hardware, other.
+- **Not ranked**: a guarantee (it brings no cash), a takeover or purchase (it pays the old owners), one exception by its id (Apollo buys equipment and leases it to SpaceX: no order to SpaceX and no cash for it), and since spec 018 a deal whose kind was not confirmed in its filing.
+
+A kind that has no group stops the build (`UnknownKind`). The daily run then ends as "broke off": it keeps the last good page, shows as failed on GitHub, and the schedule rests until a run is started by hand. The kind "build contract" has no group yet; two deals of a list have it, neither is final.
+
+- **New** means first seen here: the first deal of the company, in any role, lies in the last six calendar months; it is a cloud or data centre company; it got $1 bn or more from investments and orders. It does not mean young.
+- **The payer of a deal** is the first name its source gives. So there is no ranking of investors, and every round shows all its names.
+- **Chapter 5**: the two largest payers of orders, and up to three companies each that a round of theirs names and that get orders of $1 bn or more from them. A company stands once, beside the one that orders more from it, and neither of the two is shown as a backer of the other.
+- **Chapter 6** subtracts the orders of one or both of the two, nothing else. It is no forecast.
+
+### What changed on the way in
+
+The drawing, the motion, the sentences and the rules are the prototype's. What changed, as spec 018 says:
+
+- The data come from the store and are written by every run of the daily run; the prototype read them out of the finished page.
+- The rankings, the sums and the numbers inside the sentences come with the data, so that `page.check` can count them again; the script only draws and words them.
+- Chapter 5 could freeze the browser when it was reached from chapter 2, 4 or 6: the time stamp of a frame could lie before the click, the camera's progress became negative, and so did the scale, and the loop that draws the storeys of a tower never ended. The progress is now never below 0. On a first visit with reduced motion, the names of the layers on the ground could stay in the font of the device: the ground is drawn again once the font is there.
+- "Legal" beside "Sources" opens the links to the legal notice and the privacy notice and the line "Nothing here is investment advice." On narrow windows the word "Checked" before the time of the last run is left out, so that the top fits: below 700 pixels, and between 1181 and 1340 and between 1600 and 1699 pixels, where the prototype's top already touched the steps on some days.
+- Explore's card ends with the link "All deals" to the report.
+- A company that receives or pays less than half a million dollars no longer reads "receives $0" or "none": it reads "less than $1 m", and its partner pays "for all of it" or "the largest part". The prototype stopped with an error at these companies.
+- Days that the prototype did not know: no newcomer, a company without a floor in a ranking (in grey, without a place in the city, and "not placed on a layer yet" where its layer would stand), a deal without a confirmed kind, a round that names more payers than the sentence ("and others"), fewer than nine towers. None of them stops the page.
+- The script makes every element with `createElement` and `textContent`, and sets positions through `element.style`; the page has no `style` attribute, and its policy allows only its own script, its own style block and its own font. Its buttons belong to no form: `page.check` allows a button only on a page with a script and without any of the attributes that send a form.
+- The script was rewritten for a reader, as a step of its own: names in words with one meaning each, one statement per line, short functions with names, and comments that say why, also where the order of two lines matters. It grew from 476 to 3,778 lines, most of them comments. What it draws, writes and does stayed the same ("How it was checked").
+
+### How it was checked
+
+- For the tables of 2026-12-16, 18:04 UTC, all fifteen keys of the data equal the prototype's `data.json`, and the rankings, sums and numbers of the sentences equal what the prototype's script computes.
+- In Chromium, the same visit of 52 actions and 83 pictures, with the same artificial clock, on the prototype (with the one correction) and on the page: at 1440 by 900, 1200 by 800 and 390 by 844, and at 1440 by 900 with reduced motion, every picture of the canvas is the same pixel for pixel, at rest and on the way between the chapters. The visible text differs only at the top ("Legal", the word "Checked") and in the card of Explore ("All deals"). One run at 1200 by 800 showed a few hundred pixels of the edges of letters that three repeats did not show. No error, no violation of the policy, no request to another address.
+- The script as it is now against the script as it was first committed in this package, before it was rewritten: on the same visit of 83 pictures at the four sizes, every picture and every text of the page are the same. On twelve walks through the page of 2,251 and 2,594 steps, at 1440 by 900 and 390 by 844, the canvas, the text of the page, the focus and the state of the script are the same at every step.
+- The tests in `tests/story/` draw every chapter at four sizes on a stand-in for the canvas and walk through the page, on data that do not change. 57 small breaks of the script, made on purpose, each make a test fail with a message that names what broke. Both tests take about 35 seconds.
+- `page/check_story.py` counts every key of the data again; its tests change single values, one at a time, and see the right line fail.
+- `tests/test_story_data.py`, `tests/test_check_story.py`, `tests/test_story.py`, `tests/test_daily.py` and the tests in `tests/story/`.
+
+### Screenshots
+
+The prototype on the left, the page on the right:
+
+![Chapter 1](design/018-01-how-big.jpg)
+
+![Chapter 2, a tower opened](design/018-02b-investments-open.jpg)
+
+![Chapter 4](design/018-04-pays.jpg)
+
+![Chapter 5](design/018-05-funds.jpg)
+
+![Chapter 6, without OpenAI](design/018-06b-without-openai.jpg)
+
+![Explore, the city](design/018-07-explore-city.jpg)
+
+![Explore, the world](design/018-07b-explore-world.jpg)
+
+![The window "Legal"](design/018-09-legal.jpg)
+
+On a phone:
+
+![Chapter 1 on a phone](design/018-phone-01-how-big.jpg)
+
+![Chapter 5 on a phone](design/018-phone-05-funds.jpg)
+
+### Open
+
+- After the merge, Q starts one run of the daily run by hand (spec 018, criterion 10).
+- Safari and Firefox are not checked.
+- Things the prototype does too, which change the picture if they are corrected, so Q decides each:
+  - A sentence in Explore, and the line of a co-buyer in chapter 6, ends in two full stops after a name such as "Inc.". With other data, a sentence of chapters 2, 3 and 5 can too.
+  - Chapter 1 says "1 final deals add up to" if there is only one deal.
+  - The card of Explore has a line for dollars that are agreed but not final ("Another $100 bn is agreed but not final, so it is not in the tower."), and it never shows: the script uses the same key for those dollars and for how far a tower stands apart, and sets it to 0.
+  - From chapter 4 to chapter 5 the words show at once while the blocks fly; from other chapters they fade in after the towers.
+- The kind "build contract" has no group. A final deal of that kind would stop the daily run until it gets one.
+- The word "Checked" is left out at more widths than on phones (above, "What changed on the way in"), also at 1200 pixels.
+- Two small breaks that a visitor would see pass the tests in `tests/story/`: the towers that give way to an opened tower drawn in another colour than grey, and the sentence of a ranking moved over the tall towers. Some checks rest on the fixed data of the tests (the seats in the city, the sentence of the city, how far a drag turns Explore); they must be chosen again when those data change.
 
 ## The detailed map of package 016
 
@@ -28,7 +121,7 @@ On 2026-12-14 Q set spec 015 aside for the design of the page: "Ignoriere die Sp
 
 These hold for every design, with or without a spec. They come from `CLAUDE.md` or protect privacy and security:
 
-- The page loads nothing from another server and sends nothing. Its Content Security Policy allows only the scripts of the site and its own style block, and connections only to the site's own address, for the parts of the map and the letters of its names (since package 016). The scripts are its own and the two of the map library in `page/site/vendor/`, which `page/vendor.csv` pins by their checksums with every file of the map. `python -m page.check` checks the policy, the scripts the page runs, the checksums and the words of its own script.
+- The page loads nothing from another server and sends nothing. Its Content Security Policy allows only the scripts of the site and its own style block. The report also connects to the site's own address, for the parts of the map and the letters of its names (since package 016); its scripts are its own and the two of the map library in `page/site/vendor/`. The start page also loads its font from the site (since package 018), and connects to nothing. `page/vendor.csv` pins every file from outside by its checksum: the library, the map and the font. `python -m page.check` checks the policies, the scripts the pages run, the checksums and the words of their own scripts.
 - No name or contact detail of a person, no secret, no full text of a filing.
 - Every deal links to its source: a filing at the SEC, or the list it was copied from.
 - Every number can be recomputed from the files in `data/`, and a test does it.

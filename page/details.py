@@ -2,8 +2,8 @@
 as HTML that stays hidden until the report opens it.
 
 They were first written for the start screen of spec 015, the explorer, whose
-page was removed on 2026-12-14, when the report of page/dashboard.py became
-the start page. The report shows them in a drawer.
+page was removed on 2026-12-14, when the report of page/dashboard.py took
+its place. The report shows them in a drawer.
 
 Every value from the data goes through html.escape.
 """
