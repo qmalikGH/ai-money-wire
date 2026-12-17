@@ -55,6 +55,7 @@ The drawing, the motion, the sentences and the rules are the prototype's. What c
 - The tests in `tests/story/` draw every chapter at four sizes on a stand-in for the canvas and walk through the page, on data that do not change. 57 small breaks of the script, made on purpose, each make a test fail with a message that names what broke. Both tests take about 35 seconds.
 - `page/check_story.py` counts every key of the data again; its tests change single values, one at a time, and see the right line fail.
 - `tests/test_story_data.py`, `tests/test_check_story.py`, `tests/test_story.py`, `tests/test_daily.py` and the tests in `tests/story/`.
+- After the merge, the run of the daily run that Q started by hand on 2026-12-17 at 15:00 UTC ended as "nothing new", and the published start page was the story page: in Chromium its blocks fell and its counter counted up, with no error in the console (spec 018, criterion 10).
 
 ### Screenshots
 
@@ -84,7 +85,6 @@ On a phone:
 
 ### Open
 
-- After the merge, Q starts one run of the daily run by hand (spec 018, criterion 10).
 - Safari and Firefox are not checked.
 - Things the prototype does too, which change the picture if they are corrected, so Q decides each:
   - A sentence in Explore, and the line of a co-buyer in chapter 6, ends in two full stops after a name such as "Inc.". With other data, a sentence of chapters 2, 3 and 5 can too.
