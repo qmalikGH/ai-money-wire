@@ -196,6 +196,7 @@ class Parts:
     # The files that rebuild writes
     built: tuple[Path, ...] = (
         report.NUMBERS_PATH,
+        page_build.STORY_PATH,
         page_build.DASHBOARD_PATH,
         page_build.FILINGS_PATH,
         page_build.PRIVACY_PATH,
@@ -753,7 +754,7 @@ def summary(row: dict) -> str:
 
 
 def rebuild(store) -> None:
-    """Writes the numbers file and the three pages from the tables."""
+    """Writes the numbers file and the pages from the tables."""
     report.NUMBERS_PATH.write_text(report.build_report(store))
     for path, page in page_build.built_pages(store):
         path.write_text(page)

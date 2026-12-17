@@ -1,4 +1,6 @@
 path,source,version,licence,sha256
+fonts/OFL.txt,https://github.com/google/fonts/blob/b0928647ba26c8d55548aa19feb2f7aeba622d4a/ofl/inter/OFL.txt,google/fonts b092864,OFL-1.1,5b9321a4298cfeb6b34354164a1c3afc3db114569984c502b9b35d988fd58c57
+fonts/inter-latin.woff2,https://fonts.gstatic.com/s/inter/v21/UcC73FwrK3iLTeHuS_nVMrMxCp50SjIa1ZL7.woff2,"Inter v21 of Google Fonts, the Latin letters, fetched 2026-12-16",OFL-1.1,7607354f1c7c3affaa83d5efbc70b35528d5f4a9d2976f5537c21a5ffc9caa90
 map/NOTICE.txt,written for this site (spec 016),2026-12-15,MIT,9ae9c22d0e300c546e8a960d20d9d91a49b9dacb5ed1e24caa63f3b862f5b2a5
 map/ODbL-1.0.txt,https://github.com/spdx/license-list-data/blob/cc4fe1ac462bd3ad3c81a07234baf7d9541ee871/text/ODbL-1.0.txt,"ODbL 1.0, SPDX license list cc4fe1a",the text of the licence,77d2692c3d64efdd4db18dce2407699baf62930e2b50d6e5ed90b48acf16b7c1
 map/fonts/Noto Sans Medium/0-255.pbf,https://github.com/protomaps/basemaps-assets/blob/028c18f713baecad011301ff7a69acc39bcc2ae7/fonts/Noto%20Sans%20Medium/0-255.pbf,basemaps-assets 028c18f,OFL-1.1,ba2f0118dd024e3041b158e5f9eb49bc0a658019f53f458e9f5c0b8efcd79b91

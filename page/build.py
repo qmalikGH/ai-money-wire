@@ -6,7 +6,8 @@ Usage:
 Reads the filings, the answers, the fields of each row, the deals and the
 logs from the database (spec 014), and the measurements from the files of
 the packages: the labels of a person in fresh_sample/data (spec 007) and the
-measurement of the fields in fields/data (spec 009). Writes the report of
+measurement of the fields in fields/data (spec 009). Writes the start page of
+page/story.py into page/site/index.html (spec 018), the report of
 page/dashboard.py into page/site/report.html, and the page of all filings
 into page/site/filings.html. Writes the privacy notice of
 page/privacy.py into page/site/privacy.html, and the page "Earlier deals" of
@@ -53,6 +54,7 @@ from fresh_sample.files import LABELS_Q_PATH, ROW, SAMPLE_PATH
 from labelled_set.files import LABELS_CLAUDE_PATH, SET_PATH
 from page import overview as overview_part
 from page.dashboard import dashboard_page
+from page.details import Details
 from page.earlier import earlier_page
 from page.frame import (
     DEALS_RESULTS,
@@ -62,6 +64,7 @@ from page.frame import (
     FIELDS_RESULTS,
     FILINGS_PAGE,
     FILTER,
+    HOME_PAGE,
     METHOD,
     NAME,
     NUMBERS,
@@ -78,11 +81,14 @@ from page.frame import (
 )
 from page.map import build_map, company_names, deal_facts, earlier_facts
 from page.privacy import privacy_page
+from page.story import story_page
+from page.story_data import story_data
 from source_check.coverage import primary_document_address
 from source_check.crosscheck import index_page_address
 from source_check.report import percent
 
 FOLDER = Path(__file__).parent
+STORY_PATH = FOLDER / "site" / HOME_PAGE
 # The report that Q asked for on 2026-12-14
 DASHBOARD_PATH = FOLDER / "site" / REPORT_PAGE
 FILINGS_PATH = FOLDER / "site" / FILINGS_PAGE
@@ -1015,9 +1021,22 @@ def build_dashboard(store, **paths) -> str:
     )
 
 
+def build_story(store, **paths) -> str:
+    """The start page: who pays for the AI boom, in six chapters (spec 018).
+
+    It reads the deals, the names and the seats from the details of the
+    report, so both pages say the same of a deal.
+    """
+    data = page_data(store, **paths)
+    facts = data["facts"] + earlier_facts(store)
+    report = Details(store, facts, data["groups"], measured_of(data))
+    return story_page(story_data(store, report, {"run_time": data["run_time"]}))
+
+
 def built_pages(store) -> list[tuple[Path, str]]:
     """The pages, each with the file it is written to."""
     return [
+        (STORY_PATH, build_story(store)),
         (DASHBOARD_PATH, build_dashboard(store)),
         (FILINGS_PATH, build_page(store)),
         (PRIVACY_PATH, privacy_page()),

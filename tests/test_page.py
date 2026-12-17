@@ -310,6 +310,7 @@ def test_the_committed_page_is_what_the_build_writes():
     """
     pages = build.built_pages(COPY)
     assert [path.name for path, _ in pages] == [
+        "index.html",
         "report.html",
         "filings.html",
         "privacy.html",
@@ -591,7 +592,7 @@ def test_the_committed_page_passes_every_check(capsys, monkeypatch):
     lines = capsys.readouterr().out.splitlines()
     numbers = set("23456789") | {"007-8", "009-8", "009-11", "010-6", "011-8", "012-6"}
     numbers |= {"013-1", "013-2", "013-3", "015-1", "015-7", "015-13"}
-    numbers |= {"016-4", "016-8"}
+    numbers |= {"016-4", "016-8", "018-6", "018-8"}
     assert {line.split()[0] for line in lines} <= numbers
     assert {line.split()[0] for line in lines} >= numbers - {"009-11"}
     assert all(line.endswith("... ok") for line in lines)
@@ -1026,3 +1027,23 @@ def test_the_check_reads_the_model_of_the_fields_from_the_numbers_file():
         (None, "the rule of T13 has not decided yet"),
     )
     assert check.fields_model("Not measured yet.")[0] == ""
+
+
+def test_a_button_is_allowed_only_without_a_form_on_a_page_with_a_script():
+    """Spec 018: the buttons of the start page belong to no form. A page
+    without a script, or a button that could send a form, still fails."""
+    policy = '<meta http-equiv="Content-Security-Policy" content="x">'
+    script = f'<script src="{"story.js"}"></script>'
+    button = '<button id="src">Sources</button><button type="button">x</button>'
+    page = check.Page(policy + button + script)
+    assert check.nothing_fetched(page, "story.js")[0]
+    assert not check.nothing_fetched(check.Page(button))[0]
+    for sends in (
+        '<button type="submit">x</button>',
+        '<button formaction="x">x</button>',
+        '<button form="f">x</button>',
+    ):
+        ok, detail = check.nothing_fetched(
+            check.Page(policy + sends + script), "story.js"
+        )
+        assert not ok and "<button>" in detail, sends

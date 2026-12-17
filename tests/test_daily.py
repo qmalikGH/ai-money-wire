@@ -38,6 +38,7 @@ from deals.seats import SUBMISSIONS_ADDRESS
 from extraction.files import RUN_COLUMNS as ANSWER_RUN_COLUMNS
 from extraction.service import BatchService, Reply, ServiceFailed
 from fields.files import PAGE_RUN
+from page import story_data
 from source_check.filings import submission_address
 from source_check.sec_client import PROJECT_FOLDER, SecClient
 
@@ -622,6 +623,25 @@ def test_a_run_that_breaks_off_keeps_only_its_logs_and_the_kind_of_error(world):
     assert row["fetched"] == 3
     assert world.filings() == []
     assert [r["outcome"] for r in world.runs()] == ["broke off"]
+    assert world.run("schedule")["outcome"] == "resting"
+
+
+def test_a_kind_of_deal_without_a_group_keeps_the_last_good_page(world):
+    """Spec 018, criterion 3: no wrong sum is published, and the run is not silent."""
+    page = world.parts.built[0]
+    page.write_text("the last good page")
+
+    def build_with_an_unknown_kind():
+        page.write_text("half a page")
+        story_data.group_of("deal-1", "barter")
+
+    world.parts.rebuild = build_with_an_unknown_kind
+    row = world.run("schedule")
+
+    assert (row["outcome"], row["note"]) == ("broke off", "error: UnknownKind")
+    assert run.exit_code(row["outcome"]) == 1
+    assert page.read_text() == "the last good page"
+    assert world.filings() == []
     assert world.run("schedule")["outcome"] == "resting"
 
 
@@ -1333,8 +1353,9 @@ def test_after_a_refusal_in_the_run_no_seat_is_fetched(world):
     assert world.sec.requests == [SEAT_1]
 
 
-def test_a_failed_run_puts_back_the_seats_and_the_start_page():
+def test_a_failed_run_puts_back_the_seats_and_the_pages():
     assert "company_seats" in run.DATA_TABLES
     built = run.Parts.__dataclass_fields__["built"].default
+    assert run.page_build.STORY_PATH in built
     assert run.page_build.DASHBOARD_PATH in built
     assert run.page_build.FILINGS_PATH in built

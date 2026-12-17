@@ -26,5 +26,11 @@ jobs:
       - name: Test
         run: .venv/bin/pytest
 
+      # The drawing and the script of the start page (spec 018), on data that
+      # do not change. Node comes with GitHub's machine; nothing is installed,
+      # and nothing of these tests reaches the site
+      - name: Test the drawing of the start page
+        run: node tests/story/test_drawing.js && node tests/story/test_page.js
+
       - name: Lint
         run: .venv/bin/ruff check . && .venv/bin/ruff format --check .
