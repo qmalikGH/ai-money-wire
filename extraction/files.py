@@ -30,8 +30,8 @@ INSTRUCTIONS_PATH = FOLDER / "instructions.md"
 PRICES_PATH = FOLDER.parent / "source_check" / "data" / "prices.csv"
 
 # Spec 008: once a month has cost this many dollars, the daily run sends
-# nothing more to the model
-MONTHLY_BUDGET = 15
+# nothing more to the model. Spec 021 raised it from 15 to 20
+MONTHLY_BUDGET = 20
 MEASUREMENT_SET_NAME = "answers-measurement-set.csv"
 TRIAL_NAME = "answers-trial.csv"
 

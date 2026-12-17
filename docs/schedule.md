@@ -41,7 +41,7 @@ The column `outcome` of the table `daily_runs` holds one of these. A run that en
 | nothing new | Nothing to fetch and nothing to ask | Only the logs grow |
 | no filing day | Nothing new, and the newest filing day the run knows is more than five days before the day of the run (package 009) | The run on GitHub shows as failed, so that a person looks. The schedule does not rest: the next run works as usual. Without a fault the gap is at most four days, over a weekend with a holiday, and five when the index of a day comes late |
 | waiting | A batch had not ended after 120 minutes | Its note is committed. The next run reads its answers and sends no second batch |
-| stopped: budget | The month has cost 15 dollars or more | No day is collected and no batch is sent until the next month. A batch that an earlier run sent is still read. The run on GitHub shows as failed |
+| stopped: budget | The month has cost 20 dollars or more (15 until spec 021, 2026-12-17) | No day is collected and no batch is sent until the next month. A batch that an earlier run sent is still read. The run on GitHub shows as failed |
 | failed check | The tests or a check program failed on what the run wrote | The tables the run changed, the numbers file and the page are put back as they were. The logs are kept, and the note of every batch the run read. So the next run reads those answers again and pays nothing for them |
 | broke off | The program met an error it does not handle | The same as after a failed check. The log keeps the kind of error, not its text |
 | resting | The run before ended as "failed check" or "broke off", and the schedule started this one | It does nothing. A run started by hand works again |

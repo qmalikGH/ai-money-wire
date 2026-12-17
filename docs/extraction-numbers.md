@@ -117,7 +117,7 @@ Total: 1.02 dollars. Budget: 60 dollars (within the budget).
 
 ## Cost per month
 
-Every run of the run log, by the month it started in, and every check for names. At 15 dollars in a month the daily run sends nothing more to the model (spec 008).
+Every run of the run log, by the month it started in, and every check for names. At 20 dollars in a month the daily run sends nothing more to the model (spec 008).
 
 | Month | Runs | Answered | Failed | Answers, dollars | Checks for names | Checks, dollars | Total, dollars |
 |---|---|---|---|---|---|---|---|

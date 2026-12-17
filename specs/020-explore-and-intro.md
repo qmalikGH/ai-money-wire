@@ -1,6 +1,6 @@
 # 020 One look for the towers, a map to zoom, and an intro that explains
 
-Status: approved by Q on 2026-12-17 ("Ja, so umsetzen"), as Claude's answer to his six points
+Status: done on 2026-12-17 (pull request 17 of `ai-money-wire`). Approved by Q on 2026-12-17 ("Ja, so umsetzen"), as Claude's answer to his six points
 
 ## Goal
 
