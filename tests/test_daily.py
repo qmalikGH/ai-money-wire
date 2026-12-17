@@ -35,6 +35,7 @@ from database.store import FolderStore, StoreError
 from database.tables import TABLES, table, text_row
 from deals.files import SEC_LIST_ADDRESS
 from deals.seats import SUBMISSIONS_ADDRESS
+from extraction.files import MONTHLY_BUDGET
 from extraction.files import RUN_COLUMNS as ANSWER_RUN_COLUMNS
 from extraction.service import BatchService, Reply, ServiceFailed
 from fields.files import PAGE_RUN
@@ -414,7 +415,8 @@ def test_a_field_whose_quote_names_a_person_is_not_stored(world):
 
 def test_the_fields_count_in_the_budget_and_the_measurement_does_not(world):
     measured = dict.fromkeys(ANSWER_RUN_COLUMNS, 0)
-    measured.update(run="fields.answer-20261213T101500Z", filings="sets-test", cost=15)
+    measured.update(run="fields.answer-20261213T101500Z", filings="sets-test")
+    measured["cost"] = MONTHLY_BUDGET
     world.store.add("field_runs", [measured])
 
     assert world.run()["outcome"] == "published"
@@ -484,10 +486,11 @@ def test_the_wait_limit_counts_for_all_batches_of_a_run_together():
 # Criterion 8
 
 
-def spend_the_budget(world):
-    """Adds a run of the answer program that cost the whole budget of December."""
+def spend_the_budget(world, cost=MONTHLY_BUDGET):
+    """Adds a run of the answer program that cost the whole budget of December,
+    or the dollars given."""
     spent = dict.fromkeys(ANSWER_RUN_COLUMNS, 0)
-    spent.update(run="answer-20261203T101500Z", filings="2026-12-02", cost=15)
+    spent.update(run="answer-20261203T101500Z", filings="2026-12-02", cost=cost)
     world.store.add("answer_runs", [spent])
 
 
@@ -497,9 +500,20 @@ def test_at_the_budget_nothing_is_sent_to_the_model_or_to_the_sec(world):
     row = world.run("schedule")
 
     assert row["outcome"] == "stopped: budget"
-    assert "15.00 dollars" in row["note"]
+    assert f"{MONTHLY_BUDGET:.2f} dollars" in row["note"]
     assert world.sec.requests == []
     assert (world.batches.sent, world.names.asked) == ([], [])
+
+
+def test_a_month_that_has_cost_15_dollars_still_sends_its_batches(world):
+    """Q raised the budget from 15 to 20 dollars a month (spec 021)."""
+    assert MONTHLY_BUDGET == 20
+    spend_the_budget(world, 15)
+
+    row = world.run("schedule")
+
+    assert row["outcome"] != "stopped: budget"
+    assert world.batches.sent
 
 
 def test_at_the_budget_a_batch_that_waits_is_still_read(world):
