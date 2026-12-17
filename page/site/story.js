@@ -78,6 +78,10 @@ const data = JSON.parse(document.getElementById('story-data').textContent);
 const CITY = 1;
 const RANKING = 2;
 const EXPLORE = 'x';
+// Spec 019: the intro before chapter 1, and chapter 7, where the dollars come from and how they
+// were checked
+const INTRO = 0;
+const PROOF = 7;
 
 // ---------- the drawing: colours, surfaces and the plan of the city
 
@@ -1348,6 +1352,24 @@ function cameraFor(data, state, W, H, side) {
   const card = side ? CARD_ROOM : 0; // the room of the card of Explore, left of the map
   const free = W - card - (side ? 24 : 0); // the width beside it
   const zk = (u * 5) / data.most.vol; // in Explore the tallest tower is 5 u pixels tall
+  // The intro and chapter 7 draw on the ground of the city, without its slabs. Chapter 7 stands
+  // lower and on the right of a wide window, so that its words on the left have room
+  if (state.ch === INTRO || state.ch === PROOF) {
+    const proof = state.ch === PROOF;
+    return {
+      u,
+      m: 0,
+      f: 0,
+      ang: Math.PI / 4,
+      tilt: 0.5,
+      ox: W * (proof && !phone ? 0.74 : 0.5),
+      oy: H * (proof ? 0.84 : phone ? 0.7 : 0.64),
+      zk: (u * 5.4) / data.most.rec,
+      cx: CX,
+      cy: CY,
+      z: proof ? 1 : phone ? 0.62 : 0.74,
+    };
+  }
   if (state.ch === CITY) {
     return {
       u,
@@ -1878,6 +1900,8 @@ function drawChapter(paper, data, shot) {
     roundTags: [],
     hits: [],
   };
+  if (ch === INTRO) return drawIntro(scene);
+  if (ch === PROOF) return drawProof(scene);
   if (data.fly) drawBackTowers(scene);
   if (ch === RANKING && row.months.length) drawMonthLine(scene);
   if (f < 0.99 && ch === RANKING) drawTiles(scene);
@@ -1894,6 +1918,163 @@ function drawChapter(paper, data, shot) {
   paper.textAlign = 'left';
   return scene.hits;
 }
+// ---------- the intro and chapter 7 (spec 019)
+
+// The intro shows what the project does, on the ground of the city: the filings that the model has
+// read, one tile each, on a field; those that it marked as reporting a deal turn dark; then the
+// deals that count rise as flat tiles in the colour of the layer of whoever receives them, those
+// read from filings on the field, those of the two lists beside it. A tile is a deal, not its
+// dollars. FIELD: the side of the field, in units of the ground; LISTS: the part of the ground
+// beside it, from x0 to x1
+const FIELD = 12.4;
+const LISTS = { x0: 13.8, x1: 19.2 };
+// When each part begins and how long it takes, in milliseconds after the intro began
+const INTRO_TIMES = { tiles: 1200, mark: 1500, marked: 600, rise: 2400, lists: 2900, end: 4400 };
+// The share of the way of a part that begins at `from` and takes d milliseconds
+const partDone = (since, from, d) => Math.max(0, Math.min(1, (since - from) / d));
+// The deals that count, read from filings and taken from the lists, each with the colour of its
+// receiver's layer
+function introDeals(data) {
+  const ranked = data.list.filter((l) => l.g === 'inv' || l.g === 'ord');
+  const colour = (l) => DISTRICT[l.f]?.color || GREY;
+  const fromFilings = ranked.filter((l) => l.from === 'filing').map(colour);
+  const fromLists = ranked.filter((l) => l.from !== 'filing').map(colour);
+  return { fromFilings, fromLists };
+}
+// The tiles of the field that the model marked: as many as it marked, spread at fixed places that
+// look random. The first of them carry the deals read from filings
+function markedTiles(n, marked) {
+  const taken = [];
+  const used = new Set();
+  for (let j = 0; j < Math.min(n, marked); j++) {
+    let k = Math.floor(fixedRandom(j, 11) * n);
+    while (used.has(k)) k = (k + 1) % n;
+    used.add(k);
+    taken.push(k);
+  }
+  return taken;
+}
+function drawIntro(scene) {
+  const { paper, data, shot, tools } = scene;
+  const { toScreen, polygon, box } = tools;
+  const { u, fs } = shot;
+  const since = shot.t - (data.intro?.t0 ?? -1e9);
+  const proof = data.proof;
+  const columns = Math.max(1, Math.ceil(Math.sqrt(proof.read)));
+  const rows = Math.ceil(proof.read / columns);
+  const cell = FIELD / columns;
+  const marked = markedTiles(proof.read, proof.flagged);
+  const dark = partDone(since, INTRO_TIMES.mark, INTRO_TIMES.marked);
+  // a square on the ground, from x, y with the given side
+  const square = (x, y, side) => [
+    toScreen(x, y),
+    toScreen(x + side, y),
+    toScreen(x + side, y + side),
+    toScreen(x, y + side),
+  ];
+  // the filings: a tile each, row by row from the back
+  const grey = mix('#d7dae2', '#eceef3', dark);
+  for (let k = 0; k < proof.read; k++) {
+    const row = Math.floor(k / columns);
+    const shown = partDone(since, (row / rows) * INTRO_TIMES.tiles, 250);
+    if (!shown) continue;
+    const x = (k % columns) * cell;
+    const y = row * cell;
+    const side = cell * 0.78;
+    paper.globalAlpha = shown;
+    polygon(square(x, y, side), grey);
+  }
+  // the marked ones turn dark
+  paper.globalAlpha = 1;
+  for (const k of marked) {
+    if (!dark) break;
+    const x = (k % columns) * cell;
+    const y = Math.floor(k / columns) * cell;
+    const side = cell * 0.78;
+    polygon(square(x, y, side), mix(grey, INK, dark));
+  }
+  // the deals that count rise as flat tiles: those read from filings on their marked tiles, those of
+  // the lists beside the field
+  const { fromFilings, fromLists } = introDeals(data);
+  const flat = u * 0.12;
+  fromFilings.forEach((color, j) => {
+    const up = partDone(since, INTRO_TIMES.rise + j * 40, 400);
+    const k = marked[j];
+    if (!up || k === undefined) return;
+    const x = (k % columns) * cell - cell * 0.6;
+    const y = Math.floor(k / columns) * cell - cell * 0.6;
+    const side = cell * 2;
+    box(x, y, x + side, y + side, 0, flat * up, mix(color, '#ffffff', 0.18), color);
+  });
+  const width = LISTS.x1 - LISTS.x0;
+  const step = Math.min(1.1, 0.9 * Math.sqrt((width * FIELD) / Math.max(1, fromLists.length)));
+  const across = Math.max(1, Math.floor(width / step));
+  fromLists.forEach((color, j) => {
+    const up = partDone(since, INTRO_TIMES.lists + j * 20, 300);
+    if (!up) return;
+    const x = LISTS.x0 + (j % across) * step;
+    const y = Math.floor(j / across) * step;
+    const side = step * 0.72;
+    box(x, y, x + side, y + side, 0, flat * up, mix(color, '#ffffff', 0.18), color);
+  });
+  // under each part what it is, once it is there
+  setFont(paper, 600, fs);
+  paper.textAlign = 'center';
+  paper.textBaseline = 'alphabetic';
+  paper.lineJoin = 'round';
+  const [fx, fy] = toScreen(FIELD, FIELD);
+  const filings = `${proof.read.toLocaleString('en-US')} filings read`;
+  if (since > INTRO_TIMES.tiles) write(paper, filings, fx, fy + 26, INK);
+  // the front corner of the deals of the lists
+  const [lx, ly] = toScreen(LISTS.x0 + across * step, Math.ceil(fromLists.length / across) * step);
+  if (since > INTRO_TIMES.lists) write(paper, `${fromLists.length} deals of two lists`, lx, ly + 26, INK);
+  paper.textAlign = 'left';
+  return [];
+}
+// The intro still moves
+const introMoves = (now) => state.ch === INTRO && data.intro && now - data.intro.t0 < INTRO_TIMES.end;
+
+// Chapter 7: where the dollars come from, a tower for each source side by side, each as tall as
+// its dollars, with its number above it and its name below. The lists are grey, the filings read
+// here are ink. On a phone its words fill the screen, and the sentence says what the towers would
+// show, so they are left out. PROOF_STEP: how far apart they stand, in units of the ground
+const PROOF_STEP = 3.2;
+function drawProof(scene) {
+  const { paper, data, shot, tools } = scene;
+  const { toScreen, brick } = tools;
+  const { u, H, W } = shot;
+  if (W < PHONE) return [];
+  const by = data.said.from;
+  const parts = [
+    { name: data.sources[0].name, usd: by[data.sources[0].id], color: '#8d93a3' },
+    { name: data.sources[1].name, usd: by[data.sources[1].id], color: '#b9bcc8' },
+    { name: 'SEC filings read here', usd: by.filing, color: INK },
+  ];
+  const largest = Math.max(...parts.map((part) => part.usd), 1);
+  const zk = (H * (W < PHONE ? 0.24 : 0.46)) / largest;
+  const half = 0.9;
+  paper.textAlign = 'center';
+  paper.textBaseline = 'alphabetic';
+  paper.lineJoin = 'round';
+  parts.forEach((part, k) => {
+    const x = CX + (k - 1) * PROOF_STEP;
+    const y = CY - (k - 1) * PROOF_STEP;
+    const h = Math.max(2, part.usd * zk);
+    const top = mix(part.color, '#ffffff', 0.18);
+    const grid = h > 7 ? STOREY * zk : 0;
+    brick(x - half, y - half, x + half, y + half, 0, h, top, part.color, grid, STOREY * zk);
+    const [cx, base] = toScreen(x + half, y + half);
+    const roof = toScreen(x - half, y - half, h)[1];
+    setFont(paper, 700, W < PHONE ? 16 : 22);
+    write(paper, exact(part.usd), cx, roof - 12, INK);
+    setFont(paper, 600, W < PHONE ? 11 : 13);
+    const lines = nameLines(paper, part.name, u * 3.4);
+    lines.forEach((line, i) => write(paper, line, cx, base + 22 + i * 16, INK));
+  });
+  paper.textAlign = 'left';
+  return [];
+}
+
 // Chapter 4: the towers of the orders at the back, which give their blocks away. They go back and
 // grow to their dollars in 850 milliseconds
 function drawBackTowers(scene) {
@@ -2367,7 +2548,7 @@ const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
 // - cover, which paint() adds in a ranking: where the card of an opened tower or of a list stands
 //   on the canvas, [left, top, right, bottom] in pixels, or null
 const state = {
-  ch: CITY,
+  ch: INTRO,
   g: 'inv',
   view: 'city',
   turn: 0,
@@ -2389,12 +2570,13 @@ let cameraNow = null;
 let cameraMove = null; // the camera's move in a chapter: { from, t, d, ease }
 let groundKey = ''; // the camera and the opened group with which the ground was drawn
 let cardBeside = true; // the window is wider than CARD_BESIDE: the card of Explore stands beside the map
-let firstFrame = true; // the first frame starts the rain of chapter 1
+// the first frame starts the intro, or the rain of chapter 1; start() sets it again for the rain
+let firstFrame = true;
 // The ground has a canvas of its own: drawFrame() draws it again only when the camera or the opened
 // group has changed, or the font has come
 const groundCanvas = document.createElement('canvas');
 const groundPaper = groundCanvas.getContext('2d');
-const inStory = () => state.ch !== EXPLORE; // in chapters 1 to 6, not in Explore
+const inStory = () => state.ch !== EXPLORE; // in the intro and chapters 1 to 7, not in Explore
 // The loop of frames runs only while something moves (in Explore always: see approachTarget);
 // wake() asks for the next frame
 const wake = () => {
@@ -2429,7 +2611,7 @@ function writeHeader() {
   const run = data.run;
   const short = (date) => day(date).slice(0, -5); // without the year
   const at = short(run.at.slice(0, 10));
-  const checked = () => el('span', { class: 'word' }, 'Checked ');
+  const checked = () => el('span', { class: 'word' }, 'Last run ');
   let news = 'nothing new';
   if (run.new) news = `${run.new} new`;
   else if (run.last) news = 'nothing new since ' + short(run.last);
@@ -2805,6 +2987,7 @@ const PATH = [
   [RANKING, 'pay'], // Who pays?
   [RANKING, 'fund'], // Who funds them?
   [RANKING, 'dep'], // Who depends on them?
+  [PROOF, 'proof'], // How do we know?
   [EXPLORE, 'dep'], // Explore
 ];
 const NEXT = [
@@ -2814,12 +2997,15 @@ const NEXT = [
   'Who pays?',
   'Who funds them?',
   'Who depends on them?',
+  'How do we know?',
   'Explore',
 ];
 // The place of PATH that is shown
 function placeNow() {
+  if (state.ch === INTRO) return -1; // before the path: the arrow and Next lead to place 0
   if (state.ch === CITY) return 0;
-  if (state.ch === EXPLORE) return 7;
+  if (state.ch === PROOF) return 7;
+  if (state.ch === EXPLORE) return 8;
   return { inv: 1, ord: 2, new: 3, pay: 4, fund: 5, dep: 6 }[state.g];
 }
 // A company's name in bold, in the colour of its layer
@@ -2845,6 +3031,7 @@ const planInput = (was, jump) => ({
 // Goes to a place of PATH. The camera moves there in 1.35 seconds, from one ranking to another in 1
 // millisecond, so at once
 function goTo(place) {
+  if (state.ch === INTRO && place === 0) return start();
   const [ch, g] = PATH[place];
   const was = state.ch;
   if (place === placeNow() && state.sel === null && !state.list) return;
@@ -2882,9 +3069,33 @@ function goTo(place) {
       c.hop = 0;
       c.open = 0;
     }
-  } else {
+  } else if (ch !== PROOF) {
+    // chapter 7 draws no tower of a company: they wait where they are for the next chapter
     planChapter(data, state, t, planInput(was, calm));
   }
+  wake();
+}
+// Leaves the intro for chapter 1: its rain starts with the next frame, as on a first visit
+function start() {
+  if (state.ch !== INTRO) return;
+  state.ch = CITY;
+  state.g = 'inv';
+  firstFrame = true;
+  paint();
+  wake();
+}
+// The name at the top leads back to the intro, which plays again from its start
+function showIntro() {
+  if (state.ch === INTRO) return;
+  data.fly = null;
+  data.rain = null;
+  data.cut = [];
+  Object.assign(state, { ch: INTRO, g: 'inv', sel: null, hov: null, grp: null, list: null, turn: 0 });
+  startTowers(data);
+  for (const c of data.companies) c.tw = [];
+  data.intro = { t0: calm ? -1e9 : performance.now() };
+  cameraMove = null;
+  paint();
   wake();
 }
 // Chapter 6: one of the two largest payers is switched off or on again, and the towers sink or rise
@@ -3028,7 +3239,10 @@ function paint() {
   fill(under);
   $('shut').hidden = !(open && ch === RANKING);
   fit();
+  $('ways').hidden = ch !== PROOF;
   if (ch === EXPLORE) return card();
+  if (ch === INTRO) return writeIntro(say, under);
+  if (ch === PROOF) return writeProof(say, under);
   if (ch === CITY) return writeTotal(say, under);
   for (const button of document.querySelectorAll('[data-g]')) {
     const g = button.dataset.g; // 'inv' or 'ord'
@@ -3082,7 +3296,95 @@ function paintStage(open) {
     button.setAttribute('aria-current', on ? 'step' : 'false');
   }
   $('next').hidden = ch === EXPLORE;
-  if (ch !== EXPLORE) $('next').textContent = 'Next: ' + NEXT[placeNow()];
+  if (ch === INTRO) $('next').textContent = 'Start';
+  else if (ch !== EXPLORE) $('next').textContent = 'Next: ' + NEXT[placeNow()];
+}
+// The intro: the question, why this project is there, and what its picture shows
+function writeIntro(say, under) {
+  say.className = 'intro';
+  fill(say, 'Who pays for the AI boom?');
+  const proof = data.proof;
+  const { fromFilings, fromLists } = introDeals(data);
+  const swatch = (background) => el('i', { class: 'sw', css: { background } });
+  const span = proof.first ? ` from ${day(proof.first).slice(0, -5)} to ${day(proof.last).slice(0, -5)}` : '';
+  fill(
+    under,
+    el(
+      'p',
+      null,
+      'Billions are promised every month. Who promised them to whom is spread over thousands of ' +
+        'company filings. This project reads them every filing day and shows it.',
+    ),
+    el(
+      'div',
+      { class: 'key' },
+      swatch('#d7dae2'),
+      `${proof.read.toLocaleString('en-US')} filings read${span}`,
+      swatch(INK),
+      `${proof.flagged} of them report a deal`,
+      swatch('#2b66ff'),
+      `${data.deals} deals count: ${fromFilings.length} read from filings, ` +
+        `${fromLists.length} from two public lists`,
+    ),
+  );
+}
+// How long ago the last run started, in words: "3 hours ago"
+function agoText(at) {
+  const hours = Math.round((Date.now() - Date.parse(at.replace(' ', 'T') + ':00Z')) / 36e5);
+  if (!(hours >= 1)) return 'less than an hour ago';
+  if (hours < 48) return hours === 1 ? 'an hour ago' : `${hours} hours ago`;
+  return `${Math.round(hours / 24)} days ago`;
+}
+// Chapter 7: where the dollars come from, how the filings are read and checked, the last run, and
+// the two lists with their licence
+function writeProof(say, under) {
+  say.className = 'mid';
+  const by = data.said.from;
+  const lists = data.total - by.filing;
+  fill(say, `Two public lists bring ${exact(lists)}, the filings read here ${exact(by.filing)}.`);
+  const proof = data.proof;
+  const run = data.run;
+  const short = (date) => day(date).slice(0, -5); // without the year
+  const span = proof.first ? ` from ${short(proof.first)} to ${short(proof.last)}` : '';
+  const licence = () => sourceLink(data.licence.url, data.licence.name);
+  const credits = data.sources.flatMap((source, i) => [
+    i ? ' and ' : '',
+    sourceLink(source.url, source.name),
+    ` (${source.by})`,
+  ]);
+  fill(
+    under,
+    el(
+      'p',
+      null,
+      `A language model reads every new filing at the SEC: ${proof.read.toLocaleString('en-US')}${span}. ` +
+        `It marked ${proof.flagged} as reporting a deal and quotes each one, and a program finds every ` +
+        'quote word for word in its filing.',
+    ),
+    el(
+      'p',
+      null,
+      `A person labelled ${proof.person.rows} of them without seeing the model's answer: the same as the ` +
+        `model for ${proof.person.first} at first, and for ${proof.person.final} after a second look at ` +
+        `the quote. Of ${proof.lists.checked} deals of the two lists that have a filing, ` +
+        `${proof.lists.agree} agree with it.`,
+    ),
+    el(
+      'p',
+      null,
+      `Last run: ${day(run.at.slice(0, 10))}, ${run.at.slice(11)} UTC, ${agoText(run.at)}. `,
+      `${run.read} filings read that day, ${run.new} new deals. `,
+      el('button', { id: 'newest-open', type: 'button' }, 'Newest deals'),
+    ),
+    el(
+      'p',
+      { class: 'credits' },
+      ...credits,
+      ', both ',
+      licence(),
+      '. Investors can pay for orders with money they put in, so a dollar can count twice.',
+    ),
+  );
 }
 // Chapter 1: the total, which moveChapter() counts up while the blocks fall, and what it is
 function writeTotal(say, under) {
@@ -3367,14 +3669,15 @@ document.addEventListener('click', (e) => {
     document.querySelector(`[data-pick="${i}"]`).focus({ preventScroll: true });
     return;
   }
-  // the three dialogs open with their buttons, and close with "Close" or a click beside them, on
-  // their backdrop
-  if (clicked('#src')) $('sources').showModal();
+  // the name leads to the intro, the last run to chapter 7; the two dialogs open with their
+  // buttons, and close with "Close" or a click beside them, on their backdrop
+  if (clicked('#home')) showIntro();
+  else if (clicked('#asof')) goTo(PATH.findIndex(([ch]) => ch === PROOF));
   else if (clicked('#law')) $('legal').showModal();
-  else if (clicked('#asof')) $('news').showModal();
+  else if (clicked('#newest-open')) $('news').showModal();
   else {
     const closes = (id) => e.target === $(id) || ($(id).open && clicked('.done'));
-    const dialog = ['sources', 'news', 'legal'].find(closes);
+    const dialog = ['news', 'legal'].find(closes);
     if (dialog) $(dialog).close();
   }
 });
@@ -3389,7 +3692,7 @@ for (const [type, on] of [['focusin', 1], ['focusout', 0], ['pointerover', 1], [
 // The keys: Escape closes an opened tower or list, the arrows go from place to place. Not while a
 // dialog is open, in the list of companies, or with a key such as Ctrl
 document.addEventListener('keydown', (e) => {
-  if (e.defaultPrevented || $('sources').open || $('news').open || $('legal').open) return;
+  if (e.defaultPrevented || $('news').open || $('legal').open) return;
   if (e.target.matches('select,input') || e.altKey || e.ctrlKey || e.metaKey) return;
   if (e.key === 'Escape' && inStory() && (state.sel !== null || state.list)) {
     if (state.sel !== null) {
@@ -3407,39 +3710,6 @@ document.addEventListener('keydown', (e) => {
     goTo(place);
   }
 });
-// The dialog of the sources: where the dollars come from, the two lists with their licence, and
-// what that means
-function writeSources() {
-  const by = data.said.from;
-  const percent = (v) => (data.total ? Math.round((v / data.total) * 100) : 0);
-  const licence = () => sourceLink(data.licence.url, data.licence.name);
-  const list = data.sources.map((source) =>
-    el(
-      'li',
-      null,
-      sourceLink(source.url, source.name),
-      el('span', null, source.by + ', ', licence(), `, ${exact(Math.round(by[source.id]))}`),
-    ),
-  );
-  const lists = percent(data.total - by.filing);
-  const filings = percent(by.filing);
-  fill(
-    $('from'),
-    el(
-      'p',
-      null,
-      `${lists}% of the dollars come from two public lists, ${filings}% from filings to the U.S. SEC.`,
-    ),
-    el('ul', null, list),
-    el(
-      'p',
-      null,
-      'The lists were grouped and added up here. ' +
-        'Investors can pay for orders with money they put in, so a dollar can count twice.',
-    ),
-  );
-}
-writeSources();
 
 // ---------- the loop of frames
 
@@ -3488,7 +3758,8 @@ function frame(now) {
   const target = cameraFor(data, state, W, H, cardBeside);
   if (firstFrame) {
     firstFrame = false;
-    beginPage(now, target);
+    if (state.ch === INTRO) data.intro = { t0: calm ? -1e9 : now };
+    else beginPage(now, target);
   }
   const { camera, moving } = inStory() ? followCameraMove(now, target) : approachTarget(dt, target);
   let busy = moving;
@@ -3574,7 +3845,7 @@ function endRain(now) {
 // towers that float and stand apart, and the counter of chapter 1. u: the camera's unit. True while
 // something moves
 function moveChapter(now, dt, u) {
-  let busy = runTimetables(data, now);
+  let busy = runTimetables(data, now) || introMoves(now);
   if (data.fly) {
     updateFlight(data, now, planInput(RANKING));
     busy = true; // also in the frame in which it ends: then the names come

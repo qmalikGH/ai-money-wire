@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from page import story
+from page.frame import REPOSITORY
 
 SITE = Path(story.__file__).parent / "site"
 # A name that would end the block of data, start a script or open a comment
@@ -148,10 +149,13 @@ def test_the_page_has_no_tag_that_loads_or_sends_something(page):
 
 def test_the_page_leads_to_the_report_and_to_both_notices(page, script):
     # The notices stand under "Legal"; Explore links to the report, and the
-    # script writes that link
+    # script writes that link. Chapter 7 links the method and the code in the
+    # repository, from the markup (spec 019)
     links = [a["href"] for a in page.named("a")]
-    assert {"legal.html", "privacy.html"} <= set(links)
-    assert all(re.fullmatch(r"[a-z]+\.html", href) for href in links)
+    assert {"legal.html", "privacy.html", "report.html"} <= set(links)
+    local = [href for href in links if not href.startswith(REPOSITORY)]
+    assert all(re.fullmatch(r"[a-z]+\.html", href) for href in local)
+    assert len(local) < len(links)
     assert "legal" in page.ids()
     assert "report.html" in script
 
@@ -169,12 +173,14 @@ def test_the_title_names_the_site_and_its_question(html):
     ]
 
 
-def test_legal_stands_beside_sources_and_opens_both_notices(html):
+def test_legal_stands_beside_the_last_run_and_opens_both_notices(html):
     # That a click on "Legal" opens it, and that the keys of the chapters rest
     # while it is open, is tested in tests/story/test_page.js
     header = re.search(r"<header>(.*?)</header>", html, re.DOTALL).group(1)
     buttons = re.findall(r'<button id="(\w+)"[^>]*>([^<]*)</button>', header)
-    assert buttons == [("asof", ""), ("src", "Sources"), ("law", "Legal")]
+    # Since spec 019 the name leads to the intro, and the sources stand in
+    # chapter 7, to which the last run leads
+    assert buttons == [("home", "AI Money Wire"), ("asof", ""), ("law", "Legal")]
     dialog = re.search(r'<dialog id="legal"[^>]*>(.*?)</dialog>', html, re.DOTALL)
     assert re.findall(r'<a href="([^"]+)">([^<]+)</a>', dialog.group(1)) == [
         ("legal.html", "Legal notice"),

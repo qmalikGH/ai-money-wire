@@ -161,11 +161,18 @@ def report_of(deals, floors, seats, fields) -> tuple[Tables, Details]:
     return store, Details(store, filings + earlier_facts(store), groups, {})
 
 
+# The measurements that the intro and chapter 7 name, as page.build gives them
+MEASURED = {
+    "person": {"rows": 19, "first": 4, "final": 17},
+    "lists": {"agree": 11, "checked": 15},
+}
+
+
 def story(*deals, floors=None, seats=None, fields=(), read=READ) -> dict:
     """The data of the start page for these deals. A floor or a seat that is
     None is not known."""
     store, report = report_of(deals, floors or {}, seats or {}, list(fields))
-    data = data_of(store, report, read)
+    data = data_of(store, report, read, MEASURED)
     complete(data)
     return data
 
@@ -921,7 +928,7 @@ def report() -> Details:
 @pytest.fixture(scope="module")
 def data(report) -> dict:
     run_time = build.last_run(COPY.rows("answer_runs"))
-    return data_of(COPY, report, {"run_time": run_time})
+    return data_of(COPY, report, {"run_time": run_time}, MEASURED)
 
 
 def test_the_data_of_the_copy_are_complete(data):
@@ -946,6 +953,7 @@ def test_the_data_of_the_copy_are_complete(data):
         "sum",
         "labs",
         "said",
+        "proof",
         "licence",
     }
 
@@ -1049,3 +1057,16 @@ def test_the_news_and_the_run_of_the_copy_come_from_the_tables(data):
     assert days[0] == max(row["first_day"] for row in COPY.rows("deals"))
     assert data["run"]["at"][:10] >= data["asof"] >= days[0]
     assert data["licence"]["url"].startswith("https://creativecommons.org/")
+
+
+def test_the_proof_counts_the_filings_read_and_marked(data):
+    """Chapter 7 and the intro: the filings that the model has read, on which
+    filing days, and those it marked as reporting a deal (spec 019)."""
+    answers = COPY.rows("answers")
+    proof = data["proof"]
+    assert proof["read"] == len(answers)
+    assert proof["flagged"] == sum(
+        row["label"] in ("yes", "borderline") for row in answers
+    )
+    assert proof["first"] <= proof["last"]
+    assert proof["person"] == MEASURED["person"] and proof["lists"] == MEASURED["lists"]

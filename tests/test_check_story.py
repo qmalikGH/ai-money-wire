@@ -134,6 +134,11 @@ def tables_of_the_world() -> dict[str, list[dict]]:
         "fields": fields,
         "deals": deals,
         "deal_filings": deal_filings,
+        "answers": [
+            {"accession": ACCESSIONS["1"], "label": "yes"},
+            {"accession": ACCESSIONS["5"], "label": "borderline"},
+            {"accession": ACCESSIONS["7"], "label": "no"},
+        ],
         "answer_runs": [
             {"run": "answer-20261215T035940Z", "filings": "2026-12-14"},
             {"run": "answer-20261216T181354Z", "filings": "2026-12-15"},
@@ -460,6 +465,9 @@ def page_of_the_world() -> dict:
             "world": {"country": "United States", "share": 65, "seats": 8},
             "from": {"ledger": 180, "tracker": 50, "filing": 4.7},
         },
+        "proof": {"read": 3, "flagged": 2, "first": "2026-12-01", "last": "2026-12-15"}
+        | {"person": {"rows": 19, "first": 4, "final": 17}}
+        | {"lists": {"agree": 11, "checked": 15}},
         "licence": dict(check_story.LICENCE),
     }
 
@@ -497,7 +505,7 @@ def test_every_line_is_ok_for_a_page_that_says_what_the_tables_say(store):
 
     assert [(name, detail) for name, (ok, detail) in results if not ok] == []
     assert len(results) == len(check_story.LINES)
-    assert all(name.startswith("018-8 ") for name, _ in results)
+    assert all(name.startswith(("018-8 ", "019-9 ")) for name, _ in results)
 
 
 # One value changed: the one line that fails, and what it has to say

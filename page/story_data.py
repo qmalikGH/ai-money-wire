@@ -1003,9 +1003,29 @@ def land_data(companies: list[dict]) -> dict[str, list[list[int]]]:
 # All of it
 
 
-def story_data(store, report: Details, read: dict) -> dict:
+def proof_data(store, measured: dict) -> dict:
+    """What the intro and chapter 7 say of the reading of the filings (spec
+    019): how many filings the model read and on which filing days, how many it
+    marked as reporting a deal, and the two measurements that the start page
+    names. "measured" holds them as page.build counts them: "person" (rows,
+    first, final) and "lists" (agree, checked)."""
+    answers = store.rows("answers")
+    days = {row["accession"]: row["day"] for row in store.rows("filings")}
+    read = [days[row["accession"]] for row in answers if row["accession"] in days]
+    flagged = [row for row in answers if row["label"] in ("yes", "borderline")]
+    return {
+        "read": len(answers),
+        "flagged": len(flagged),
+        "first": min(read, default=""),
+        "last": max(read, default=""),
+        **measured,
+    }
+
+
+def story_data(store, report: Details, read: dict, measured: dict) -> dict:
     """Everything the start page shows. "read" holds under "run_time" when the
-    filings were last read, such as "2026-12-16 18:13 UTC"."""
+    filings were last read, such as "2026-12-16 18:13 UTC". "measured": see
+    proof_data()."""
     story = Story(report, deals_of(store, report), read["run_time"][:7])
     companies = story.company_rows()
     off_rank = [deal for deal in story.deals if deal.group not in RANKED]
@@ -1036,5 +1056,6 @@ def story_data(store, report: Details, read: dict) -> dict:
         },
         "labs": [report.names[lab] for lab in story.labs],
         "said": story.said(),
+        "proof": proof_data(store, measured),
         "licence": {"name": LICENCE, "url": LICENCE_ADDRESS},
     }

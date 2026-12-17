@@ -29,9 +29,11 @@ from page.details import style_hash
 from page.frame import (
     FILINGS_PAGE,
     LEGAL_PAGE,
+    METHOD,
     NAME,
     PRIVACY_PAGE,
     REPORT_PAGE,
+    REPOSITORY,
     link,
 )
 
@@ -50,7 +52,8 @@ STEPS = [
     (4, "4", "Who pays?"),
     (5, "5", "Who funds them?"),
     (6, "6", "Who depends on them?"),
-    (7, "", "Explore"),
+    (7, "7", "How do we know?"),
+    (8, "", "Explore"),
 ]
 # The three views of Explore
 VIEWS = [("city", "City"), ("world", "World"), ("usa", "USA")]
@@ -87,9 +90,10 @@ def top_part() -> list[str]:
     ]
     return [
         "<header>",
-        f"<b>{escape(NAME)}</b>",
-        '<button id="asof" aria-haspopup="dialog"></button>',
-        '<button id="src">Sources</button>',
+        # Spec 019: the name leads to the intro, the last run to chapter 7, where the
+        # sources stand
+        f'<button id="home">{escape(NAME)}</button>',
+        '<button id="asof"></button>',
         # New: the prototype had no way to the two notices
         '<button id="law">Legal</button>',
         "</header>",
@@ -114,6 +118,14 @@ def chapter_part() -> list[str]:
         ),
         '<h1 id="say" aria-live="polite"></h1>',
         '<div id="under"></div>',
+        # Chapter 7 shows these ways on (spec 019). They stand here, because the
+        # script may hold no address
+        (
+            '<p id="ways" hidden>'
+            f"{link(METHOD, 'How the filings are read')} "
+            f"{link(REPOSITORY, 'The code')} "
+            f"{link(REPORT_PAGE, 'All deals')}</p>"
+        ),
         "</section>",
     ]
 
@@ -142,13 +154,9 @@ def ranking_part() -> list[str]:
 
 
 def dialogs_part() -> list[str]:
-    """The sources, the newest deals, and the two notices."""
+    """The newest deals, and the two notices. The sources stand in chapter 7
+    since spec 019."""
     return [
-        '<dialog id="sources" aria-label="Sources">',
-        "<h2>Sources</h2>",
-        '<div id="from"></div>',
-        '<button class="done">Close</button>',
-        "</dialog>",
         '<dialog id="news" aria-label="Newest deals">',
         "<h2>Newest deals</h2>",
         (
@@ -237,7 +245,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; 
 canvas.drag { cursor: grabbing; }
 canvas.hot { cursor: pointer; }
 header { position: absolute; left: clamp(16px, 3vw, 44px); right: clamp(16px, 3vw, 44px); top: 0; height: 72px; display: flex; align-items: center; gap: 14px; z-index: 3; white-space: nowrap; }
-header b { font-weight: 700; margin-right: auto; }
+header #home { font-weight: 700; margin-right: auto; font-size: 15px; text-decoration: none; color: var(--ink); }
 header .near2 { display: none; }
 header button { background: none; border: 0; padding: 8px 0; font-size: 13px; cursor: pointer; text-decoration: underline; text-decoration-color: #b9bcc8; text-underline-offset: 3px; }
 
@@ -285,6 +293,19 @@ h1.one strong { display: block; font-size: clamp(50px, min(8.4vw, 14vh), 128px);
   from { opacity: 0; transform: translateY(8px); }
 }
 #under p { margin: 10px 0 0; color: var(--mute); font-size: 17px; }
+
+/* The intro and chapter 7 (spec 019): the question large, then a few short lines; in chapter 7 the
+   lines keep to the left, where its three towers leave room */
+h1.intro { font-size: clamp(34px, min(5vw, 8vh), 72px); }
+.c0 .key, .c7 #under, #ways { pointer-events: auto; }
+.c0 .key { font-size: 15px; max-width: 34em; }
+.c7 #under, .c7 h1 { max-width: min(44em, 40vw); }
+.c7 #under p { font-size: 15px; }
+.c7 #under .credits { font-size: 13px; }
+.c7 #under button { background: none; border: 0; padding: 0; font: inherit; color: var(--ink); cursor: pointer; text-decoration: underline; text-decoration-color: #b9bcc8; text-underline-offset: 3px; }
+#ways { margin: 14px 0 0; display: flex; gap: 18px; font-size: 15px; }
+#ways[hidden] { display: none; }
+#ways a, #under a { color: var(--ink); text-decoration-color: #b9bcc8; text-underline-offset: 3px; }
 
 /* Chapter 2: investments or orders */
 #switch { display: none; position: absolute; top: 72px; left: 44px; z-index: 3; }
@@ -478,6 +499,9 @@ li .less { flex: none; font-size: inherit; line-height: inherit; }
 }
 
 /* "Legal" needs room in the header. So the word "Checked" before the last run is only for screen readers on a phone, and in two more ranges of width: with it the last run would touch the steps there, at 1200 pixels by 10 on a usual day and by 50 on a day with nothing new */
+@media (max-width: 699px) {
+  .c7 #under, .c7 h1 { max-width: none; }
+}
 @media (max-width: 699px), (min-width: 1181px) and (max-width: 1340px), (min-width: 1600px) and (max-width: 1699px) {
   header { gap: 10px; }
   header .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }

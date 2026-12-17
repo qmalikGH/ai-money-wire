@@ -34,7 +34,10 @@ from pathlib import Path
 from collector.files import read_rows
 from daily.files import BY_SCHEDULE, PASSED
 from database.store import StoreError, open_store
+from earlier.files import CHECKS_PATH as EARLIER_CHECKS
 from earlier.files import PAGE_STARTS
+from earlier.report import read_csv
+from earlier.report import t17 as earlier_t17
 from extraction.answer import READ_IN_PART
 from extraction.files import DATA_FOLDER as EXTRACTION_DATA_FOLDER
 from extraction.files import INSTRUCTIONS_PATH, MODELS, read_prices
@@ -1033,7 +1036,18 @@ def build_story(store, **paths) -> str:
     data = page_data(store, **paths)
     facts = data["facts"] + earlier_facts(store)
     report = Details(store, facts, data["groups"], measured_of(data))
-    return story_page(story_data(store, report, {"run_time": data["run_time"]}))
+    check = data["check"]
+    lists = earlier_t17(read_csv(EARLIER_CHECKS))
+    measured = {
+        "person": {
+            "rows": check["rows"],
+            "first": check["first_same_rows"],
+            "final": check["final_same_rows"],
+        },
+        "lists": {"agree": lists["agrees"], "checked": lists["with_filing"]},
+    }
+    read = {"run_time": data["run_time"]}
+    return story_page(story_data(store, report, read, measured))
 
 
 def built_pages(store) -> list[tuple[Path, str]]:

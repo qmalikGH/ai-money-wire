@@ -34,6 +34,7 @@ import json
 import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass
+from dataclasses import field as default
 from decimal import Decimal
 from itertools import pairwise
 from pathlib import Path
@@ -51,7 +52,7 @@ DATA_ID = "story-data"
 KEYS = {
     "": (
         "asof deals total floors countries abroad noseat companies links land list "
-        "new run news sources rank sum labs said licence"
+        "new run news sources rank sum labs said proof licence"
     ),
     "floors": "id name rec pay tp tr n",
     "countries": "id name rec pay tp tr n",
@@ -79,6 +80,9 @@ KEYS = {
     "said.city": "companies share",
     "said.world": "country share seats",
     "said.from": "ledger tracker filing",
+    "proof": "read flagged first last person lists",
+    "proof.person": "rows first final",
+    "proof.lists": "agree checked",
 }
 
 # The groups and their kinds of deal. Cash for the company is an investment, what
@@ -199,6 +203,9 @@ class Tables:
     daily_runs: list[dict]
     # When the filings were last read, as "2026-12-16 18:13"
     read_at: str
+    # The answers of the model to the filings, and the filing day of each filing
+    answers: list[dict] = default(default_factory=list)
+    filing_days: dict[str, str] = default(default_factory=dict)
 
     def group(self, *groups: str) -> list[dict]:
         return [deal for deal in self.final if deal["group"] in groups]
@@ -232,6 +239,8 @@ def read_tables(store) -> Tables:
             for row in store.rows("answer_runs")
             if FILING_DAY.fullmatch(row["filings"])
         ),
+        answers=store.rows("answers"),
+        filing_days={row["accession"]: row["day"] for row in store.rows("filings")},
     )
 
 
@@ -1327,6 +1336,46 @@ def news_match(data: dict, tables: Tables) -> tuple[bool, str]:
 # The check
 
 
+# The two measurements that the intro and chapter 7 name, as the programs of
+# packages 007 and 010 wrote them into their numbers files (spec 019)
+DOCS = Path(__file__).parent.parent / "docs"
+PERSON_NUMBERS = DOCS / "fresh-sample-numbers.md"
+PERSON_LINE = re.compile(
+    r"\| The same label as the model \| (\d+) of (\d+) \| (\d+) of \d+ \|"
+)
+LISTS_NUMBERS = DOCS / "earlier-numbers.md"
+LISTS_LINE = re.compile(r"\*\*(\d+) of the (\d+) deals with a filing agreed")
+
+
+def proof_matches(data: dict, tables: Tables) -> tuple[bool, str]:
+    """The filings that the model read, on which filing days, those it marked as
+    reporting a deal, and the measurements of a person and of the lists."""
+    proof = data["proof"]
+    days = [tables.filing_days[row["accession"]] for row in tables.answers]
+    flagged = sum(row["label"] in ("yes", "borderline") for row in tables.answers)
+    first, rows, final = map(
+        int, PERSON_LINE.search(PERSON_NUMBERS.read_text()).groups()
+    )
+    agree, checked = map(int, LISTS_LINE.search(LISTS_NUMBERS.read_text()).groups())
+    problems = [
+        *compare("proof.read", proof["read"], len(tables.answers)),
+        *compare("proof.flagged", proof["flagged"], flagged),
+        *compare("proof.first", proof["first"], min(days, default="")),
+        *compare("proof.last", proof["last"], max(days, default="")),
+        *compare(
+            "proof.person",
+            proof["person"],
+            {"rows": rows, "first": first, "final": final},
+        ),
+        *compare("proof.lists", proof["lists"], {"agree": agree, "checked": checked}),
+    ]
+    return line(
+        problems,
+        f"{len(tables.answers)} filings read, {flagged} marked; a person agreed on "
+        f"{final} of {rows}, the lists on {agree} of {checked}",
+    )
+
+
 def keys_match(data: dict, _: Tables) -> tuple[bool, str]:
     """The block, its parts and each kind of row have the keys of KEYS, no other."""
     problems = []
@@ -1373,6 +1422,7 @@ LINES = (
     ("018-8 the sources and their shares", sources_match),
     ("018-8 the last run", run_matches),
     ("018-8 the newest deals", news_match),
+    ("019-9 the filings read and how they were checked", proof_matches),
 )
 # What a value raises that is missing, or of another type than the page needs
 BROKEN = (LookupError, TypeError, ValueError, ArithmeticError, AttributeError)
