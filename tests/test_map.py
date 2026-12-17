@@ -167,7 +167,7 @@ def test_the_map_is_the_first_page_and_shows_the_companies_at_their_seats(
     html,
 ):
     assert dashboard.PAGES[0][0] == "map"
-    assert '<a class="brand" href="#map">' in html
+    assert '<a class="brand" href="index.html">' in html
     block = re.search(r'id="dashboard-data">(.*?)</script>', html, re.DOTALL)
     companies = json.loads(block.group(1))["companies"]
     on_map = [company for company in companies if company["lon"] is not None]

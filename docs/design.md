@@ -1,10 +1,60 @@
 # Design of the page
 
-The design of the page, newest first: the story page of package 018, the detailed map of package 016, the report of 2026-12-14, then the results of package 013.
+The design of the page, newest first: the intro, the proof and the review of package 019, the story page of package 018, the detailed map of package 016, the report of 2026-12-14, then the results of package 013.
+
+## The intro, the proof and the review of package 019
+
+On 2026-12-17 Q asked for an assessment of the whole project. Seven reviewers, each from another field, looked at the published page, the code and the data, and Claude checked the weightiest of their findings again. Q then approved package 019 ([`specs/019-intro-and-proof.md`](../specs/019-intro-and-proof.md)): the numbers follow stricter rules, Explore is calm, the towers are plain, and the page says at its start what the project is and at its end how the numbers were made.
+
+### What changed
+
+- **The total counts investments and orders only.** The big number of chapter 1, the deals before it, what each company receives and pays, the links and towers of Explore and the shares of the sources leave out what is not ranked. It fell from $2.29 trillion in 83 deals to $1.61 trillion in 70 deals. Explore no longer counts Nvidia's guarantee as money that OpenAI receives.
+- **A backlog is not a deal.** A row of the ledger whose `value_basis` is `total_backlog`, `order_intake` or `program_envelope` adds up all the orders a company has. It stands under "not ranked" as "a backlog". SB Energy's $439 bn is one, so Oracle now leads the orders.
+- **Corrections of stored fields.** `page/corrections.csv` names a filing, a field, the value the pages show and why; `page/corrections.py` applies it wherever the pages and their checks read the table `fields`, which stays as the model wrote it. The first one: the $42 bn of Oracle's filing 0001193125-26-495937 were "signed with Google, Meta and several other customers", so who pays is "not stated". By the rule that a deal counts when it names who pays whom, it counts in no sum, Oracle's included.
+- **The last run** at the top names the filings read and the new deals of all runs of its day, so a second run without news no longer says "nothing new" on a day with 12 new deals. It reads "Last run" and leads to chapter 7.
+- **Two quick clicks on "Next"** no longer leave towers far too low: a tower that was still fading out fades in again.
+- **The towers** have one plain facade for every layer: walls in a deeper tone of their own colour, a band of glass along each storey and a plain roof. The signs on the roofs, the windows lit at random and the tiles at random on the ground are gone. Where a storey is lower than 9 pixels, a line marks every $100 bn.
+- **Explore** draws no line at rest, and its loop stops. Pointing at a tower or opening it, or a layer or a country, draws its lines, at most eight, with one cube each, and no arc rises into the sentence. What a company pays is a pale body with a fine edge.
+- **The intro** comes before chapter 1: the question, two sentences on why the project is there, and an animation of four seconds. The 4,129 filings that the model read lie as tiles on the ground, the 94 it marked turn dark, and the 70 deals that count rise as flat tiles, those read from filings and those of the two lists. A tile is a deal, not its dollars. "Start" leads to chapter 1, and the name at the top back to the intro.
+- **Chapter 7, "How do we know?",** shows a tower for each source: $1,326 bn from the ledger, $277 bn from the tracker, $7.9 bn from the filings read here. Below it: how the filings are read and their quotes checked, how often a person agreed with the model (4 of 19 at first, 17 of 19 after a second look), how many deals of the lists agreed with their filing (11 of 15), the last run, the two lists with their licence, and links to the method, the code and all deals. The window "Sources" is gone; its words stand here. On a phone the chapter shows its words without the towers.
+- **Smaller things.** An opened tower says how many years a deal runs where the ledger states it ("$300 bn over 5 years"). The page has a description, a preview picture without numbers (`page/site/preview.png`) and an icon (`page/site/icon.svg`); `page.check` allows the one icon. The name at the top of the report leads to the start page. Below 1440 pixels the steps other than the current one show only their number.
+
+### How it was checked
+
+- `page.check`'s rules on the copy of the tables after the run of 2026-12-17, 18:31 UTC: 63 lines, none failed. The new line "019-9" counts the filings read and marked again from the tables, and the two measurements from the numbers files of packages 007 and 010.
+- The tests and the linter pass, but for the one test that fails only on Windows. New tests: a backlog of the ledger, two runs of one day, a correction, the term of a deal, and in Node two clicks 150, 250 and 350 ms apart, Explore at rest without lines, the intro and chapter 7. Each new test in Node was tried against a copy of the script with its fix taken out, and failed.
+- In Chromium the whole page at 1440 by 900, 1200 by 800, 390 by 844, and 1440 by 900 with reduced motion: no error, no request to another address, and no control that covers another, the header measured at 18 widths from 1024 to 1920 pixels.
+
+### Screenshots
+
+![The intro](design/019-01-intro.jpg)
+
+![Chapter 1](design/019-02-how-big.jpg)
+
+![Chapter 2, Oracle opened](design/019-03-orders-open.jpg)
+
+![Chapter 7](design/019-04-how-do-we-know.jpg)
+
+![Explore at rest](design/019-05-explore.jpg)
+
+![Explore, Anthropic opened](design/019-06-explore-open.jpg)
+
+On a phone:
+
+![The intro on a phone](design/019-phone-01-intro.jpg)
+
+![Chapter 7 on a phone](design/019-phone-04-how-do-we-know.jpg)
+
+### Open
+
+- The report "All deals" keeps its own rules: it still adds backlogs, guarantees, takeovers and leases into its sums. It sees the corrections, which it reads through the same fields.
+- Of the $1.61 trillion, $7.9 bn come from the filings that this project read; the largest deals of its filings are a lease, takeovers and Oracle's sum of several customers, none of which counts.
+- The questions of package 018 that change the picture stay open (below, "The story page of package 018", "Open").
+- Safari and Firefox are not checked.
 
 ## The story page of package 018
 
-Since package 018 the start page tells in six chapters and a free part who pays for the AI boom: 1 How big?, 2 Who gets it? (investments and orders), 3 Who is new?, 4 Who pays?, 5 Who funds them?, 6 Who depends on them?, and Explore. Every company is a tower of coloured blocks in an isometric city, one storey is 20 billion dollars, and the same towers walk from the city into each ranking. Q approved its look, motion, sentences and order on 2026-12-16 as a prototype made in a chat outside this repository, and asked that its code be taken over, not rebuilt. How it looks and moves: [`DESIGN.md`](../DESIGN.md). The spec, because it changes the policy, brings a font file into the site and adds a rule that stops a run: [`specs/018-story.md`](../specs/018-story.md). The report of 2026-12-14 is the page "All deals", `page/site/report.html`, unchanged; Explore links to it.
+Package 019 changed what the total counts, the towers, Explore and the top of the page, and added an intro and chapter 7 (above). Since package 018 the start page tells in six chapters and a free part who pays for the AI boom: 1 How big?, 2 Who gets it? (investments and orders), 3 Who is new?, 4 Who pays?, 5 Who funds them?, 6 Who depends on them?, and Explore. Every company is a tower of coloured blocks in an isometric city, one storey is 20 billion dollars, and the same towers walk from the city into each ranking. Q approved its look, motion, sentences and order on 2026-12-16 as a prototype made in a chat outside this repository, and asked that its code be taken over, not rebuilt. How it looks and moves: [`DESIGN.md`](../DESIGN.md). The spec, because it changes the policy, brings a font file into the site and adds a rule that stops a run: [`specs/018-story.md`](../specs/018-story.md). The report of 2026-12-14 is the page "All deals", `page/site/report.html`, unchanged; Explore links to it.
 
 ### The parts
 
@@ -55,6 +105,7 @@ The drawing, the motion, the sentences and the rules are the prototype's. What c
 - The tests in `tests/story/` draw every chapter at four sizes on a stand-in for the canvas and walk through the page, on data that do not change. 57 small breaks of the script, made on purpose, each make a test fail with a message that names what broke. Both tests take about 35 seconds.
 - `page/check_story.py` counts every key of the data again; its tests change single values, one at a time, and see the right line fail.
 - `tests/test_story_data.py`, `tests/test_check_story.py`, `tests/test_story.py`, `tests/test_daily.py` and the tests in `tests/story/`.
+- After the merge, the run of the daily run that Q started by hand on 2026-12-17 at 15:00 UTC ended as "nothing new", and the published start page was the story page: in Chromium its blocks fell and its counter counted up, with no error in the console (spec 018, criterion 10).
 
 ### Screenshots
 
@@ -84,7 +135,6 @@ On a phone:
 
 ### Open
 
-- After the merge, Q starts one run of the daily run by hand (spec 018, criterion 10).
 - Safari and Firefox are not checked.
 - Things the prototype does too, which change the picture if they are corrected, so Q decides each:
   - A sentence in Explore, and the line of a co-buyer in chapter 6, ends in two full stops after a name such as "Inc.". With other data, a sentence of chapters 2, 3 and 5 can too.

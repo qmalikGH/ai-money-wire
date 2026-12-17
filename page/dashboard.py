@@ -350,7 +350,8 @@ def top_part(run_time: str) -> list[str]:
     day, _, clock = run_time.partition(" ")
     return [
         '<header class="top">',
-        f'<a class="brand" href="#{PAGES[0][0]}">{escape(NAME)}</a>',
+        # Spec 019: the name leads back to the start page
+        f'<a class="brand" href="index.html">{escape(NAME)}</a>',
         f'<span class="status">Filings last read {escape(day)}, {escape(clock)}</span>',
         '<nav aria-label="Other pages">',
         link(ALL_FILINGS, "All filings"),

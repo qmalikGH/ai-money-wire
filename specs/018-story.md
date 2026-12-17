@@ -1,6 +1,6 @@
 # 018 The story page
 
-Status: approved by Q on 2026-12-16 ("Ja, alles so"), with its decisions and the plan
+Status: done on 2026-12-17 (pull request 14 of `ai-money-wire`), criterion 10 met: the run of the daily run that Q started by hand on 2026-12-17 at 15:00 UTC ended as "nothing new", and the published start page was the story page. Safari and Firefox not checked. Approved by Q on 2026-12-16 ("Ja, alles so"), with its decisions and the plan
 
 ## Goal
 

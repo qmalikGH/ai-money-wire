@@ -36,9 +36,11 @@ const SIZES = [
   [390, 844],
 ];
 // The places of the path through the page (PATH in story.js): 0 is chapter 1, 1 to 6 the rankings of
-// chapters 2 to 6, 7 is Explore. RANKING_AT names the ranking of each place
+// chapters 2 to 6, 7 is chapter 7 and 8 Explore; the intro stands before them. RANKING_AT names the
+// ranking of each place
 const RANKING_AT = ['', 'inv', 'ord', 'new', 'pay', 'fund', 'dep'];
-const EXPLORE_PLACE = 7;
+const PROOF_PLACE = 7;
+const EXPLORE_PLACE = 8;
 // The sentence of Explore about the city, as the page writes it (its two parts without a space)
 const CITY_SENTENCE = 'SB Energy receives the most.OpenAI and SoftBank pay for all of it.';
 // The least share of the way that one frame of 16 ms turns Explore while it is dragged. The page turns
@@ -99,6 +101,8 @@ function still(page, g, at) {
   for (const q of list) {
     const c = data.companies[q.i];
     check(Math.abs(c.a - q.usd) < 1e-9, `${at} ${g}: ${q.name} is not as tall as its dollars`);
+    // its height is drawn times show
+    check(c.show === 1, `${at} ${g}: ${q.name} is only partly shown, so it is drawn too low`);
     check(c.lab === 1, `${at} ${g}: the name and number of ${q.name} do not fully show`);
   }
 }
@@ -166,9 +170,9 @@ for (const [W, H] of SIZES) {
       check(neverDown && steps > 2, `${at}: the counter does not count up with the blocks: ${readings}`);
     }
     const far = page.$$('#asof .far')[0]?.textContent;
-    check(far === 'Checked 16 Dec, 18:13 UTC: 379 filings read, 5 new', `${at}: wrong header line: ${far}`);
+    check(far === 'Last run 16 Dec, 18:13 UTC: 379 filings read, 5 new', `${at}: wrong header line: ${far}`);
     const near = page.$$('#asof .near2')[0]?.textContent;
-    check(near === 'Checked 16 Dec, 5 new', `${at}: wrong short header line: ${near}`);
+    check(near === 'Last run 16 Dec, 5 new', `${at}: wrong short header line: ${near}`);
     const counter = text(page, 'num');
     check(counter === '$2.29 trillion', `${at}: the counter ends at ${counter}, not at the total`);
     const countsDeals = text(page, 'say').startsWith(`${data.deals} final deals add up to`);
@@ -252,16 +256,16 @@ for (const [W, H] of SIZES) {
     check(state.sel === null && !page.waiting(), at + ': the payer does not close');
 
     // every jump from one place to another
-    const path = walk(8);
+    const path = walk(9);
     api.goTo(path[0]);
     page.frames();
     for (const to of path.slice(1)) {
       api.goTo(to);
-      if (to === EXPLORE_PLACE) {
-        page.frames(1500); // Explore keeps running: its cubes travel
+      page.frames();
+      if (to === EXPLORE_PLACE || to === PROOF_PLACE) {
+        check(!page.waiting(), `${at} jump: place ${to} does not come to rest`);
         continue;
       }
-      page.frames();
       if (to) still(page, RANKING_AT[to], `${at} jump`);
       else check(!page.waiting(), `${at} jump: chapter 1 does not stop`);
     }
@@ -347,15 +351,26 @@ for (const [W, H] of SIZES) {
     check(data.cut.length === 0, at + ': a payer stays switched off after the chapter changed');
     still(page, 'dep', at);
 
-    // Explore: it moves until it rests (with reduced motion at once), in each of its three views
+    // Explore: it moves until it rests (with reduced motion at once), in each of its three views. At
+    // rest it draws no line and stops; the cubes of the lines of an opened company travel (spec 019)
     page.key('ArrowRight');
-    page.frames(4000);
-    check(state.ch === api.EXPLORE, at + ': Next does not lead from chapter 6 to Explore');
+    page.frames();
+    check(state.ch === api.PROOF, at + ': Next does not lead from chapter 6 to chapter 7');
+    check(!page.waiting(), at + ': chapter 7 does not come to rest');
+    page.key('ArrowRight');
+    page.frames(6000);
+    check(state.ch === api.EXPLORE, at + ': Next does not lead from chapter 7 to Explore');
+    check(!page.waiting(), at + ': Explore does not come to rest');
+    const largestPayer = data.rank.pay[0].i;
+    api.selectCompany(largestPayer);
+    page.frames(500);
     if (calm) check(!page.waiting(), at + ': Explore does not stop with reduced motion');
-    else check(page.waiting(), at + ': Explore stops, although its cubes travel');
+    else check(page.waiting(), at + ': the cubes of an opened company do not travel');
+    api.selectCompany(largestPayer);
     for (const view of ['world', 'usa', 'city']) {
       press(page, `[data-view="${view}"]`);
-      page.frames(3000);
+      page.frames(6000);
+      check(!page.waiting(), `${at}: Explore does not come to rest in the view ${view}`);
     }
     // where every tower of the city stands: as tall as what it receives and pays
     const whole = (c) => !c.city || (Math.abs(c.a - c.rec) < 0.1 && Math.abs(c.p - c.pay) < 0.1);
@@ -376,7 +391,10 @@ for (const [W, H] of SIZES) {
     const percent = `${(share * 100).toFixed(1)} %`;
     check(share >= DRAG_SHARE, `${at}: one frame of a drag turns Explore ${percent} of the way, too slowly`);
 
-    // all the way back to chapter 1
+    // all the way back to chapter 1, through chapter 7
+    key('ArrowLeft');
+    const inProof = state.ch === api.PROOF && !page.waiting();
+    check(inProof, at + ': the arrow does not lead from Explore to chapter 7');
     for (const g of ['dep', 'fund', 'pay', 'new', 'ord']) {
       key('ArrowLeft');
       still(page, g, at);
@@ -407,6 +425,19 @@ for (const [W, H] of SIZES) {
     const atRest = !early.waiting() && early.api.data.companies[top.i].a === top.usd;
     check(atRest, at + ': Next during the rain does not end in chapter 2 at rest');
   }
+}
+
+// ---------- two clicks on "Next" in quick succession, as a visitor makes them: the second comes while
+// the towers of the first still fade, and the ranking still ends with every tower as tall as its
+// dollars (spec 019)
+for (const gap of [150, 250, 350]) {
+  const page = open({ calm: false });
+  page.frames();
+  press(page, '#next');
+  page.frames(gap);
+  press(page, '#next');
+  page.frames();
+  still(page, 'ord', `two clicks ${gap} ms apart`);
 }
 
 // ---------- the buttons over the towers, for the keyboard and a screen reader: in every ranking, at
@@ -444,6 +475,7 @@ for (const [W, H] of SIZES) {
     'Who pays?',
     'Who funds them?',
     'Who depends on them?',
+    'How do we know?',
     'Explore',
   ];
   for (let place = 0; place < names.length; place++) {
@@ -544,7 +576,8 @@ for (const [W, H] of [SIZES[0], SIZES[2]]) {
     [4, 'story c2 g-pay late'],
     [5, 'story c2 g-fund'],
     [6, 'story c2 g-dep'],
-    [7, 'x'],
+    [7, 'story c7 g-proof'],
+    [8, 'x'],
     [6, 'story c2 g-dep fresh'],
     [0, 'story c1 g-inv'],
     [5, 'story c2 g-fund late'],
@@ -792,8 +825,6 @@ for (const calm of [false, true]) {
   press(page, '#law');
   page.click(legal); // a click beside the dialog, on its backdrop
   check(!legal.open, 'Legal does not close from its backdrop');
-  press(page, '#src');
-  check(page.$('sources').open, 'Sources does not open');
 }
 
 // The card of Explore: its two sums, what is received and what is paid, each under its label; "All
@@ -852,6 +883,64 @@ for (const [W, H] of [SIZES[0], SIZES[2]]) {
   press(page, '[data-view="usa"]');
   sums('receives $2.19 tn | pays $2.07 tn', 'USA');
   last('USA');
+}
+
+// ---------- the intro (spec 019): the page opens on it, it plays once and comes to rest, "Start" leads to
+// the rain of chapter 1, and the name at the top leads back to it
+for (const calm of [false, true]) {
+  const at = calm ? 'intro calm' : 'intro';
+  const page = open({ calm, intro: true });
+  const { api } = page;
+  const { state, data } = api;
+  page.frames();
+  check(state.ch === api.INTRO, `${at}: the page does not open on the intro`);
+  check(text(page, 'say') === 'Who pays for the AI boom?', `${at}: the intro asks ${text(page, 'say')}`);
+  check(text(page, 'next') === 'Start', `${at}: the button reads "${text(page, 'next')}", not "Start"`);
+  const key = text(page, 'under');
+  const counts = [`${data.proof.read.toLocaleString('en-US')} filings read`, `${data.proof.flagged} of them`];
+  check(counts.every((words) => key.includes(words)), `${at}: the intro does not count the filings: ${key}`);
+  check(!page.waiting(), `${at}: the intro does not come to rest`);
+  check(page.$('ways').hidden, `${at}: the ways of chapter 7 show in the intro`);
+  clean(page, at);
+  press(page, '#next');
+  page.frames(300);
+  check(state.ch === api.CITY && (calm || data.rain), `${at}: Start does not begin the rain of chapter 1`);
+  page.frames();
+  press(page, '#home');
+  page.frames();
+  check(state.ch === api.INTRO, `${at}: the name does not lead back to the intro`);
+}
+
+// ---------- chapter 7 (spec 019): the sources and how the filings were checked; the last run at the top
+// leads there, its button opens the newest deals, and the arrow leads on to Explore
+{
+  const page = open({ calm: true });
+  const { api } = page;
+  const { state, data } = api;
+  page.frames();
+  press(page, '#asof');
+  page.frames();
+  check(state.ch === api.PROOF, 'the last run at the top does not lead to chapter 7');
+  check(text(page, 'say').startsWith('Two public lists bring'), `chapter 7 says ${text(page, 'say')}`);
+  const under = text(page, 'under');
+  const proof = data.proof;
+  const said = [
+    `the same as the model for ${proof.person.first} at first, and for ${proof.person.final}`,
+    `${proof.lists.agree} agree with it`,
+    `${data.run.read} filings read that day, ${data.run.new} new deals`,
+    data.sources[0].name,
+    data.licence.name,
+  ];
+  for (const words of said) check(under.includes(words), `chapter 7 does not say "${words}"`);
+  check(!page.$('ways').hidden, 'chapter 7 does not show the ways to the method, the code and all deals');
+  check(!page.waiting(), 'chapter 7 does not come to rest');
+  clean(page, 'chapter 7');
+  press(page, '#newest-open');
+  check(page.$('news').open, 'Newest deals does not open from chapter 7');
+  press(page, '#news .done');
+  page.key('ArrowRight');
+  page.frames();
+  check(state.ch === api.EXPLORE, 'the arrow does not lead from chapter 7 to Explore');
 }
 
 console.log(`${failed ? failed + ' failed' : 'page ok'}, ${process.uptime().toFixed(0)} s`);

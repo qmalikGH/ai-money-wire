@@ -134,6 +134,11 @@ def tables_of_the_world() -> dict[str, list[dict]]:
         "fields": fields,
         "deals": deals,
         "deal_filings": deal_filings,
+        "answers": [
+            {"accession": ACCESSIONS["1"], "label": "yes"},
+            {"accession": ACCESSIONS["5"], "label": "borderline"},
+            {"accession": ACCESSIONS["7"], "label": "no"},
+        ],
         "answer_runs": [
             {"run": "answer-20261215T035940Z", "filings": "2026-12-14"},
             {"run": "answer-20261216T181354Z", "filings": "2026-12-15"},
@@ -167,9 +172,11 @@ def store(tmp_path, monkeypatch):
 
 # The small world: its page, added up by hand
 
+# Fund pays only in a lease, which is not ranked, and has no seat: since spec 019
+# it has no dollars, and the page does not show it
 NAMES = [
     *("Lab A", "Lab B", "Cloud One", "Cloud Two", "Hall"),
-    *("Bank", "Fund", "Chipco", "Grey"),
+    *("Bank", "Chipco", "Grey"),
 ]
 FLOOR = {name: floor or "unplaced" for name, floor, _ in COMPANIES}
 
@@ -196,10 +203,11 @@ def deal(g, by, to, usd, day, source, src, **more):
     """A row of "list"."""
     return (
         {"g": g, "by": by, "pf": FLOOR[by], "to": to, "f": FLOOR[to]}
-        | {"p": NAMES.index(by), "r": NAMES.index(to) if to in NAMES else -1}
+        | {"p": NAMES.index(by) if by in NAMES else -1}
+        | {"r": NAMES.index(to) if to in NAMES else -1}
         | {"usd": usd, "day": day, "from": source, "src": src}
         | {"via": "SEC filing" if "sec.gov" in src else "Deal list"}
-        | {"who": by, "n": 1, "q": "", "ks": []}
+        | {"who": by, "n": 1, "q": "", "ks": [], "y": 0}
         | more
     )
 
@@ -231,12 +239,13 @@ def page_of_the_world() -> dict:
     ledger, tracker, filing = "ledger", "tracker", "filing"
     return {
         "asof": "2026-12-16",
-        "deals": 12,
-        "total": 260.5,
+        # Only the investments and orders (spec 019)
+        "deals": 8,
+        "total": 234.7,
         "floors": [
             place(
                 "Models & software",
-                80,
+                60,
                 171.2,
                 ["Bank and others", 50],
                 ["Cloud One", 100],
@@ -245,8 +254,8 @@ def page_of_the_world() -> dict:
             ),
             place(
                 "Cloud & computing",
-                136.5,
-                10.3,
+                131.5,
+                10,
                 ["Lab A", 100],
                 ["Lab B", 10],
                 2,
@@ -261,25 +270,23 @@ def page_of_the_world() -> dict:
                 1,
                 id="data-centres",
             ),
-            place("Money", 0, 56.5, None, ["Lab A", 50], 2, id="money"),
-            place(
-                "Chips & hardware", 2, 20.5, ["Grey", 2], ["Lab A", 20], 1, id="chips"
-            ),
+            place("Money", 0, 51.5, None, ["Lab A", 50], 1, id="money"),
+            place("Chips & hardware", 2, 0, ["Grey", 2], None, 1, id="chips"),
             place("Power & land", 0, 0, None, None, 0, id="power"),
         ],
         "countries": [
-            place("United States", 179, 162.8, ["Lab A", 100], ["Cloud One", 100], 4),
+            place("United States", 153.5, 142, ["Lab A", 100], ["Cloud One", 100], 4),
             place("Japan", 0, 51.5, None, ["Lab A", 50], 1),
             place("Canada", 41.2, 0, ["Lab A and Bank", 40], None, 1),
             place("United Kingdom", 10, 31.2, ["Cloud Two", 10], ["Cloud Two", 30], 1),
             place("France", 30, 10, ["Lab B", 30], ["Lab B", 10], 1),
         ],
         "abroad": [["Japan", 51.5]],
-        "noseat": 0.3,
+        "noseat": 0,
         "companies": [
             company(
                 "Lab A",
-                70,
+                50,
                 140,
                 ["Bank and others", 50],
                 ["Cloud One", 100],
@@ -287,26 +294,22 @@ def page_of_the_world() -> dict:
                 open=60,
             ),
             company("Lab B", 10, 31.2, ["Cloud Two", 10], ["Cloud Two", 30], "London"),
-            company("Cloud One", 106.5, 0.3, ["Lab A", 100], ["Tiny", 0.3], "New York"),
+            company("Cloud One", 101.5, 0, ["Lab A", 100], None, "New York"),
             company("Cloud Two", 30, 10, ["Lab B", 30], ["Lab B", 10], "Paris"),
             company("Hall", 41.2, 0, ["Lab A and Bank", 40], None, "Toronto"),
             company("Bank", 0, 51.5, None, ["Lab A", 50], "Tokyo"),
-            company("Fund", 0, 5, None, ["Cloud One", 5]),
-            company("Chipco", 2, 20.5, ["Grey", 2], ["Lab A", 20], "New York"),
-            company("Grey", 0.5, 2, ["Chipco", 0.5], ["Chipco", 2], "New York", city=0),
+            company("Chipco", 2, 0, ["Grey", 2], None, "New York"),
+            company("Grey", 0, 2, None, ["Chipco", 2], "New York", city=0),
         ],
         "links": [
             link("Lab A", "Cloud One", 100),
             link("Bank", "Lab A", 50, "Bank and others"),
             link("Lab A", "Hall", 40, "Lab A and Bank"),
             link("Lab B", "Cloud Two", 30),
-            link("Chipco", "Lab A", 20),
             link("Cloud Two", "Lab B", 10),
-            link("Fund", "Cloud One", 5),
             link("Grey", "Chipco", 2),
             link("Bank", "Cloud One", 1.5),
             link("Lab B", "Hall", 1.2),
-            link("Chipco", "Grey", 0.5),
         ],
         "land": {
             "_": [[0, 0, 9]],
@@ -336,7 +339,7 @@ def page_of_the_world() -> dict:
                 tracker,
                 TRACKER_PAGE,
                 n=3,
-                ks=[5, 2, 6],
+                ks=[5, 2],
                 who="Bank, Cloud One (co-leads), Fund, $3 bn from retail investors",
             ),
             deal(
@@ -456,12 +459,15 @@ def page_of_the_world() -> dict:
                 "orders": 100,
                 "rounds": 50,
             }
-            | {"upto": False, "together": 50, "others": ["Bank", "Fund"]}
-            | {"more": False},
-            "city": {"companies": 8, "share": 99},
-            "world": {"country": "United States", "share": 69, "seats": 8},
-            "from": {"ledger": 200, "tracker": 50, "filing": 10.5},
+            | {"upto": False, "together": 50, "others": ["Bank"]}
+            | {"more": True},
+            "city": {"companies": 7, "share": 99},
+            "world": {"country": "United States", "share": 65, "seats": 8},
+            "from": {"ledger": 180, "tracker": 50, "filing": 4.7},
         },
+        "proof": {"read": 3, "flagged": 2, "first": "2026-12-01", "last": "2026-12-15"}
+        | {"person": {"rows": 19, "first": 4, "final": 17}}
+        | {"lists": {"agree": 11, "checked": 15}},
         "licence": dict(check_story.LICENCE),
     }
 
@@ -499,16 +505,16 @@ def test_every_line_is_ok_for_a_page_that_says_what_the_tables_say(store):
 
     assert [(name, detail) for name, (ok, detail) in results if not ok] == []
     assert len(results) == len(check_story.LINES)
-    assert all(name.startswith("018-8 ") for name, _ in results)
+    assert all(name.startswith(("018-8 ", "019-9 ")) for name, _ in results)
 
 
 # One value changed: the one line that fails, and what it has to say
 CHANGES = [
     (
         "total",
-        261.5,
+        235.7,
         "the deals and the total",
-        "total: the page says 261.5, counted 260.5",
+        "total: the page says 235.7, counted 234.7",
     ),
     (
         "list.0.usd",
@@ -618,7 +624,7 @@ CHANGES = [
         "said.new.payer: the page says 'Lab B', counted 'Lab A'",
     ),
     ("said.fund.upto", True, "the numbers inside the sentences", "said.fund.upto"),
-    ("said.fund.more", True, "the numbers inside the sentences", "said.fund.more"),
+    ("said.fund.more", False, "the numbers inside the sentences", "said.fund.more"),
     (
         "said.world.seats",
         9,
@@ -640,9 +646,9 @@ CHANGES = [
     ("companies.1.lat", 51, "the companies", "companies, Lab B, lat"),
     (
         "floors.1.rec",
-        137,
+        132,
         "the layers and the countries",
-        "floors, Cloud & computing, rec: the page says 137, counted 136.5",
+        "floors, Cloud & computing, rec: the page says 132, counted 131.5",
     ),
     ("countries.0.n", 5, "the layers and the countries", "countries, United States, n"),
     (
@@ -737,10 +743,10 @@ def test_a_tower_that_is_missing_or_too_many_fails_the_city(store):
     data = page_of_the_world()
 
     without = failed(html_of(changed(data, "companies.6.city", 0)), store)
-    with_grey = failed(html_of(changed(data, "companies.8.city", 1)), store)
+    with_grey = failed(html_of(changed(data, "companies.7.city", 1)), store)
 
     line = "the towers of the city"
-    assert "companies, city, Money: Fund is missing" in without[line]
+    assert "companies, city, Chips & hardware: Chipco is missing" in without[line]
     assert "companies, city: Grey does not belong there" in with_grey[line]
 
 
@@ -768,7 +774,7 @@ def in_another_order(data: dict, *order: str) -> dict:
 def test_the_city_stands_layer_by_layer_with_the_most_received_first(store):
     """The script gives each tower its place by its place in "companies"."""
     data = page_of_the_world()
-    lab_a, lab_b, *others, bank, fund, chipco, grey = NAMES
+    lab_a, lab_b, *others, bank, chipco, grey = NAMES
 
     def problem(*order: str) -> str:
         found = failed(html_of(in_another_order(data, *order)), store)
@@ -776,14 +782,12 @@ def test_the_city_stands_layer_by_layer_with_the_most_received_first(store):
         return found.get("the towers of the city", "")
 
     assert problem(*NAMES) == ""
-    # Both receive nothing
-    assert problem(lab_a, lab_b, *others, fund, bank, chipco, grey) == ""
     assert "Models & software: the largest does not come first" in problem(
-        lab_b, lab_a, *others, bank, fund, chipco, grey
+        lab_b, lab_a, *others, bank, chipco, grey
     )
     text = "the city does not come first, layer by layer"
-    assert text in problem(chipco, lab_a, lab_b, *others, bank, fund, grey)
-    assert text in problem(lab_a, lab_b, *others, bank, fund, grey, chipco)
+    assert text in problem(chipco, lab_a, lab_b, *others, bank, grey)
+    assert text in problem(lab_a, lab_b, *others, bank, grey, chipco)
 
 
 def test_companies_with_the_same_dollars_may_stand_in_any_order(store):
@@ -856,7 +860,7 @@ def test_a_deal_of_0_dollars_puts_no_company_on_the_map(store):
     )
     store.replace(world)
     data = page_of_the_world()
-    data["deals"] = 13
+    # A takeover is not ranked, so the number of deals stays the same
     index = "77/000000000126000099/0000000001-26-000099-index.htm"
     data["list"].append(
         data["list"][7]
@@ -888,8 +892,28 @@ def test_the_page_tells_of_every_run_that_published_it(store):
     assert failed(html_of(data), store) == {}
 
 
+def test_a_backlog_of_the_ledger_is_not_ranked(store, tmp_path, monkeypatch):
+    """When the ledger marks the order to Hall as a backlog, it is not ranked,
+    and a page that ranks it fails (spec 019)."""
+    ledger = tmp_path / "backlogs.csv"
+    ledger.write_text(
+        "id,value_qualifier,value_basis\na-cloud-one,at_least,\na-hall,,total_backlog\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(check_story, "LEDGER_PATH", ledger)
+
+    problems = failed(html_of(page_of_the_world()), store)
+
+    assert "the page says 'ord', counted 'backlog'" in problems["the three groups"]
+    assert (
+        "total: the page says 234.7, counted 194.7"
+        in problems["the deals and the total"]
+    )
+
+
 def test_a_round_that_names_more_payers_than_the_sentence_says_so(store):
-    """Stranger is a payer of the round and no company of the page."""
+    """Stranger is a payer of the round and no company of the page, like Fund,
+    which pays only in a lease that is not ranked."""
     tables = tables_of_the_world()
     longer = ROUND.replace("Fund,", "Fund, Stranger,")
     for row in tables["earlier_deals"]:
@@ -904,8 +928,8 @@ def test_a_round_that_names_more_payers_than_the_sentence_says_so(store):
 
     line = "the numbers inside the sentences"
     text = "said.fund.more: the page says False, counted True"
-    assert text in failed(html_of(data), store)[line]
-    assert failed(html_of(changed(data, "said.fund.more", True)), store) == {}
+    assert text in failed(html_of(changed(data, "said.fund.more", False)), store)[line]
+    assert failed(html_of(data), store) == {}
 
 
 def test_a_map_without_a_company_is_counted_and_not_broken(store):
@@ -980,7 +1004,8 @@ def tables_with(
     final: list[dict], read_at: str = "2026-12-16 18:13"
 ) -> check_story.Tables:
     """Tables that hold nothing but these final deals."""
-    return check_story.Tables({}, final, final, [], read_at)
+    ranked = [deal for deal in final if deal.get("group") in ("inv", "ord")]
+    return check_story.Tables({}, final, final, ranked, [], read_at)
 
 
 def test_the_six_months_run_across_the_turn_of_the_year():
@@ -1122,7 +1147,9 @@ def committed() -> dict:
 
 
 def test_the_committed_start_page_says_what_the_tables_say(committed):
-    assert committed["deals"] == len(committed["list"])
+    # The deals of the total are the investments and orders (spec 019)
+    ranked = [row for row in committed["list"] if row["g"] in ("inv", "ord")]
+    assert committed["deals"] == len(ranked)
 
 
 def test_the_check_sees_a_change_in_the_committed_page(committed):

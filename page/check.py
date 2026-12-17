@@ -56,6 +56,7 @@ from page.build import (
 )
 from page.check_design import design_results
 from page.check_story import story_results
+from page.corrections import corrected
 from page.earlier import read_names
 from page.maptiles import texts as map_texts
 from page.places import point_of, read_lists, seat_text
@@ -140,6 +141,8 @@ STORY_POLICY = (
 POLICIES = {STORY_PATH.name: STORY_POLICY, DASHBOARD_PATH.name: POLICY}
 # The one address that the style of a page may hold: its font (spec 018)
 FONTS = {STORY_PATH.name: "fonts/inter-latin.woff2"}
+# The page that may name a picture of the site as the icon of its tab (spec 019)
+ICONS = {STORY_PATH.name: "icon.svg"}
 # What the start page must link to, in its window "Legal" and in "Explore"
 # (spec 018, In scope 1 and 6)
 STORY_LINKS = [
@@ -819,6 +822,7 @@ def nothing_fetched(
     data: str = "",
     libraries: list[str] = (),
     font: str = "",
+    icon: str = "",
 ) -> tuple[bool, str]:
     """No script, no form, no frame, and no address the browser fetches by itself.
 
@@ -828,13 +832,17 @@ def nothing_fetched(
     hold its data in one block of JSON, and with "libraries" run the scripts
     of the library of the map (spec 016). With "font", a file of the site, the
     style may load it once (spec 018). A picture may point to a part of
-    itself, such as url(#plate).
+    itself, such as url(#plate). With "icon", a picture of the site, the page may
+    name it once as the icon of the tab (spec 019).
     """
     allowed = allowed_tags(page, with_script, data, libraries) if with_script else set()
+    its_icon = {"rel": "icon", "href": icon, "type": "image/svg+xml"}
     tags = [
         entry
         for place, entry in enumerate(page.tags)
-        if place not in allowed and not (with_script and inert_button(*entry))
+        if place not in allowed
+        and not (with_script and inert_button(*entry))
+        and not (icon and entry == ("link", its_icon))
     ]
     problems = sorted({f"<{tag}>" for tag, _ in tags if tag in FETCHING_TAGS})
     problems += sorted(
@@ -1080,10 +1088,11 @@ def field_accuracy_matches(
 
 
 def stored_fields(store) -> dict[str, dict]:
-    """The fields of the rows as they are stored, without the answers that failed."""
+    """The fields of the rows as they are stored, without the answers that failed,
+    and with the corrections of page/corrections.csv, which the pages show."""
     return {
         row["accession"]: row
-        for row in store.rows("fields")
+        for row in corrected(store.rows("fields"))
         if row["state"] == "answered"
     }
 
@@ -1705,6 +1714,7 @@ def checked(store) -> list[tuple[str, tuple[bool, str]]]:
                 *SCRIPTS.get(name, ("", "")),
                 LIBRARIES.get(name, []),
                 FONTS.get(name, ""),
+                ICONS.get(name, ""),
             ),
         )
         for name, other in site.items()

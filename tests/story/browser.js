@@ -30,6 +30,8 @@ const NAMES = [
   'CITY',
   'RANKING',
   'EXPLORE',
+  'INTRO',
+  'PROOF',
   'CARD_BESIDE',
   // the width below which the page is laid out for a phone (PHONE), and the top of the card of an
   // opened tower from that width up (CARD_TOP) and below it (CARD_TOP_PHONE)
@@ -63,6 +65,8 @@ const NAMES = [
   'data',
   'state',
   'goTo',
+  'start',
+  'showIntro',
   'pickTower',
   'switchPayer',
   'showView',
@@ -443,7 +447,11 @@ function build(page, html) {
 // test. The first frames tell the script the size of its canvas, as a browser does after its first
 // layout. The font is there after the first frame; with lateFont it comes when the test calls
 // fontArrives()
-function open({ width = 1440, height = 900, calm = false, data: given = data(), lateFont = false } = {}) {
+// with intro, the page stays on its intro; else it leaves it at once, as a click on "Start" before
+// the first frame, so that the first frame starts the rain of chapter 1
+function open(options = {}) {
+  const { width = 1440, height = 900, calm = false, data: given = data(), lateFont = false } = options;
+  const { intro = false } = options;
   const page = { width, height, now: 1000, asked: [], observers: [], resized: true, fonts: [], active: null };
   const body = build(page, markup);
   // whether the element is in the page, inside its body
@@ -514,6 +522,7 @@ function open({ width = 1440, height = 900, calm = false, data: given = data(), 
       throw new Error(`story.js has no "${name}" any more: ${change} (${error.message})`);
     }
   }
+  if (!intro) api.start();
 
   // Runs `work`, one or more frames of the page, inside the page's window (as testWork), where Node can
   // stop a run that takes longer than LONGEST. The test then ends with an error

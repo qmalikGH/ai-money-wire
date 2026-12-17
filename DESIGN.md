@@ -65,7 +65,7 @@ This file is ours. It describes the start page that Q approved as a prototype on
 
 ## Overview
 
-The page answers one question in six chapters: who pays for the AI boom? It should feel like a model on a white table. It is bright, crisp and three-dimensional, and it is quiet as soon as there is something to compare.
+The page answers one question in six chapters: who pays for the AI boom? An intro before them says what the project does, and a seventh chapter how its numbers were made (spec 019). It should feel like a model on a white table. It is bright, crisp and three-dimensional, and it is quiet as soon as there is something to compare.
 
 Three ideas carry it:
 
@@ -79,8 +79,8 @@ It is not a dashboard. It has no panels side by side, no tiles with figures, no 
 
 - The ground is always white. There is no dark mode and no coloured background.
 - Six layer colours carry all meaning: models, cloud, data centres, money, chips, power. A company keeps the colour of its layer in every chapter. Never use these colours for anything else, with two exceptions: `step` marks the current chapter, `focus` marks the keyboard focus.
-- The right face of a block is a darker mix of its colour, the left face lies between, the top is lighter. Shade by mixing with ink or white, never with a gradient.
-- What is not meant turns `tower-off` grey. What was taken away stays as a pale outline in its layer colour.
+- The right face of a block is a deeper tone of its own colour, the left face lies between, the top is lighter. A wall never turns brown or grey, and there is no gradient.
+- What is not meant turns `tower-off` grey. What was taken away stays as a pale outline in its layer colour. In Explore what a company pays is a pale body with a fine edge in its colour.
 - Text never uses a layer colour directly. The `text-*` tones reach 4.5:1 on white. `muted-large` is only for text of 24px and more.
 
 ## Typography
@@ -95,10 +95,10 @@ One typeface, Inter, with tight letter spacing in large sizes. The font comes fr
 ## Layout
 
 - One screen, no scrolling in the chapters. Only a list inside a card scrolls.
-- Top: name, the steps, the last run with its new deals, the sources, and "Legal" with the legal notice and the privacy notice. Bottom right: the one dark button that leads on.
+- Top: the name, which leads to the intro, the steps, the last run with the new deals of its day, which leads to chapter 7, and "Legal" with the legal notice and the privacy notice. Bottom right: the one dark button that leads on.
 - Nine towers in a row on a wide screen, five on a phone; the rest is one line of text that opens a list.
 - The sentence stands where no tower is tall.
-- Explore is the free part after the story. It is the only place with a side card, a legend, and towers that show received and paid money in one. The card ends with the link "All deals" to the report.
+- The intro has a key of three short lines, for what its tiles are. Explore is the free part after the story. It is the only place with a side card, a legend of the layers, and towers that show received and paid money in one. The card ends with the link "All deals" to the report.
 
 ## Elevation & Depth
 
@@ -109,23 +109,12 @@ Depth comes from the isometric drawing alone: three faces, a slab under each tow
 
 ## Shapes
 
-Square corners everywhere, lines of 1px in ink around cards and switches. Each layer has its own surface, drawn only where it is large enough to be read:
-
-| Layer | Wall | Roof |
-|---|---|---|
-| Data centres | server slots with two small lights | four fans |
-| Chips & hardware | contacts | a chip |
-| Cloud & computing | a glass front, some windows lit | a cloud |
-| Models & software | lines of text | a spark |
-| Money | the edge of a coin | a coin |
-| Power & land | panels | a flash |
-
-The surface never changes the outline, the footprint or the height, and the storeys stay countable.
+Square corners everywhere, lines of 1px in ink around cards and switches. Every tower has the same plain facade, whatever its layer: a band of glass along each storey and a plain roof, a field behind a narrow edge. The layer is told by its colour alone. The facade is drawn only where it is large enough to be read; where a storey is lower than 9 pixels, a line marks every $100 bn instead of every $20 bn, so that the walls do not turn into stripes. The ground has plain slabs, no tiles at random (spec 019).
 
 ## Components
 
-- **Steps:** text with a 3px line below. The current step is bold and its line is `step`. On narrow screens the other steps show only their number.
-- **Next:** the only filled button. It names where it leads: "Next: Who pays?".
+- **Steps:** text with a 3px line below. The current step is bold and its line is `step`. Below 1440 pixels the other steps show only their number.
+- **Next:** the only filled button. It names where it leads: "Next: Who pays?". In the intro it reads "Start".
 - **Switch:** two or more square buttons side by side, the chosen one is ink with white text.
 - **Card:** opens on a click on a tower or on a line of text, white with a 1px ink line and a cross to close it. One title, then one row per deal: amount, all names, date, link to the source.
 - **Opened tower:** rises with a spring and comes apart into its deals, with the amounts beside it. The others turn grey.
@@ -134,7 +123,8 @@ The surface never changes the outline, the footprint or the height, and the stor
 
 - Flight from the city to a ranking: about 1.35 s, ease in and out. Numbers and sentence appear only after landing.
 - Blocks that fall or fly are the size of their dollars. A block never appears as decoration.
-- In the chapters the loop stops when everything has landed. Nothing idles, blinks or pulses. Only in Explore do small cubes keep flying along the deals.
+- The intro plays once, about four seconds, and then stands still.
+- The loop stops when everything has landed, in Explore too. Nothing idles, blinks or pulses. Only while a tower of Explore is pointed at or opened does one small cube fly along each of its lines.
 - With `prefers-reduced-motion` everything jumps to its end state.
 
 ## Do's and Don'ts

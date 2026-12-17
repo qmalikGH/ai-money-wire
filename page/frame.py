@@ -12,6 +12,9 @@ from html import escape
 NAME = "AI Money Wire"
 # The public repository and its files, decided in spec 005
 REPOSITORY = "https://github.com/qmalikGH/ai-money-wire"
+# Where GitHub Pages publishes the site (spec 005). A link that is shared names its
+# preview picture by this address (spec 019)
+SITE = "https://qmalikgh.github.io/ai-money-wire/"
 RULE = f"{REPOSITORY}/blob/main/docs/ai-deal-rule.md"
 METHOD = f"{REPOSITORY}/blob/main/docs/extraction.md"
 NUMBERS = f"{REPOSITORY}/blob/main/docs/extraction-numbers.md"

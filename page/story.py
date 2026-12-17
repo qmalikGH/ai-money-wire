@@ -29,13 +29,23 @@ from page.details import style_hash
 from page.frame import (
     FILINGS_PAGE,
     LEGAL_PAGE,
+    METHOD,
     NAME,
     PRIVACY_PAGE,
     REPORT_PAGE,
+    REPOSITORY,
+    SITE,
     link,
 )
 
 SCRIPT = "story.js"
+# The picture of a shared link and the icon of the tab, files of the site (spec 019)
+PREVIEW = "preview.png"
+ICON = "icon.svg"
+DESCRIPTION = (
+    "Every filing day a program reads companies' filings at the SEC and shows who "
+    "committed how much money to whom in the AI boom, with a link to each source."
+)
 DATA_ID = "story-data"
 FONT = "fonts/inter-latin.woff2"
 HEADING = "who pays for the AI boom?"
@@ -50,7 +60,8 @@ STEPS = [
     (4, "4", "Who pays?"),
     (5, "5", "Who funds them?"),
     (6, "6", "Who depends on them?"),
-    (7, "", "Explore"),
+    (7, "7", "How do we know?"),
+    (8, "", "Explore"),
 ]
 # The three views of Explore
 VIEWS = [("city", "City"), ("world", "World"), ("usa", "USA")]
@@ -87,9 +98,10 @@ def top_part() -> list[str]:
     ]
     return [
         "<header>",
-        f"<b>{escape(NAME)}</b>",
-        '<button id="asof" aria-haspopup="dialog"></button>',
-        '<button id="src">Sources</button>',
+        # Spec 019: the name leads to the intro, the last run to chapter 7, where the
+        # sources stand
+        f'<button id="home">{escape(NAME)}</button>',
+        '<button id="asof"></button>',
         # New: the prototype had no way to the two notices
         '<button id="law">Legal</button>',
         "</header>",
@@ -114,6 +126,14 @@ def chapter_part() -> list[str]:
         ),
         '<h1 id="say" aria-live="polite"></h1>',
         '<div id="under"></div>',
+        # Chapter 7 shows these ways on (spec 019). They stand here, because the
+        # script may hold no address
+        (
+            '<p id="ways" hidden>'
+            f"{link(METHOD, 'How the filings are read')} "
+            f"{link(REPOSITORY, 'The code')} "
+            f"{link(REPORT_PAGE, 'All deals')}</p>"
+        ),
         "</section>",
     ]
 
@@ -126,7 +146,7 @@ def explore_part() -> list[str]:
         *(f'<button data-view="{view}">{name}</button>' for view, name in VIEWS),
         "</nav>",
         '<div class="legend" id="legend"></div>',
-        '<div class="foot"><p>Drag to turn, click a tower to lift it</p></div>',
+        '<div class="foot"><p>Point at a tower to see who pays it. Drag to turn</p></div>',
         '<aside id="card"></aside>',
     ]
 
@@ -142,13 +162,9 @@ def ranking_part() -> list[str]:
 
 
 def dialogs_part() -> list[str]:
-    """The sources, the newest deals, and the two notices."""
+    """The newest deals, and the two notices. The sources stand in chapter 7
+    since spec 019."""
     return [
-        '<dialog id="sources" aria-label="Sources">',
-        "<h2>Sources</h2>",
-        '<div id="from"></div>',
-        '<button class="done">Close</button>',
-        "</dialog>",
         '<dialog id="news" aria-label="Newest deals">',
         "<h2>Newest deals</h2>",
         (
@@ -194,6 +210,15 @@ def story_page(data: dict) -> str:
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
         f'<meta http-equiv="Content-Security-Policy" content="{escape(policy(STYLE), quote=False)}">',
         f"<title>{escape(NAME)}: {escape(HEADING)}</title>",
+        # What a shared link shows, and the icon of the tab (spec 019). The picture
+        # holds no number, so it never goes out of date
+        f'<meta name="description" content="{escape(DESCRIPTION)}">',
+        f'<meta property="og:title" content="{escape(NAME)}: {escape(HEADING)}">',
+        f'<meta property="og:description" content="{escape(DESCRIPTION)}">',
+        f'<meta property="og:image" content="{SITE}{PREVIEW}">',
+        '<meta property="og:type" content="website">',
+        '<meta name="twitter:card" content="summary_large_image">',
+        f'<link rel="icon" href="{ICON}" type="image/svg+xml">',
         f"<style>{STYLE}</style>",
         "</head>",
         "<body>",
@@ -237,7 +262,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; 
 canvas.drag { cursor: grabbing; }
 canvas.hot { cursor: pointer; }
 header { position: absolute; left: clamp(16px, 3vw, 44px); right: clamp(16px, 3vw, 44px); top: 0; height: 72px; display: flex; align-items: center; gap: 14px; z-index: 3; white-space: nowrap; }
-header b { font-weight: 700; margin-right: auto; }
+header #home { font-weight: 700; margin-right: auto; font-size: 15px; text-decoration: none; color: var(--ink); }
 header .near2 { display: none; }
 header button { background: none; border: 0; padding: 8px 0; font-size: 13px; cursor: pointer; text-decoration: underline; text-decoration-color: #b9bcc8; text-underline-offset: 3px; }
 
@@ -285,6 +310,19 @@ h1.one strong { display: block; font-size: clamp(50px, min(8.4vw, 14vh), 128px);
   from { opacity: 0; transform: translateY(8px); }
 }
 #under p { margin: 10px 0 0; color: var(--mute); font-size: 17px; }
+
+/* The intro and chapter 7 (spec 019): the question large, then a few short lines; in chapter 7 the
+   lines keep to the left, where its three towers leave room */
+h1.intro { font-size: clamp(34px, min(5vw, 8vh), 72px); }
+.c0 .key, .c7 #under, #ways { pointer-events: auto; }
+.c0 .key { font-size: 15px; max-width: 34em; }
+.c7 #under, .c7 h1 { max-width: min(44em, 40vw); }
+.c7 #under p { font-size: 15px; }
+.c7 #under .credits { font-size: 13px; }
+.c7 #under button { background: none; border: 0; padding: 0; font: inherit; color: var(--ink); cursor: pointer; text-decoration: underline; text-decoration-color: #b9bcc8; text-underline-offset: 3px; }
+#ways { margin: 14px 0 0; display: flex; gap: 18px; font-size: 15px; }
+#ways[hidden] { display: none; }
+#ways a, #under a { color: var(--ink); text-decoration-color: #b9bcc8; text-underline-offset: 3px; }
 
 /* Chapter 2: investments or orders */
 #switch { display: none; position: absolute; top: 72px; left: 44px; z-index: 3; }
@@ -406,7 +444,8 @@ td button:hover { text-decoration-color: currentColor; }
 @media (max-width: 1300px) {
   #steps button { font-size: 13px; }
 }
-@media (max-width: 1180px) {
+/* Spec 019: with chapter 7 the names of the other steps have no room below 1440 pixels */
+@media (max-width: 1439px) {
   #steps button { padding: 0 14px; }
   #steps button:not([aria-current=step]):not(:last-child) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
@@ -474,10 +513,13 @@ aside .all a { color: inherit; text-decoration-color: #b9bcc8; text-underline-of
 aside .less { font-size: 17px; line-height: 33px; }
 li .less { flex: none; font-size: inherit; line-height: inherit; }
 @media (min-width: 981px) {
-  h1.less { margin-right: 230px; }
+  h1.less, .x #say { margin-right: 230px; }
 }
 
 /* "Legal" needs room in the header. So the word "Checked" before the last run is only for screen readers on a phone, and in two more ranges of width: with it the last run would touch the steps there, at 1200 pixels by 10 on a usual day and by 50 on a day with nothing new */
+@media (max-width: 699px) {
+  .c7 #under, .c7 h1 { max-width: none; }
+}
 @media (max-width: 699px), (min-width: 1181px) and (max-width: 1340px), (min-width: 1600px) and (max-width: 1699px) {
   header { gap: 10px; }
   header .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
