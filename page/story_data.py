@@ -1012,16 +1012,25 @@ def proof_data(store, measured: dict) -> dict:
     019): how many filings the model read and on which filing days, how many it
     marked as reporting a deal, and the two measurements that the start page
     names. "measured" holds them as page.build counts them: "person" (rows,
-    first, final) and "lists" (agree, checked)."""
+    first, final) and "lists" (agree, checked).
+
+    "days" holds each filing day with the filings read and marked on it,
+    [day, read, marked], the oldest first: the intro lays the filings out in
+    rows by their day (spec 020)."""
     answers = store.rows("answers")
     days = {row["accession"]: row["day"] for row in store.rows("filings")}
     read = [days[row["accession"]] for row in answers if row["accession"] in days]
     flagged = [row for row in answers if row["label"] in ("yes", "borderline")]
+    marked = Counter(
+        days[row["accession"]] for row in flagged if row["accession"] in days
+    )
+    per_day = Counter(read)
     return {
         "read": len(answers),
         "flagged": len(flagged),
         "first": min(read, default=""),
         "last": max(read, default=""),
+        "days": [[day, per_day[day], marked[day]] for day in sorted(per_day)],
         **measured,
     }
 

@@ -466,6 +466,7 @@ def page_of_the_world() -> dict:
             "from": {"ledger": 180, "tracker": 50, "filing": 4.7},
         },
         "proof": {"read": 3, "flagged": 2, "first": "2026-12-01", "last": "2026-12-15"}
+        | {"days": [["2026-12-01", 1, 1], ["2026-12-07", 1, 1], ["2026-12-15", 1, 0]]}
         | {"person": {"rows": 19, "first": 4, "final": 17}}
         | {"lists": {"agree": 11, "checked": 15}},
         "licence": dict(check_story.LICENCE),

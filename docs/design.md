@@ -1,6 +1,56 @@
 # Design of the page
 
-The design of the page, newest first: the intro, the proof and the review of package 019, the story page of package 018, the detailed map of package 016, the report of 2026-12-14, then the results of package 013.
+The design of the page, newest first: Explore, its maps and the intro of package 020, the intro, the proof and the review of package 019, the story page of package 018, the detailed map of package 016, the report of 2026-12-14, then the results of package 013.
+
+## Explore, its maps and the intro of package 020
+
+After package 019 Q looked at the published page on 2026-12-17 and named six points: the towers of Explore look different from those of "How big?", the cubes that float between the towers disturb, the world map cannot be zoomed, Explore should start on the world, it is unclear what filings and deals are and what the colours mean, and it should be clearer that the data are daily. Claude proposed a solution for each, and Q approved them ([`specs/020-explore-and-intro.md`](../specs/020-explore-and-intro.md)).
+
+### What changed
+
+- **One look for the towers.** Explore's city draws its towers as chapter 1 does, in the scale of chapter 1: one block in the layer's colour, a storey of $20 bn, as tall as what the company receives. A switch "Receives | Pays" under the views shows what a company pays instead, in its own scale, so that the largest payer is as tall as the largest receiver. The maps keep their smaller scale, of the measure shown. The pale body of what a company pays is gone, and the key of the card says only "One storey: $20 bn". With "Pays" the sentence of the city names who pays the most: "Anthropic pays the most. The largest part of it goes to Broadcom."
+- **Still lines.** No cube travels. The lines of a pointed or opened tower, or of an opened layer or country, stand still: thicker for more dollars, with an arrow on the receiver's roof and the dollars written near it, left out where they would cover a name. Explore rests with a tower opened too.
+- **Explore starts on the world.** It begins with the city as chapter 1 shows it; after 0.9 seconds the camera pulls back and the towers fly to their head offices on the world map. With reduced motion it opens on the world map at once. "City" stays a button: the city sorts the companies by layer, not by place, so it is no level of the map's zoom.
+- **Zoom and move.** On the world map and on the map of the United States the wheel and two fingers zoom towards the point under them, and "+" and "−" towards the middle, from 1 to 6 times. A drag moves the map with the pointer; in the city it still turns it. Each view button sets the zoom and the move back. Zoomed in, a tower grows by the root of the zoom only, so it stays slender, and more names show. The sentence of a map stands on white, so that zoomed land does not run under it, and the hint below says "Drag to move, zoom with + and −".
+- **The intro explains.** The 4,129 filings lie in one row for each of the 12 filing days from 1 Dec to 16 Dec, the oldest at the back; "1 Dec" stands beside the first row, "16 Dec: 335 filings" beside the last, which is framed. The filings that the model marked turn dark in the row of their day, and the 18 deals read from filings rise there. Under the question and its sentence three lines come one after the other with the picture: what a filing is, that 94 of them report a deal and a language model marks them, and when a deal counts (final, both sides, dollars: 18 from these filings, 52 more from two public lists), with the six layers and their colours. The picture stands right of the words on a wide window and below them on a phone. The data hold the filings read and marked on each filing day (`proof.days`), and `page.check` counts them again (line "019-9").
+- **Daily.** The top says "Updated every filing day: 17 Dec, 18:31 UTC, 335 filings read, 12 new" from 1760 pixels, and from 1890 on a day with nothing new, whose line is longer; below that "Updated 17 Dec, 12 new". From 1440 to 1495 pixels the steps have a pixel less padding, so that "Updated" keeps its place there.
+
+### How it was checked
+
+- `page.check`'s rules on the copy of the tables after the run of 2026-12-17, 18:31 UTC: 63 lines, none failed.
+- The tests and the linter pass, but for the one test that fails only on Windows. New tests in Node: a tower of Explore's city against the same tower of chapter 1 (height, width and colour, at 1440 and 390 pixels), the largest payer with "Pays", the lines of an opened company with their arrows and dollars, the same at two times, the camera of a zoomed and moved map, the rows of the intro by day and its two days written, Explore beginning in the city and ending on the world map, resting with a company opened, the buttons, the wheel and two fingers within 1 and 6, the wheel towards the pointer, a drag that moves the map with the pointer and opens nothing, the view buttons that set the zoom back, a drag that turns the city, and "Pays", with and without reduced motion.
+- In Chromium the page at 1440 by 900 and 390 by 844, the intro also at 1280 by 720, 1024 by 768 and 1920 by 1080, and Explore with reduced motion: no error and no request to another address. The header measured at 113 widths from 1024 to 1920 pixels, on a usual day and on a day with nothing new: at least 13 pixels between the last run and the steps, at least 10 between it and "Legal".
+- No dollars for the model, no request to the SEC.
+
+### Screenshots
+
+![The intro](design/020-01-intro.jpg)
+
+![Explore begins in the city, as chapter 1 shows it](design/020-02-explore-city.jpg)
+
+![Explore ends on the world map](design/020-03-explore-world.jpg)
+
+![The world map zoomed in](design/020-04-world-zoomed.jpg)
+
+![The world map, Anthropic opened](design/020-05-world-open.jpg)
+
+![The city, OpenAI opened](design/020-06-city-open.jpg)
+
+![The city with "Pays"](design/020-07-city-pays.jpg)
+
+On a phone:
+
+![The intro on a phone](design/020-phone-01-intro.jpg)
+
+![Explore's world map on a phone](design/020-phone-02-explore-world.jpg)
+
+![The city on a phone, OpenAI opened](design/020-phone-03-city-open.jpg)
+
+### Open
+
+- Two fingers were tested in the stand-in of the tests, not on a phone. Safari and Firefox are not checked.
+- On a phone the map of Explore fills a small part of its canvas; zoom helps, but the canvas itself is as package 018 left it. The buttons "+" and "−" stand above the map there, beside the switch.
+- The questions that packages 018 and 019 left open stay open (below).
 
 ## The intro, the proof and the review of package 019
 

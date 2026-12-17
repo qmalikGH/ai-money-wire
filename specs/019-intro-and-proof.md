@@ -1,6 +1,6 @@
 # 019 Intro, proof and the corrections of the review
 
-Status: approved by Q on 2026-12-17, as the plan "Paket 019" with its five decisions
+Status: done on 2026-12-17 (pull request 16 of `ai-money-wire`). Approved by Q on 2026-12-17, as the plan "Paket 019" with its five decisions
 
 ## Goal
 

@@ -530,46 +530,123 @@ const METRON = 'Metron, Inc.';
   }
 }
 
-// ---------- Explore at rest: each tower shows what it receives at the bottom, in its full colour, and on
-// it what it pays, in a lighter colour, each part as tall as its dollars
+// ---------- Explore (spec 020): a tower of its city looks as in chapter 1, one block in its colour, as
+// tall as the same tower of chapter 1 at the same size of window. The switch "Pays" shows what a company
+// pays instead, its largest as tall as the largest of what they receive. At rest no line of money is
+// drawn; with a company opened its lines stand still, at most eight, each with an arrow
 {
   const page = open();
   const { api } = page;
   const { data } = api;
+  // a line of money: a path of 41 points in a colour, not the white lines of the storeys
+  const arcsOf = (drawn) =>
+    drawn.shapes.filter((shape) => shape.stroke && !shape.stroke.startsWith('rgba') && shape.points.length > 80);
   for (const [W, H] of [SIZES[0], SIZES[3]]) {
-    // where stepExplore() brings the towers of the city: each with all it receives (a) and pays (p)
-    for (const c of data.companies) Object.assign(c, { a: c.rec, p: c.pay, show: c.city });
-    const state = { ...START, ch: EXPLORE, g: 'dep' };
-    const camera = api.cameraFor(data, state, W, H, W > api.CARD_BESIDE);
-    const shot = api.shotOf(data, state, camera, W, H, 4000);
+    const side = W > api.CARD_BESIDE;
+    // where stepExplore() brings the towers of the city, and where chapter 1 has them
+    for (const c of data.companies) Object.assign(c, { a: c.rec, p: 0, show: c.city, lift: 0, hop: 0, lab: 1 });
+    const state = { ...START, ch: EXPLORE, g: 'dep', view: 'city' };
+    const camera = api.cameraFor(data, state, W, H, side);
+    const city = { ...START, ch: CITY };
+    const cityCamera = api.cameraFor(data, city, W, H, side);
+    const same = camera.zk === cityCamera.zk && camera.z === cityCamera.z;
+    check(same, `${W} Explore: its city has another scale than chapter 1`);
     const paper = new Paper();
-    const hits = api.drawExplore(paper, data, shot);
+    const hits = api.drawExplore(paper, data, api.shotOf(data, state, camera, W, H, 4000));
     check(!paper.wrong.length, `${W} Explore: ${paper.wrong[0]}`);
-    let both = 0; // the towers that receive and pay, each at least 2 px of it
+    const chapterPaper = new Paper();
+    const chapterHits = api.drawChapter(chapterPaper, data, api.shotOf(data, city, cityCamera, W, H, 4000));
+    let compared = 0;
     for (const { i, faces } of hits) {
       const c = data.companies[i];
-      if (c.rec * shot.zk < 2 || c.pay * shot.zk < 2) continue;
-      both++;
-      const [received, paid] = blocksOf(faces);
-      // whether the block is there and as tall as the dollars
-      const as = (block, dollars) => block && Math.abs(block.height - dollars * shot.zk) < 1e-6;
-      const tall = as(received, c.rec) && as(paid, c.pay);
-      const parts = 'what it receives below what it pays, each as tall as its dollars';
-      check(tall, `${W} Explore: ${c.name} does not show ${parts}`);
-      const shadeOf = (block) => lightness(fillOf(paper, block.faces[0])); // how light its first wall is
-      const lighter = tall && shadeOf(paid) > shadeOf(received);
-      check(lighter, `${W} Explore: what ${c.name} pays is not lighter than what it receives`);
+      const blocks = blocksOf(faces);
+      const [chapterBlock] = blocksOf(facesOf(chapterHits, i));
+      const [width, chapterWidth] = [sidesOf(faces), sidesOf(facesOf(chapterHits, i))].map(([l, r]) => r - l);
+      const alike =
+        blocks.length === 1 &&
+        Math.abs(blocks[0].height - chapterBlock.height) < 1e-6 &&
+        Math.abs(width - chapterWidth) < 1e-6 &&
+        fillOf(paper, blocks[0].faces[0]) === fillOf(chapterPaper, chapterBlock.faces[0]);
+      check(alike, `${W} Explore: the tower of ${c.name} does not look as in chapter 1`);
+      compared++;
     }
-    check(both > 5, `${W} Explore: only ${both} towers show both what they receive and what they pay`);
-    // at rest no line of money is drawn: an arc is a path of 41 points; with a company opened, its
-    // lines are, at most eight (spec 019)
-    const arcs = (drawn) => drawn.shapes.filter((shape) => shape.stroke && shape.points.length > 80).length;
-    check(arcs(paper) === 0, `${W} Explore draws ${arcs(paper)} lines of money at rest`);
-    const opened = new Paper();
+    check(compared > 20, `${W} Explore: only ${compared} towers of the city compared with chapter 1`);
+    // what they pay, in its own scale: the largest payer as tall as the largest receiver
+    const paying = { ...state, measure: 'pay' };
+    const payCamera = api.cameraFor(data, paying, W, H, side);
+    const tallest = (measure, zk) => Math.max(...data.companies.map((c) => c[measure])) * zk;
+    const equal = Math.abs(tallest('pay', payCamera.zk) - tallest('rec', camera.zk)) < 1e-6;
+    check(equal, `${W} Explore: the largest payer is not as tall as the largest receiver`);
+    check(arcsOf(paper).length === 0, `${W} Explore draws ${arcsOf(paper).length} lines of money at rest`);
+    // a company opened: its lines, each with an arrow in its colour, the same at another time
     const payer = data.rank.pay[0].i;
-    api.drawExplore(opened, data, api.shotOf(data, { ...state, sel: payer }, camera, W, H, 4000));
-    const lines = arcs(opened);
-    check(lines > 0 && lines <= 8, `${W} Explore draws ${lines} lines of an opened company, not 1 to 8`);
+    const drawAt = (t) => {
+      const opened = new Paper();
+      api.drawExplore(opened, data, api.shotOf(data, { ...state, sel: payer }, camera, W, H, t));
+      return opened;
+    };
+    const opened = drawAt(4000);
+    const lines = arcsOf(opened);
+    check(lines.length > 0 && lines.length <= 8, `${W} Explore draws ${lines.length} lines of an opened company`);
+    const arrows = opened.shapes.filter((s) => s.fill && s.points.length === 6 && lines.some((l) => l.stroke === s.fill));
+    check(arrows.length === lines.length, `${W} Explore draws ${arrows.length} arrows for ${lines.length} lines`);
+    const still = JSON.stringify(drawAt(9000).shapes) === JSON.stringify(opened.shapes);
+    check(still, `${W} Explore: the lines of an opened company move`);
+    const amounts = opened.texts.filter((text) => /^\$/.test(text.s));
+    check(amounts.length > 0, `${W} Explore writes no dollars beside the lines of an opened company`);
+  }
+}
+
+// ---------- the maps of Explore zoom and move (spec 020): the camera of the world map comes nearer by the
+// zoom and looks at a point moved by the pan
+{
+  const { api } = open();
+  const { data } = api;
+  const world = { ...START, ch: EXPLORE, view: 'world' };
+  const plain = api.cameraFor(data, world, 1440, 900, true);
+  const zoomed = api.cameraFor(data, { ...world, zoom: 2.5, pan: { x: 1, y: -0.5 } }, 1440, 900, true);
+  const near = Math.abs(zoomed.z - plain.z * 2.5) < 1e-9;
+  const moved = Math.abs(zoomed.cx - plain.cx - 1) < 1e-9 && Math.abs(zoomed.cy - plain.cy + 0.5) < 1e-9;
+  check(near && moved, 'the world map does not zoom and move with state.zoom and state.pan');
+  const cityZoomed = api.cameraFor(data, { ...START, ch: EXPLORE, view: 'city', zoom: 3 }, 1440, 900, true);
+  const city = api.cameraFor(data, { ...START, ch: EXPLORE, view: 'city' }, 1440, 900, true);
+  check(cityZoomed.z === city.z, 'the city of Explore zooms like a map');
+}
+
+// ---------- the intro (spec 020): the filings stand in rows by their filing day, the oldest at the back,
+// each as long as the filings read that day, with its marked tiles; all rows fit into the field. The first
+// and the last day are written beside their rows
+{
+  const { api } = open({ intro: true });
+  const { data } = api;
+  const proof = data.proof;
+  const { cell, across, rows } = api.introLayout(proof);
+  const days = rows.map((row) => row.day).join(' ');
+  check(days === proof.days.map(([day]) => day).join(' '), `the rows of the intro are not the days: ${days}`);
+  const read = rows.reduce((sum, row) => sum + row.read, 0);
+  check(read === proof.read, `the rows of the intro hold ${read} filings, not ${proof.read}`);
+  rows.forEach((row, d) => {
+    const before = rows[d - 1];
+    const behind = !before || row.y0 >= before.y0 + before.lines * cell;
+    check(behind, `the row of ${row.day} does not stand in front of the day before`);
+    check(row.lines === Math.ceil(row.read / across), `the row of ${row.day} has ${row.lines} lines`);
+    const marks = new Set(row.marks);
+    const marked = marks.size === row.marked && row.marks.every((k) => k >= 0 && k < row.read);
+    check(marked, `the row of ${row.day} does not mark ${row.marked} of its tiles`);
+  });
+  const last = rows.at(-1);
+  check(last.y0 + last.lines * cell <= api.FIELD + 1e-9, 'the rows of the intro do not fit into the field');
+  for (const [W, H] of [SIZES[0], SIZES[3]]) {
+    const state = { ...START, ch: api.INTRO };
+    const camera = api.cameraFor(data, state, W, H, W > api.CARD_BESIDE);
+    data.intro = { t0: -1e9 };
+    const paper = new Paper();
+    const shot = api.shotOf(data, state, camera, W, H, 10000);
+    api.drawChapter(paper, data, shot);
+    const texts = paper.texts.map((text) => text.s);
+    const lastDay = `16 Dec: ${last.read} filings`;
+    check(texts.includes('1 Dec') && texts.includes(lastDay), `${W} intro: the days are not written: ${texts}`);
+    inside({ shot, paper }, `${W} intro`);
   }
 }
 
