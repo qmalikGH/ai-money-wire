@@ -3164,14 +3164,15 @@ const WHY_NOT = {
 // "Inc." ends a sentence by itself
 const endSentence = (text) => (text.endsWith('.') ? text : text + '.');
 // A deal in the list of an opened tower; `lost`: chapter 6, an order of a payer that is switched
-// off
+// off. Where the ledger says how many years a deal runs, its amount says so (spec 019)
 function dealItem(l, lost) {
   const what = WHAT[l.g];
   const words = what ? what + ' ' + endSentence(l.who) + ' ' + WHY_NOT[l.g] + ' Not counted.' : l.who;
+  const term = l.y ? ` over ${l.y} ${l.y === 1 ? 'year' : 'years'}` : '';
   return el(
     'li',
     { class: what ? 'off' : lost ? 'lost' : undefined },
-    el('b', null, amountText(l)),
+    el('b', null, amountText(l) + term),
     el('span', null, words),
     el('small', null, day(l.day) + ' · ', sourceOf(l)),
   );

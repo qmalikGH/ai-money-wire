@@ -766,6 +766,24 @@ def test_a_limit_is_said_for_a_filing_and_for_a_deal_of_the_ledger(
     }
 
 
+def test_a_deal_of_the_ledger_says_how_many_years_it_runs(monkeypatch, tmp_path):
+    """Where the ledger states a term, the page says it with the amount (spec
+    019); elsewhere it says nothing."""
+    ledger = tmp_path / "ledger.csv"
+    ledger.write_text("id,value_qualifier,term_years\nlong,,5\nopen,,\n")
+    monkeypatch.setattr(story_data, "LEDGER_PATH", ledger)
+    data = story(
+        listed("Alpha", "One", 5, deal="long", list="ledger"),
+        listed("Beta", "One", 5, deal="open", list="ledger"),
+        filed("One", "Gamma", 5),
+    )
+    assert {row["to"]: row["y"] for row in data["list"]} == {
+        "Alpha": 5,
+        "Beta": 0,
+        "Gamma": 0,
+    }
+
+
 def test_a_backlog_of_the_ledger_is_not_ranked(monkeypatch, tmp_path):
     """The ledger marks a sum of all orders of a company as its backlog. It is
     not one deal, so it is not ranked and not in the total (spec 019)."""

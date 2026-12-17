@@ -34,10 +34,18 @@ from page.frame import (
     PRIVACY_PAGE,
     REPORT_PAGE,
     REPOSITORY,
+    SITE,
     link,
 )
 
 SCRIPT = "story.js"
+# The picture of a shared link and the icon of the tab, files of the site (spec 019)
+PREVIEW = "preview.png"
+ICON = "icon.svg"
+DESCRIPTION = (
+    "Every filing day a program reads companies' filings at the SEC and shows who "
+    "committed how much money to whom in the AI boom, with a link to each source."
+)
 DATA_ID = "story-data"
 FONT = "fonts/inter-latin.woff2"
 HEADING = "who pays for the AI boom?"
@@ -202,6 +210,15 @@ def story_page(data: dict) -> str:
         '<meta name="viewport" content="width=device-width, initial-scale=1">',
         f'<meta http-equiv="Content-Security-Policy" content="{escape(policy(STYLE), quote=False)}">',
         f"<title>{escape(NAME)}: {escape(HEADING)}</title>",
+        # What a shared link shows, and the icon of the tab (spec 019). The picture
+        # holds no number, so it never goes out of date
+        f'<meta name="description" content="{escape(DESCRIPTION)}">',
+        f'<meta property="og:title" content="{escape(NAME)}: {escape(HEADING)}">',
+        f'<meta property="og:description" content="{escape(DESCRIPTION)}">',
+        f'<meta property="og:image" content="{SITE}{PREVIEW}">',
+        '<meta property="og:type" content="website">',
+        '<meta name="twitter:card" content="summary_large_image">',
+        f'<link rel="icon" href="{ICON}" type="image/svg+xml">',
         f"<style>{STYLE}</style>",
         "</head>",
         "<body>",

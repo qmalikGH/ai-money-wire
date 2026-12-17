@@ -58,7 +58,7 @@ KEYS = {
     "countries": "id name rec pay tp tr n",
     "companies": "id name floor lon lat country place rec pay open city tp tr",
     "links": "p r usd who",
-    "list": "g by p pf to r f usd day who n q ks src via from",
+    "list": "g by p pf to r f usd day who n q ks src via from y",
     "new": "since now in out",
     "new.in": "name i f usd day",
     "new.out": "name f usd day seen",
@@ -357,6 +357,7 @@ def deals_in_filings(store, company_rows: list[dict]) -> list[dict]:
                     for row in rows
                 ],
                 limit="up to" if deal["up_to"] else "",
+                term=0,
                 # Only the newest deals show these two
                 title=f"{payer} pays {receiver}" if payer else deal["companies"],
                 amount=amount_text(deal),
@@ -372,6 +373,7 @@ def deals_in_lists(store, company_rows: list[dict]) -> list[dict]:
     names_in = earlier_names(store.rows("earlier_names"))
     limits = ledger_limits()
     backlogs = ledger_backlogs()
+    terms = ledger_terms()
 
     def named(value: str) -> list[str]:
         """The companies that a value of a list names."""
@@ -394,6 +396,7 @@ def deals_in_lists(store, company_rows: list[dict]) -> list[dict]:
                 named={name for value in sides for name in named(value)},
                 links=row["sec_sources"].split()[:1] or [LIST_PAGES[row["list"]]],
                 limit=limits.get(deal["deal"], ""),
+                term=terms.get(deal["deal"], 0),
                 **({"group": BACKLOG} if deal["deal"] in backlogs else {}),
             )
         )
@@ -405,6 +408,17 @@ def ledger_limits() -> dict[str, str]:
     with LEDGER_PATH.open(newline="", encoding="utf-8") as file:
         rows = csv.DictReader(line for line in file if not line.startswith("#"))
         return {row["id"]: LIMITS.get(row["value_qualifier"], "") for row in rows}
+
+
+def ledger_terms() -> dict[str, Decimal]:
+    """The years a deal of the ledger runs, where the ledger says so."""
+    with LEDGER_PATH.open(newline="", encoding="utf-8") as file:
+        rows = csv.DictReader(line for line in file if not line.startswith("#"))
+        return {
+            row["id"]: Decimal(row["term_years"])
+            for row in rows
+            if row.get("term_years")
+        }
 
 
 def ledger_backlogs() -> set[str]:
@@ -712,6 +726,7 @@ def parties_match(data: dict, tables: Tables) -> tuple[bool, str]:
         problems += compare_text(f"{key}, who", row["who"], deal["who"])
         problems += compare(f"{key}, n", row["n"], len(deal["payers"]))
         problems += compare(f"{key}, q", row["q"], deal["limit"])
+        problems += compare(f"{key}, y", row["y"], deal["term"])
         # The other companies of a round, for chapter 5, as far as they stand
         # in "companies"
         in_round = deal["named"] if deal["group"] == INVESTMENT else set()

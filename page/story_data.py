@@ -214,6 +214,8 @@ class Deal:
     address: str
     label: str
     origin: str
+    # How many years it runs, where the ledger says so, else 0 (spec 019)
+    term: float = 0.0
 
 
 def group_of(deal: str, kind: str) -> str:
@@ -309,6 +311,7 @@ def deals_of(store, report: Details) -> list[Deal]:
                 address=address,
                 label=label,
                 origin=origin,
+                term=float(listed.get("term_years") or 0),
             )
         )
     return deals
@@ -700,6 +703,7 @@ class Story:
             "src": deal.address,
             "via": deal.label,
             "from": deal.origin,
+            "y": deal.term,
         }
 
     def new_data(self) -> dict:

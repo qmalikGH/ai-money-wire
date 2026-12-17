@@ -144,7 +144,10 @@ def test_the_page_runs_its_one_script_and_holds_one_block_of_data(page):
 
 
 def test_the_page_has_no_tag_that_loads_or_sends_something(page):
-    assert {tag for tag, _ in page.tags} <= TAGS
+    # The one <link> names the icon of the tab, a picture of the site (spec 019)
+    assert {tag for tag, _ in page.tags} <= TAGS | {"link"}
+    links = [attributes for tag, attributes in page.tags if tag == "link"]
+    assert links == [{"rel": "icon", "href": "icon.svg", "type": "image/svg+xml"}]
 
 
 def test_the_page_leads_to_the_report_and_to_both_notices(page, script):

@@ -207,7 +207,7 @@ def deal(g, by, to, usd, day, source, src, **more):
         | {"r": NAMES.index(to) if to in NAMES else -1}
         | {"usd": usd, "day": day, "from": source, "src": src}
         | {"via": "SEC filing" if "sec.gov" in src else "Deal list"}
-        | {"who": by, "n": 1, "q": "", "ks": []}
+        | {"who": by, "n": 1, "q": "", "ks": [], "y": 0}
         | more
     )
 
