@@ -444,7 +444,8 @@ td button:hover { text-decoration-color: currentColor; }
 @media (max-width: 1300px) {
   #steps button { font-size: 13px; }
 }
-@media (max-width: 1180px) {
+/* Spec 019: with chapter 7 the names of the other steps have no room below 1440 pixels */
+@media (max-width: 1439px) {
   #steps button { padding: 0 14px; }
   #steps button:not([aria-current=step]):not(:last-child) span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
