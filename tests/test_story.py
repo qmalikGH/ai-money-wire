@@ -4,7 +4,8 @@ The page gets a few made-up values here, not the tables: what it holds does not
 depend on the day. The data of the page are tested in tests/test_story_data.py,
 its numbers in tests/test_check_story.py. The rules below are written here
 once more, as the spec says them, and not taken from page/check.py, which
-checks the committed page by them.
+checks the committed page by them. Pytest runs no script (spec 018, decision
+3): what the script does is tested in Node, in tests/story/.
 """
 
 import base64
@@ -168,7 +169,9 @@ def test_the_title_names_the_site_and_its_question(html):
     ]
 
 
-def test_legal_stands_beside_sources_and_opens_both_notices(html, script):
+def test_legal_stands_beside_sources_and_opens_both_notices(html):
+    # That a click on "Legal" opens it, and that the keys of the chapters rest
+    # while it is open, is tested in tests/story/test_page.js
     header = re.search(r"<header>(.*?)</header>", html, re.DOTALL).group(1)
     buttons = re.findall(r'<button id="(\w+)"[^>]*>([^<]*)</button>', header)
     assert buttons == [("asof", ""), ("src", "Sources"), ("law", "Legal")]
@@ -178,17 +181,10 @@ def test_legal_stands_beside_sources_and_opens_both_notices(html, script):
         ("privacy.html", "Privacy notice"),
     ]
     assert "<p>Nothing here is investment advice.</p>" in dialog.group(1)
-    # A click on "Legal" opens it, and the keys of the chapters rest while it
-    # is open. Pytest runs no script (spec 018, decision 3), so this is text
-    assert "q('#law'))$('legal').showModal()" in script
-    assert "$('legal').open" in script
 
 
-def test_the_card_of_explore_ends_with_all_deals_in_every_state(script):
-    # Every state of the card is written by one call, which ends with the link
-    assert script.count("fill($('card'),") == 1
-    last = "el('p',{class:'all'},el('a',{href:'report.html'},'All deals')));"
-    assert re.search(r"fill\(\$\('card'\),[^;]*" + re.escape(last), script)
+# That the card of Explore ends with "All deals" in every state is tested in
+# tests/story/test_page.js
 
 
 def test_the_line_all_deals_makes_the_card_at_most_20_pixels_taller():
@@ -249,52 +245,13 @@ def test_the_script_names_no_company(script):
 
 def test_no_sum_that_rounds_to_nothing_is_written_as_0_or_none(script):
     # A company or a pair can pay less than half a million dollars, which the
-    # data round to 0 (contract of package 018, amendment 4). Every sum of a
-    # company, a layer or a country goes through amount(), which then writes
-    # "less than" the step of the rounding, and no share is made of 0 by 0
+    # data round to 0 (contract of package 018, amendment 4). No sum of a
+    # company, a layer or a country goes to money() directly, and no share is
+    # made of 0 by 0: amount() writes "less than" the step of the rounding.
+    # The words themselves are tested in tests/story/
     assert re.findall(r"money\(\w+\.(?:rec|pay)\)", script) == []
-    assert not re.search(r"\[1\]/\w+\.(?:rec|pay)", script)
-    steps = (
-        "{company:'less than $1 m',group:'less than $10 m',abroad:'less than $100 m'}"
-    )
-    assert f"const LESS={steps};" in script
-    for written in [
-        # a company, a layer or a country, in the sentence and in the card
-        "x[side]?money(x[side]):x[side==='rec'?'tp':'tr']?x.less:'none'",
-        # a partner in the list of the card, and a country in the table of USA
-        "l.usd?el('em',null,money(l.usd)):el('em',{class:'less'},LESS.company)",
-        "v?money(v):LESS.abroad",
-    ]:
-        assert written in script
+    assert not re.search(r"\[1\]\s*/\s*\w+\.(?:rec|pay)", script)
 
 
 # The other corrections asked for after the first verification, on 2026-12-17,
-# each as the code that makes it. Pytest runs no script (spec 018, decision 3),
-# so they stand here as text: none of them can go without this list changing
-CORRECTIONS = {
-    # spec 018, In scope 5: a frame can carry a time from before the click
-    "the camera's progress stays within 0 and 1": (
-        "const q=cam?Math.max(0,Math.min(1,(now-cam.t)/cam.d)):1"
-    ),
-    # the names of the layers stand in a picture of their own
-    "the ground is drawn again once the font has come": (
-        "document.fonts?.ready.then(()=>{key='';wake()})"
-    ),
-    "chapter 5 writes the names of a round only in 90 pixels or more": (
-        "say=beside-small*7<90?0:beside"
-    ),
-    "one company not shown in chapter 3 is written in the singular": (
-        "${D.new.out.length===1?'its':'their'} first money here"
-    ),
-    "a company without a layer is new in chapter 3, not of another layer": (
-        "q.f==='unplaced'?'new here, not placed on a layer yet'"
-    ),
-    "a round with more payers than chapter 5 names ends in others": (
-        "const others=said.more?[...said.others,'others']:said.others"
-    ),
-}
-
-
-@pytest.mark.parametrize("code", CORRECTIONS.values(), ids=CORRECTIONS.keys())
-def test_the_script_holds_the_correction(script, code):
-    assert code in script
+# are tested by what the script does, in tests/story/
