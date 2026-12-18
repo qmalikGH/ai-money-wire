@@ -49,7 +49,7 @@ deal,companies,filings,first_day,last_day
 0001193125-26-493171,Planet Labs PBC and a European defense and intelligence customer,2,2026-12-10,2026-12-10
 0001213900-26-128252,"Elvictor Group, Inc. and Quick Capital, LLC",1,2026-12-10,2026-12-10
 0001213900-26-128442,"Burtech Acquisition Corp II and Lia Invest, LLC",1,2026-12-10,2026-12-10
-0001493152-26-056297,"Soluna Holdings, Inc and Applied Digital",1,2026-12-11,2026-12-11
+0001493152-26-056297,"Soluna Holdings, Inc and Applied Digital",2,2026-12-11,2026-12-17
 0001493152-26-056395,GIBO HOLDINGS Ltd and Chinese Top Asset Management Holdings Limited,1,2026-12-11,2026-12-11
 0001104659-26-136772,"ConnectM Technology Solutions, Inc. and 33 Ventures Group LLC",1,2026-12-14,2026-12-14
 0001185185-26-005997,"Exascale Labs Holdings Inc. and Fluxion AI, Inc.",1,2026-12-14,2026-12-14
@@ -83,3 +83,7 @@ deal,companies,filings,first_day,last_day
 0001528396-26-000086,"Guidewire Software, Inc. and Hyperexponential Ltd",1,2026-12-16,2026-12-16
 0001537435-26-000100,"TECOGEN INC. and Opus Bloom Capital, LLC",1,2026-12-16,2026-12-16
 0001683168-26-009584,"Glow Holdings, Inc. and a party not named",1,2026-12-16,2026-12-16
+0000065270-26-000079,METHODE ELECTRONICS INC and a party not named,1,2026-12-17,2026-12-17
+0001104659-26-138076,FUELCELL ENERGY INC and Fit Energy USA LP,1,2026-12-17,2026-12-17
+0001193125-26-500457,"WOLFSPEED, INC. and Micron Technology, Inc.",1,2026-12-17,2026-12-17
+0001213900-26-130292,Agencia Comercial Spirits Ltd. and an independent Singapore-based provider of AI computing resources,1,2026-12-17,2026-12-17
