@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Explore AI orders and financing, trace agreements to SEC filings and see how suppliers depend on major buyers.">
+<title>AI Money Wire — Who pays for the AI boom?</title>
+<style>{{STYLE}}</style></head>
+<body id="top">
+<header><nav class="wrap">
+<a href="#top" class="brand"><svg viewBox="0 0 42 32" width="38" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="5" d="M2 7H12C21 7 21 25 30 25H40M2 16H11C21 16 21 7 30 7H40M2 25H11C21 25 21 16 30 16H40"/></svg>AI Money Wire</a>
+<div class="links"><a href="#market">Market</a><a href="#scenario">Dependencies</a><a href="#feed">SEC tracker</a><a href="#method">Method</a></div>
+<a class="code" href="https://github.com/qmalikGH/ai-money-wire">GitHub</a></nav></header>
+<main>
+<section class="hero wrap">
+<div><div class="eyebrow"><i></i> SEC filing tracker &nbsp; / &nbsp; <span id="date"></span></div>
+<h1>Who pays for<br>the <em>AI boom?</em></h1>
+<p class="intro">I built a pipeline that reads SEC filings, identifies AI deals and checks the quoted evidence against the original documents.</p>
+</div>
+<figure><div class="line"><small>Buyer</small><small>Order value · USD</small><small>Supplier</small></div>
+<div id="flow"></div>
+<figcaption id="caption"></figcaption></figure>
+</section>
+<div class="wrap" id="explorer">
+<div class="line"><small>3D Explorer &nbsp; / &nbsp; Orders and financing</small></div>
+<iframe id="cityframe" title="3D company explorer" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"></iframe>
+</div>
+<div class="band"><div class="wrap metrics" id="metrics"></div></div>
+<section class="wrap pair" id="evidence">
+<div><small>01 &nbsp; / &nbsp; Inside a filing</small><h2>One sentence.<br>One traceable deal.</h2><p>DataMeds AI licensed a healthcare platform from REBOOT Health AI. Select a field to see where the model found the evidence.</p>
+<div id="fields" class="tabs"></div></div>
+<article class="paper"><div class="line"><small>Form 8-K &nbsp; / &nbsp; DataMeds AI</small><small>02 Dec 2026</small></div>
+<blockquote id="quote"></blockquote><div class="line"><strong id="answer"></strong><a href="https://www.sec.gov/Archives/edgar/data/2030763/000149315226055021/form8-k.htm">Original filing</a></div></article>
+</section>
+<section class="wrap" id="market">
+<small>02 &nbsp; / &nbsp; Market overview</small>
+<h2>Who leads the rankings?</h2>
+<div class="line controls"><div id="metric" class="tabs"></div>
+<label>Source <select id="source"><option value="all">All sources</option><option value="filing">SEC pipeline</option><option value="external">Public lists</option></select></label></div>
+<div class="pair compact"><div><div id="insight" aria-live="polite"></div><p id="context"></p>
+<label><input type="checkbox" id="strict"> Hide borderline SEC cases</label><br>
+<button class="link" id="all"></button></div><div id="ranking"></div></div>
+<details><summary>What do these amounts measure?</summary><p>Orders cover goods and services. Financing includes debt, equity and project funding. Values can span several years and include upper and lower bounds. They are reported commitments, not cash paid or market shares. Guarantees, takeovers, the equipment lease and backlog figures are excluded. The rankings use a sample of disclosures and public lists with different coverage periods.</p></details>
+</section>
+<div class="dark" id="scenario"><section id="pinned" class="wrap">
+<div class="line"><small>03 &nbsp; / &nbsp; Dependencies</small><span class="scroll-hint">Scroll to compare ↓</span></div>
+<div class="pair">
+<div><h2>What if a major buyer stepped away?</h2>
+<div id="stages" aria-label="Order scenarios" role="group"><button>01 &nbsp; All orders</button><button>02 &nbsp; Without Anthropic</button><button>03 &nbsp; Without both</button></div>
+<p id="takeaway"></p>
+<div id="remove"><label><input type="checkbox" value="Anthropic"> Remove Anthropic</label><label><input type="checkbox" value="OpenAI"> Remove OpenAI</label></div></div>
+<div><div id="left" aria-live="polite"></div><div id="impact"></div><div class="key">Remaining orders <span>Removed orders</span></div></div>
+</div>
+<p class="scenario-note">The five largest suppliers stay in the same order. Only recorded orders are subtracted. This is not a revenue forecast.</p>
+</section></div>
+<section class="wrap" id="feed"><small>04 &nbsp; / &nbsp; SEC tracker</small><h2>Latest findings</h2><p>Recent candidates from the pipeline, including borderline cases and agreements without a disclosed price. Open a row to inspect the filing.</p>
+<div id="news"></div><button id="more" class="link">Show more ↓</button> &nbsp; <button class="link" id="filings">Browse matched filings →</button></section>
+<section class="wrap" id="method"><small>05 &nbsp; / &nbsp; How I built it</small><h2>From SEC filings to a searchable dataset</h2>
+<div class="steps">
+<div><b>01 &nbsp; Collect</b><p>Twice a day, GitHub Actions runs a Python collector for 8-K, 6-K and 10-Q filings and amendments.</p></div>
+<div><b>02 &nbsp; Extract</b><p>One model flags AI agreements. A second extracts the parties, amount, payer, type and status with supporting quotes.</p></div>
+<div><b>03 &nbsp; Check</b><p>Code looks for the exact text. A matched quote still needs interpretation, especially when a filing describes several deals.</p></div>
+<div><b>04 &nbsp; Publish</b><p>Python groups related filings and reconciles company names. Supabase stores the records. The website uses a static export.</p></div></div>
+<details><summary>How reliable is the extraction?</summary><p>On 71 test filings, the model agreed with a model-generated reference on 63 amounts and 60 payer fields. The program located 321 of 326 quotes. These results measure different things. A literal match does not establish that the amount belongs to the right agreement.</p><a href="https://github.com/qmalikGH/ai-money-wire/blob/main/docs/fields-numbers.md">Read the evaluation</a></details>
+<details><summary>Data sources and coverage</summary><div id="credits"></div></details>
+</section></main>
+<footer class="wrap line"><b>AI Money Wire</b><a href="https://github.com/qmalikGH/ai-money-wire">GitHub</a><a href="https://qmalikgh.github.io/ai-money-wire/legal.html">Legal</a><a href="https://qmalikgh.github.io/ai-money-wire/privacy.html">Privacy</a><a href="#top">Back to top ↑</a></footer>
+<dialog id="dialog" aria-label="Explorer"><div class="line"><b id="heading"></b><button id="close">Close ×</button></div><div id="body"></div></dialog>
+<script type="application/json" id="data">{{DATA}}</script>
+<template id="atlas">{{MAP}}</template>
+<script>{{SCRIPT}}</script>
+<!-- Inter font license
+{{LICENSE}}
+--></body></html>

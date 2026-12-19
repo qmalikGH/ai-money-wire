@@ -7,8 +7,7 @@
 # in a public repository, because GitHub Pages of a private repository needs a
 # paid plan. In a private repository its jobs are skipped.
 #
-# The page is not built here: it is the folder page/site as committed, so the
-# pages on the web are the files in the repository (criterion 12).
+# The portfolio home is built from the committed story and CSV exports.
 name: Page
 
 on:
@@ -37,6 +36,9 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: "3.14"
+
+      - name: Build the portfolio home from the current snapshot
+        run: python portfolio/build.py page/site/index.html
 
       - name: Write the page of the legal notice, or stop if the secret is empty
         env:

@@ -1,0 +1,278 @@
+:root {
+  --ink: #121e33;
+  --mute: #526078;
+  --line: #dce1ea;
+}
+body {
+  background: #f5f8fc;
+}
+#stage header,
+#stage #steps {
+  display: none;
+}
+#stage {
+  background:
+    radial-gradient(#d5dfea 0.7px, transparent 0.9px) center/16px 16px,
+    linear-gradient(145deg, #fff, #edf3fc);
+}
+#stage #tale {
+  top: 26px;
+  left: 28px;
+  max-width: 60%;
+  pointer-events: none;
+}
+#stage #say {
+  font-size: clamp(20px, 2.1vw, 28px);
+  font-weight: 550;
+  letter-spacing: -0.04em;
+  line-height: 1.16;
+}
+#say i {
+  font-size: 0.77em;
+  display: block;
+  margin-top: 6px;
+  letter-spacing: -0.02em;
+}
+#views,
+#measure,
+#zoom {
+  border: 1px solid #dce1ea;
+  border-radius: 9px;
+  overflow: hidden;
+  padding: 3px;
+  box-shadow: 0 3px 8px #18346708;
+}
+#views {
+  top: 22px;
+  right: 22px;
+}
+#tools {
+  top: 75px;
+  right: 22px;
+}
+#views button,
+#tools button {
+  border: 0 !important;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 550;
+  height: 34px;
+}
+#stage button[aria-pressed="true"] {
+  background: #2456e5;
+  color: white;
+}
+aside {
+  left: 24px;
+  width: 264px;
+  padding: 20px;
+  border-radius: 13px;
+  box-shadow: 0 12px 32px #223a6310;
+  border: 1px solid #dae3ef;
+  max-height: 68%;
+  overflow: auto;
+}
+aside .big {
+  font-size: 32px;
+  font-weight: 550;
+  letter-spacing: -0.05em;
+}
+aside small {
+  line-height: 1.5;
+}
+select,
+.back {
+  border-radius: 7px;
+  border-color: #cdd8e8;
+  font-size: 14px;
+}
+.legend span,
+.foot {
+  color: #455675;
+  font-size: 12px;
+}
+.sw {
+  border-radius: 3px;
+}
+#stage canvas {
+  touch-action: pan-y;
+}
+@media (min-width: 981px) {
+  .legend,
+  .map .legend {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    bottom: 48px;
+    gap: 12px;
+    max-width: calc(100% - 330px);
+  }
+  .foot {
+    bottom: 20px;
+  }
+}
+@media (max-width: 980px) {
+  #stage #tale {
+    max-width: none;
+    margin: 20px 0;
+  }
+  .x canvas {
+    height: clamp(300px, 78vw, 530px);
+  }
+  .x #tools #measure {
+    display: flex;
+    flex: 1;
+  }
+  .x #tools #measure button {
+    flex: 1;
+  }
+  #tools button,
+  #views button {
+    padding: 0 10px;
+  }
+  aside {
+    max-height: none;
+  }
+}
+@media (max-width: 980px) {
+  #stage aside {
+    width: auto;
+  }
+  #stage {
+    overflow: visible;
+  }
+}
+aside {
+  width: 292px;
+  max-height: 76%;
+  padding: 16px;
+}
+#stage.map #tale {
+  background: none;
+  padding-top: 0;
+}
+#stage #say {
+  margin-right: 0;
+}
+@media (min-width: 981px) {
+  #stage.map #tale {
+    padding-left: 0;
+    max-width: 72%;
+  }
+  #stage.map #say {
+    font-size: clamp(20px, 2.1vw, 25px);
+  }
+}
+@media (max-width: 980px) {
+  #stage aside {
+    max-height: none;
+  }
+}
+.map #zoom {
+  border-color: var(--line);
+}
+#zoom button {
+  font-size: 19px;
+}
+#views [data-view="world"] {
+  order: -1;
+}
+.firmhead,
+.firm {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.firmhead {
+  margin: 12px 0 4px;
+  font-size: 14px;
+}
+.firmhead strong {
+  margin-right: auto;
+  font-weight: 600;
+}
+.firms button,
+.browse {
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+.firmhead button {
+  font: 20px/1 Inter;
+  width: 28px;
+  height: 28px;
+  border: 1px solid #d5deeb;
+  border-radius: 7px;
+}
+.firmhead button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.firm {
+  position: relative;
+  width: 100%;
+  height: 42px;
+  text-align: left;
+  font-size: 13px;
+  font-weight: 550;
+  padding: 0 3px;
+  border-bottom: 1px solid #eef2f8 !important;
+}
+.firm span:first-child {
+  color: #677894;
+  font: 11px monospace;
+  flex: none;
+}
+.firm span + span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.firm b {
+  margin-left: auto;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.firm div {
+  position: absolute;
+  height: 2px;
+  bottom: 0;
+  left: 0;
+}
+.firms button:enabled:hover,
+.browse:hover {
+  background: #edf3ff;
+  color: #1945c9;
+}
+.firms small {
+  font-size: 12px;
+  margin: 9px 0;
+}
+.browse,
+.back {
+  display: block;
+  width: 100%;
+  border-radius: 8px;
+  padding: 9px;
+  font-weight: 550;
+  font-size: 13px;
+}
+.browse {
+  margin-top: 8px;
+  background: #eef3ff;
+  color: #2456e5;
+}
+@media (min-width: 981px) {
+  #card {
+    max-height: 78%;
+    bottom: 16px;
+  }
+}
+.selected-name{display:block;font-size:18px;letter-spacing:-.03em;margin-bottom:12px}
+@media(max-width:699px){
+  #card:has(.firms){display:flex;flex-direction:column}
+  #card .firms{order:-1;margin-bottom:8px}
+  .firmhead{margin-top:0}
+  .firmhead button{width:36px;height:36px}
+  #card .big{font-size:24px}
+}
