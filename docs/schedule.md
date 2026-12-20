@@ -2,7 +2,7 @@
 
 What package 008 built, and what it measured. Spec: `specs/008-schedule.md`.
 
-State on 2026-12-12: the package is on `main` (pull request 5, merged at 22:21 UTC). The check for names is measured (T11), the rehearsal has run, and the first run on GitHub ended without a failure (criterion 15). Still open: the measurement of GitHub's schedule over the seven days from 2026-12-13 to 12-19 (T12).
+State on 2026-12-20: the package is done. It is on `main` since 2026-12-12 (pull request 5, merged at 22:21 UTC). The check for names is measured (T11), the rehearsal has run, the first run on GitHub ended without a failure (criterion 15), and GitHub's schedule started the runs on 6 of the 7 days from 2026-12-13 to 12-19 (T12). By the rule of the spec, a small package builds the timer outside GitHub.
 
 ## What runs when
 
@@ -130,7 +130,42 @@ What this run did not show:
 
 ## GitHub's schedule (T12)
 
-Measured over the seven days after the merge, 2026-12-13 to 12-19. The result is written here after 2026-12-19.
+Measured on 2026-12-20 over the seven days after the merge, 2026-12-13 to 12-19, from GitHub's list of the runs of "Daily run" with the event "schedule". The start times in `.github/workflows/daily.yml` are 07:23 and 13:23 UTC, and did not change in the week.
+
+**Result: 6 of 7 days.** On 2026-12-13 the first run that the schedule started began at 22:55 UTC, after 17:00. On each of the six other days a run started by the schedule began before 17:00 UTC. Under spec 008 this is "6 or fewer": a small package builds the timer outside GitHub, with Supabase, as Q chose on 2026-12-06.
+
+| Day | First run started by the schedule (UTC) | Started before 17:00 |
+|---|---|---|
+| 2026-12-13 | 22:55 | no |
+| 2026-12-14 | 04:28 | yes |
+| 2026-12-15 | 03:46 | yes |
+| 2026-12-16 | 02:58 | yes |
+| 2026-12-17 | 14:27 | yes |
+| 2026-12-18 | 13:58 | yes |
+| 2026-12-19 | 13:21 | yes |
+
+The schedule started 14 runs in the seven days, for 14 start times. GitHub does not say which start time a run belongs to, so the table below gives for each run the latest start time before it, and how long after it the run began. On the first days the runs came up to 17 hours late, and the runs of 2026-12-14 to 12-16 began in the night, before the first start time of their day. From 2026-12-17 every run began within six hours of a start time.
+
+| Run started (UTC) | Latest start time before it | Later by |
+|---|---|---|
+| 12-13 22:55 | 12-13 13:23 | 9 h 32 min |
+| 12-14 04:28 | 12-13 13:23 | 15 h 05 min |
+| 12-15 03:46 | 12-14 13:23 | 14 h 23 min |
+| 12-15 10:54 | 12-15 07:23 | 3 h 31 min |
+| 12-16 02:58 | 12-15 13:23 | 13 h 35 min |
+| 12-16 06:39 | 12-15 13:23 | 17 h 16 min |
+| 12-16 18:04 | 12-16 13:23 | 4 h 41 min |
+| 12-16 21:51 | 12-16 13:23 | 8 h 28 min |
+| 12-17 14:27 | 12-17 13:23 | 1 h 04 min |
+| 12-17 18:30 | 12-17 13:23 | 5 h 07 min |
+| 12-18 13:58 | 12-18 13:23 | 0 h 35 min |
+| 12-18 18:13 | 12-18 13:23 | 4 h 50 min |
+| 12-19 13:21 | 12-19 07:23 | 5 h 58 min |
+| 12-19 17:43 | 12-19 13:23 | 4 h 20 min |
+
+13 of the 14 runs ended without a failure. The run of 2026-12-16 at 06:39 failed in its first step, because the database did not answer in time (error 522 of the service in front of it). That is no fault of the schedule: the next run, at 18:04, read the filings of 2026-12-15. Besides, Q or a session started three runs by hand, on 2026-12-13 at 20:09 and 20:16, and on 2026-12-17 at 15:00. They do not count for T12.
+
+No filing day was lost: each run looks back seven days, so a late start delays the page and costs no data. The runs that published the filing days 2026-12-14 to 12-18 began between 4 and 18 hours after the end of their day. Part of that is the SEC: the run of 2026-12-16 at 02:58 found no index yet for 2026-12-15.
 
 ## What differs from the spec
 
@@ -148,7 +183,7 @@ Measured over the seven days after the merge, 2026-12-13 to 12-19. The result is
 
 - **When the SEC puts the daily index online.** The spec assumes about 03:00 UTC. The log of the Collector will show at which of the two starts a day was first found.
 - **A weekday without a daily index.** The Collector logs such a day as "no filing day, or not out yet", and a run that finds only such days ends as "nothing new". That is right for a holiday and wrong when the SEC changes a file name, as it did on 2026-12-07. Since package 009 a run that finds nothing new while the newest filing day it knows is more than five days old ends as "no filing day" and shows as failed on GitHub. A gap of a day or two still warns no one: only the log of the Collector and the last day on the page show it.
-- **Whether GitHub starts the runs.** That is T12. Until it is measured, the two start times are a plan.
+- **Whether GitHub starts the runs on time after the first week.** T12 measured the first seven days: 6 of 7 (see "GitHub's schedule (T12)").
 - **Whether the logs of a failed run reach `main`.** The workflow commits after a failed run only if the run wrote that it reached its end. GitHub's runner reads that line also after a step that failed. The first failed run on GitHub shows it.
 - **Whether the start of "Page" works.** GitHub's documentation says that a workflow may start another one through `workflow_dispatch` with its own token. The first run on GitHub that changes the page shows it. The first run on GitHub did not change the page.
 - **Whether the key for the model on GitHub works.** See "The first run on GitHub".

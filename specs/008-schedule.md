@@ -1,6 +1,6 @@
 # 008 Schedule
 
-Status: approved
+Status: done, T12 at 6 of 7 days: a small package builds the timer outside GitHub
 
 ## Goal
 
