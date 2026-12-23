@@ -112,13 +112,26 @@ class FakeFields:
         )
 
 
+class CheckedStore(FolderStore):
+    """A folder of tables that refuses, as the database does, an answer or the
+    fields of a filing that the table filings does not hold."""
+
+    def replace(self, tables):
+        filings = tables["filings"] if "filings" in tables else self.rows("filings")
+        stored = {row["accession"] for row in filings}
+        for name in ("answers", "fields"):
+            if any(row["accession"] not in stored for row in tables.get(name, [])):
+                raise StoreError(f"{name}: a row without its filing")
+        super().replace(tables)
+
+
 class World:
     """A folder of tables for the database, the files of a run in a temporary
     folder, and stand-ins for every service."""
 
     def __init__(self, folder):
         self.folder = folder
-        self.store = FolderStore(folder / "database")
+        self.store = CheckedStore(folder / "database")
         self.clock = FakeClock()
         self.sec = TableSec(sec_table())
         self.batches = FakeService({A: YES_A})
@@ -677,6 +690,47 @@ def test_a_note_of_a_batch_comes_back_when_the_run_that_read_it_fails(world):
 
     assert (row["outcome"], row["answered"]) == ("published", 3)
     # The answers were read a second time. No batch was sent a second time
+    assert len(world.batches.sent) == 2
+
+
+def test_a_batch_is_read_after_the_run_that_stored_its_filings_failed(world):
+    # The run stores the filings, reads their answers and fails: the filings and
+    # the answers go back, the notes of the paid batches stay (spec 022)
+    world.failed_checks = ["the tests"]
+    assert world.run()["outcome"] == "failed check"
+    assert world.filings() == []
+    assert len(world.store.rows("pending_batches")) == 2
+
+    world.failed_checks = []
+    row = world.run()
+
+    assert (row["outcome"], row["answered"]) == ("published", 3)
+    assert len(world.answers()) == 3
+    assert world.store.rows("pending_batches") == []
+    # Read again, and not sent again
+    assert len(world.batches.sent) == 2
+
+
+def test_a_batch_waits_while_one_of_its_filings_cannot_be_fetched(world):
+    world.failed_checks = ["the tests"]
+    world.run()
+    world.failed_checks = []
+    notes = world.store.rows("pending_batches")
+    fetched = world.sec.answers[submission_address("2", B)]
+    world.sec.answers[submission_address("2", B)] = (500, None)
+
+    row = world.run()
+
+    # Thursday's batch holds B: read now, the answer for B would be lost
+    assert row["outcome"] == "waiting"
+    assert world.store.rows("pending_batches") == notes[:1]
+    assert {r["accession"] for r in world.answers()} == {C}
+
+    world.sec.answers[submission_address("2", B)] = fetched
+    row = world.run()
+
+    assert (row["outcome"], row["answered"]) == ("published", 2)
+    assert world.store.rows("pending_batches") == []
     assert len(world.batches.sent) == 2
 
 

@@ -21,7 +21,10 @@ What a run does:
    works again.
 2. For each batch that an earlier run sent, it reads the answers, with the
    check for names, whatever the month has cost: the batch is paid for. A
-   batch that has not ended stays noted, and the next run reads it.
+   batch that has not ended stays noted, and the next run reads it. After a
+   run that was put back, the filings of a batch are no longer stored: the
+   Collector fetches them first. While one of them is not fetched, the batch
+   waits, because an answer is stored only with its filing (spec 022).
 3. It takes the last seven days that are over, the oldest first, and none
    before 2026-12-05. For each day whose batch is not still waiting:
    - If the month has cost its budget, it stops here and ends as "stopped:
@@ -309,6 +312,27 @@ def refused_on(day: str) -> str:
     return f"{REFUSED} on {day}, so the run stopped there"
 
 
+def collect(day: str, now: datetime, parts: Parts, fresh_listings: set[str]) -> str:
+    """Runs the Collector for the day. Returns why the run stops here, or ""."""
+    client, remembered = new_client(parts.collect_client, parts)
+    listing = listing_address(day)
+    collect_day(
+        day,
+        client,
+        now.date(),
+        parts.store,
+        keep_listing=listing in fresh_listings,
+    )
+    fresh_listings.add(listing)
+    return refused_on(day) if client.refusals > remembered else ""
+
+
+def holds_the_batch(day: str, parts: Parts) -> bool:
+    """True if every filing of the day's waiting batch is stored as fetched."""
+    fetched = {filing["accession"] for filing in day_filings(day, parts.store)}
+    return set(pending_note(parts.store, MODEL, day)["accessions"]) <= fetched
+
+
 def answer_day(day: str, parts: Parts, read_notes: dict) -> str:
     """Runs the answer program for the day. Returns why the run stops here, or ""."""
     client, remembered = new_client(parts.answer_client, parts)
@@ -343,17 +367,25 @@ def handle_days(
 
     First it reads the answers of every batch that waits, also when its day
     is no longer among `days`, and whatever the month has cost: the batch is
-    paid for. Only then does the budget count, for collecting a day and for
-    sending a new batch.
+    paid for. A day whose filings were put back is collected again before.
+    Only then does the budget count, for collecting a day and for sending a
+    new batch.
     """
     read_days = waiting_days(parts)
+    fresh_listings = set()
     for day in read_days:
+        if not holds_the_batch(day, parts):
+            stop = collect(day, now, parts, fresh_listings)
+            if stop:
+                return "", stop
+            if not holds_the_batch(day, parts):
+                # The next run fetches the missing ones again
+                continue
         stop = answer_day(day, parts, read_notes)
         if stop:
             return "", stop
 
     month = f"{now:%Y-%m}"
-    fresh_listings = set()
     for day in sorted(set(days) | set(read_days)):
         if pending_note(parts.store, MODEL, day) is not None:
             # Its batch has not ended yet. The next run reads it
@@ -366,18 +398,7 @@ def handle_days(
             )
         stop = ""
         if not is_collected(day, parts):
-            client, remembered = new_client(parts.collect_client, parts)
-            listing = listing_address(day)
-            collect_day(
-                day,
-                client,
-                now.date(),
-                parts.store,
-                keep_listing=listing in fresh_listings,
-            )
-            fresh_listings.add(listing)
-            if client.refusals > remembered:
-                stop = refused_on(day)
+            stop = collect(day, now, parts, fresh_listings)
         if waits_for_answers(day, parts):
             # Also after a refusal: the answers of this day are asked for,
             # from the cuts that were fetched. Also a filing fetched after the

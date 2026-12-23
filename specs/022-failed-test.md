@@ -1,6 +1,6 @@
 # 022 Name the test that failed, and find out why
 
-Status: approved by Q on 2026-12-23
+Status: approved by Q on 2026-12-23, extended by Q the same day ("Erweitern und beheben"): items 8 and 9, criteria 6 and 7
 
 ## Goal
 
@@ -26,6 +26,11 @@ A file name and a function name of a test are text of our own code, already publ
 6. The result is written into `docs/schedule.md`, section "Results": the failed test and its cause, or that the run by hand passed and the cause is not known.
 7. If the run by hand fails and the cause is a mistake in a test or in the code that builds or checks the page, it is fixed in this package, with a test that fails without the fix, and Q starts a second run.
 
+Added after the run by hand of 2026-12-23 (`daily-20261223T164946Z`), which ended as "broke off: StoreError" before any test ran. The run of 12-22 had been put back: its filings left the database, the note of its paid batch for 12-21 stayed. The next run read that batch first, and the database refused the answers, because no filing stood behind them (the foreign key `answers_accession_fkey`, seen in the database's log). Every run would end this way. No test saw it, because the folder of tables that stands in for the database does not keep that rule.
+
+8. `daily/run.py`: before it reads a waiting batch, the run collects the batch's day if a filing of the batch is not stored as fetched. While one is not, the batch stays noted and is not read.
+9. In the tests the stand-in for the database refuses an answer or fields without their filing, as the database does, and two tests show item 8: they fail without it.
+
 ## Out of scope
 
 - A fix that changes stored data, a rule of what counts as an AI deal or as one deal, a number shown on the page, or a sentence of the page. Claude then shows Q the cause and the choices, and the fix gets its own spec.
@@ -42,6 +47,8 @@ A file name and a function name of a test are text of our own code, already publ
 3. `.venv/bin/pytest` and the linter pass on the branch.
 4. The run started by hand has ended, and `docs/schedule.md` says how, with the failed test and its cause or with "cause not known".
 5. If item 7 applied: the next run ends without "failed check".
+6. After a run that was put back, the next run reads the batch again, stores its answers and sends no second batch.
+7. While a filing of a waiting batch cannot be fetched, the run ends as "waiting", the note stays and no answer of that batch is stored.
 
 ## How to check
 
@@ -49,6 +56,7 @@ A file name and a function name of a test are text of our own code, already publ
 3. `.venv/bin/pytest` and `.venv/bin/ruff check . && .venv/bin/ruff format --check .`, and the checks on the pull request are green.
 4. Read the section in `docs/schedule.md`, and compare it with the row of the run in `data/daily_runs.csv`.
 5. The tab "Actions", workflow "Daily run": the run is green.
+6. and 7. `.venv/bin/pytest tests/test_daily.py`: `test_a_batch_is_read_after_the_run_that_stored_its_filings_failed` and `test_a_batch_waits_while_one_of_its_filings_cannot_be_fetched` pass.
 
 ## Decisions needed
 
