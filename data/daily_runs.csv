@@ -29,3 +29,4 @@ daily-20261222T150508Z,schedule,2026-12-15,2026-12-21,346,346,9,8,1,0,365,0.663,
 daily-20261222T195746Z,schedule,2026-12-15,2026-12-21,0,0,0,0,0,0,0,0,0,0,0,resting,the run before failed. A run started by hand works again
 daily-20261223T145747Z,schedule,2026-12-16,2026-12-22,0,0,0,0,0,0,0,0,0,0,0,resting,the run before failed. A run started by hand works again
 daily-20261223T164946Z,hand,2026-12-16,2026-12-22,0,0,0,0,0,0,0,0,0,0,0,broke off,error: StoreError
+daily-20261223T193900Z,schedule,2026-12-16,2026-12-22,0,0,0,0,0,0,0,0,0,0,0,resting,the run before failed. A run started by hand works again
