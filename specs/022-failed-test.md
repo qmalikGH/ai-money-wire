@@ -1,6 +1,6 @@
 # 022 Name the test that failed, and find out why
 
-Status: draft
+Status: approved by Q on 2026-12-23
 
 ## Goal
 
