@@ -42,7 +42,7 @@ The column `outcome` of the table `daily_runs` holds one of these. A run that en
 | no filing day | Nothing new, and the newest filing day the run knows is more than five days before the day of the run (package 009) | The run on GitHub shows as failed, so that a person looks. The schedule does not rest: the next run works as usual. Without a fault the gap is at most four days, over a weekend with a holiday, and five when the index of a day comes late |
 | waiting | A batch had not ended after 120 minutes | Its note is committed. The next run reads its answers and sends no second batch |
 | stopped: budget | The month has cost 20 dollars or more (15 until spec 021, 2026-12-17) | No day is collected and no batch is sent until the next month. A batch that an earlier run sent is still read. The run on GitHub shows as failed |
-| failed check | The tests or a check program failed on what the run wrote | The tables the run changed, the numbers file and the page are put back as they were. The logs are kept, and the note of every batch the run read. So the next run reads those answers again and pays nothing for them. The note of the row and the log on GitHub name up to ten failed tests by file and function, and nothing else the tests wrote (spec 022) |
+| failed check | The tests or a check program failed on what the run wrote | The tables the run changed, the numbers file and the page are put back as they were. The logs are kept, and the note of every batch the run read. So the next run fetches the filings of such a batch again, reads those answers and pays nothing for them (spec 022). The note of the row and the log on GitHub name up to ten failed tests by file and function, and nothing else the tests wrote (spec 022) |
 | broke off | The program met an error it does not handle | The same as after a failed check. The log keeps the kind of error, not its text |
 | resting | The run before ended as "failed check" or "broke off", and the schedule started this one | It does nothing. A run started by hand works again |
 | busy | Another program held the lock of the database (spec 014) | The run changed nothing and shows as failed on GitHub. The schedule does not rest: the next run works as usual |
@@ -131,6 +131,10 @@ What this run did not show:
 ## GitHub's schedule (T12)
 
 Measured over the seven days after the merge, 2026-12-13 to 12-19. The result is written here after 2026-12-19.
+
+## A run that could not read its own batch (2026-12-23)
+
+The run of 2026-12-22 failed its tests and was put back. The run by hand of 12-23 at 16:49 UTC ended as "broke off: StoreError": it read the batch that was still noted, and the database refused the answers, because their filings had been put back. No request had gone to the SEC and no dollar to the model. Since spec 022 the run fetches the filings of a waiting batch before it reads it. A batch waits while one of its filings is not fetched.
 
 ## What differs from the spec
 
