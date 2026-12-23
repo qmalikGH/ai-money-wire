@@ -64,6 +64,8 @@ The run commits nothing. The workflow commits what the run left.
 
 The run prints no quote and no text of a filing, and it does not print what
 the tests and the check programs wrote: the log of a run on GitHub is public.
+Of a failed test it takes the file and the function, which are names in our own
+code, and puts them into its log and its note (spec 022).
 """
 
 import contextlib
@@ -150,6 +152,14 @@ CHECKS = [
     ("page.check", ["-m", "page.check"]),
     ("fresh_sample.check", ["-m", "fresh_sample.check"]),
 ]
+# A line of pytest's summary for a test that failed. Only the file and the
+# function are taken from it: not the values in square brackets and not the
+# message, which can hold text of a filing (spec 022)
+FAILED_TEST = re.compile(
+    r"^(?:FAILED|ERROR) (tests/[\w/]+\.py(?:::\w+)*)(?=$|\s|\[)", re.MULTILINE
+)
+SUMMARY_START = "short test summary info"
+MAX_NAMED_TESTS = 10
 # The tests and the check programs need neither of them
 SECRETS = ("ANTHROPIC_API_KEY", "SEC_USER_AGENT")
 
@@ -760,10 +770,17 @@ def rebuild(store) -> None:
         path.write_text(page)
 
 
+def failed_tests(output: str) -> list[str]:
+    """The failed tests that pytest's summary names, each once, at most ten."""
+    _, _, summary_lines = output.rpartition(SUMMARY_START)
+    return list(dict.fromkeys(FAILED_TEST.findall(summary_lines)))[:MAX_NAMED_TESTS]
+
+
 def run_checks() -> list[str]:
     """Runs the tests and the check programs. Returns the names of those that failed.
 
-    Their output is not printed, and they do not get the two secrets.
+    Their output is not printed, and they do not get the two secrets. To "the
+    tests" the names of the failed tests are added (spec 022).
     """
     environment = {k: v for k, v in os.environ.items() if k not in SECRETS}
     failed = []
@@ -775,6 +792,10 @@ def run_checks() -> list[str]:
             capture_output=True,
             check=False,
         )
+        if result.returncode != 0 and name == "the tests":
+            tests = failed_tests(result.stdout.decode(errors="replace"))
+            if tests:
+                name = f"{name} ({', '.join(tests)})"
         print(f"{name}: {'ok' if result.returncode == 0 else 'FAILED'}", flush=True)
         if result.returncode != 0:
             failed.append(name)

@@ -987,7 +987,8 @@ def test_the_checks_get_no_secret(monkeypatch):
 
     def fake_run(command, env, **kwargs):
         seen.append(env)
-        return type("Result", (), {"returncode": 1 if "pytest" in command else 0})
+        returncode = 1 if "pytest" in command else 0
+        return type("Result", (), {"returncode": returncode, "stdout": b""})
 
     monkeypatch.setenv("ANTHROPIC_API_KEY", "a-key")
     monkeypatch.setenv("SEC_USER_AGENT", CONTACT_STRING)
@@ -997,6 +998,63 @@ def test_the_checks_get_no_secret(monkeypatch):
     assert len(seen) == len(run.CHECKS)
     assert all("ANTHROPIC_API_KEY" not in env for env in seen)
     assert all("SEC_USER_AGENT" not in env for env in seen)
+
+
+# What pytest -q writes about failed tests, here with a text that must not be
+# passed on wherever the output of a test can hold it (spec 022)
+PYTEST_OUTPUT = b"""..F.
+E       AssertionError: a sentence of a filing
+FAILED tests/test_a.py::test_above_the_summary
+=========================== short test summary info ============================
+FAILED tests/test_page.py::test_the_page - AssertionError: a sentence of a filing
+FAILED tests/test_page.py::test_a_row[a sentence of a filing] - assert 1 == 2
+FAILED tests/test_page.py::test_a_row[another sentence of a filing]
+a sentence of a filing
+ERROR tests/story/test_b.py::TestStory::test_c - KeyError: 'a sentence of a filing'
+ERROR tests/test_d.py
+2 failed, 1 passed in 1.00s
+"""
+
+
+def test_a_failed_test_is_named_and_nothing_else_of_its_output(monkeypatch, capsys):
+    def fake_run(command, **kwargs):
+        failed = "pytest" in command
+        stdout = PYTEST_OUTPUT if failed else b""
+        return type("Result", (), {"returncode": int(failed), "stdout": stdout})
+
+    monkeypatch.setattr(run.subprocess, "run", fake_run)
+
+    named = (
+        "the tests (tests/test_page.py::test_the_page, "
+        "tests/test_page.py::test_a_row, "
+        "tests/story/test_b.py::TestStory::test_c, tests/test_d.py)"
+    )
+    assert run.run_checks() == [named]
+    printed = capsys.readouterr().out
+    assert f"{named}: FAILED\n" in printed
+    assert "sentence" not in printed
+
+
+def test_at_most_ten_failed_tests_are_named():
+    lines = [f"FAILED tests/test_a.py::test_{number}" for number in range(12)]
+    output = "\n".join([run.SUMMARY_START, *lines])
+
+    assert run.failed_tests(output) == [
+        f"tests/test_a.py::test_{number}" for number in range(10)
+    ]
+
+
+def test_the_note_of_a_failed_run_names_the_failed_tests(world):
+    world.failed_checks = [
+        "the tests (tests/test_page.py::test_the_page)",
+        "page.check",
+    ]
+    row = world.run()
+
+    assert row["note"] == (
+        "failed: the tests (tests/test_page.py::test_the_page), page.check"
+    )
+    assert world.store.rows("daily_runs")[-1]["note"] == row["note"]
 
 
 def test_the_run_tells_the_workflow_that_it_reached_its_end(monkeypatch, tmp_path):
