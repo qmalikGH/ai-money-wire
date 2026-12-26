@@ -136,6 +136,13 @@ Measured over the seven days after the merge, 2026-12-13 to 12-19. The result is
 
 The run of 2026-12-22 failed its tests and was put back. The run by hand of 12-23 at 16:49 UTC ended as "broke off: StoreError": it read the batch that was still noted, and the database refused the answers, because their filings had been put back. No request had gone to the SEC and no dollar to the model. Since spec 022 the run fetches the filings of a waiting batch before it reads it. A batch waits while one of its filings is not fetched.
 
+## The failed test of 2026-12-22, replayed (2026-12-26)
+
+The run of 2026-12-22 did not keep the name of its failed test. On 2026-12-26 it was replayed in throwaway copies of the repository, with nine invented rows that have the same number of quotes and names as the real log of the checks for names. `page.check` passed in the real run, so only a test that asks for more than it can be the one.
+
+- **Found and fixed.** `tests/test_story_data.py::test_every_company_with_money_and_a_seat_is_on_the_map` failed in 2 of 28 replays, in both because of a deal of a few dollars. The list of the page holds billions with six digits, so an amount of 500 dollars or less is 0 there. The test added up that list and expected the company not to be on the map, while the page, rightly, showed it. The test now takes the exact dollars from the tables. The page and the data were right and did not change.
+- **Not proven.** The rows of 12-22 are gone, so whether this was the test that failed that day is not known. Since spec 022 a run names its failed test.
+
 ## What differs from the spec
 
 - **Where the key of the cloud session is entered.** The spec says: in a form that the Claude app shows. That form stores no key for Anthropic's hosts. The key is a variable named `MONEY_MAP_API_KEY` in the settings of the cloud environment, as in package 004.

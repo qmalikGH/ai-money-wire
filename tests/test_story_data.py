@@ -17,7 +17,7 @@ from itertools import pairwise
 import pytest
 from test_extraction import COPY
 
-from page import build, story_data
+from page import build, check_story, story_data
 from page.dashboard import company_sums
 from page.details import Details
 from page.map import earlier_facts
@@ -1001,15 +1001,29 @@ def test_the_total_is_the_sum_of_the_investments_and_orders(report, data):
         assert row["pay"] == pytest.approx(sums[row["name"]]["pays"], abs=0.0011)
 
 
+def on_the_map(data: dict) -> set[str]:
+    """The names of the companies with a place on the map, after making sure
+    that the page counts as many in its sentence and in its countries."""
+    names_on_map = {row["name"] for row in data["companies"] if row["lon"] is not None}
+    assert data["said"]["world"]["seats"] == len(names_on_map)
+    assert sum(row["n"] for row in data["countries"]) == len(names_on_map)
+    return names_on_map
+
+
 def test_every_company_with_money_and_a_seat_is_on_the_map(report, data):
-    by_name = ranked_sums(data)
-    sums = {key: by_name[name] for key, name in report.names.items() if name in by_name}
-    # A filing can state an amount of 0 dollars
-    seated = {key for key in sums if key in report.seats and any(sums[key].values())}
-    on_map = [row["name"] for row in data["companies"] if row["lon"] is not None]
-    assert set(on_map) == {report.names[key] for key in seated}
-    assert data["said"]["world"]["seats"] == len(seated)
-    assert sum(row["n"] for row in data["countries"]) == len(seated)
+    # The dollars come from the tables and not from the list of the page: there
+    # an amount of 500 dollars or less is rounded to 0. A filing can state an
+    # amount of 0 dollars, and money_of leaves such a company out
+    money = check_story.money_of(check_story.read_tables(COPY))
+    seated = {report.names[key] for key in report.seats}
+    assert on_the_map(data) == seated & set(money)
+
+
+def test_a_company_with_a_few_dollars_is_on_the_map():
+    """Its amount is 0 in the list, which holds billions with six digits."""
+    data = story(filed("Alpha", "Beta", 5), filed("Gamma", "Tiny", "0.0000001"))
+    assert deal_to(data, "Tiny")["usd"] == 0
+    assert on_the_map(data) == {"Alpha", "Beta", "Gamma", "Tiny"}
 
 
 def test_the_newcomers_of_the_copy_obey_their_rule(report, data):
