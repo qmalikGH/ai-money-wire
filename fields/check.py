@@ -41,7 +41,6 @@ from database.tables import table
 from extraction.answer import READ_IN_PART
 from extraction.check import ending, exit_code
 from extraction.files import checksum
-from extraction.files import spent_in_month as labels_spent_in_month
 from extraction.names import NO_PERSON
 from fields import party_measure, report, second_reading
 from fields.answer import ANSWERED, FOUND
@@ -51,10 +50,10 @@ from fields.files import (
     FOR_INSTRUCTIONS,
     FOR_TEST,
     INSTRUCTIONS_PATH,
+    PAGE_RUN,
     REFERENCE_PATH,
     SETS_ANSWERS_NAME,
     SETS_PATH,
-    spent_in_month,
 )
 from fields.sets import FIRST_DAY, LAST_DAY
 from fields.values import (
@@ -108,9 +107,12 @@ TEST_ROWS = 71
 # The one filing whose answer may change in this package: it is too long
 # for the model and is read in part (criteria 11 and 12)
 READ_IN_PART_FILING = "0001193805-26-001582"
-# The budget of the daily run for one month, and the month of this package
+# The monthly budget of the daily run in the time of this package, and the days
+# of December that this check counts: up to the day the package was done. What
+# the daily run spends after it is none of this package's, and daily.run holds
+# it to the budget of today (spec 021)
 MONTHLY_BUDGET = 15.0
-MONTH = "2026-12"
+FIRST_RUN_DAY, LAST_RUN_DAY = "20261201", "20261213"
 
 
 # Criterion 1
@@ -520,14 +522,26 @@ def package_within_budget(store, data_folder: Path = DATA_FOLDER) -> tuple[bool,
     return ok, f"{dollars:.2f} of at most {report.BUDGET_DOLLARS:.0f} dollars"
 
 
+def spent_in_the_time(rows: list[dict]) -> float:
+    """Dollars of the runs from FIRST_RUN_DAY to LAST_RUN_DAY. The name of a
+    run ends in its start, such as "answer-20261206T184622Z"."""
+    return sum(
+        float(row["cost"])
+        for row in rows
+        if FIRST_RUN_DAY <= row["run"].rsplit("-", 1)[-1][:8] <= LAST_RUN_DAY
+    )
+
+
 def month_within_budget(store) -> tuple[bool, str]:
-    """What the daily run counts for the month: the labels and the fields."""
-    labels = labels_spent_in_month(MONTH, store)
-    fields = spent_in_month(MONTH, store)
+    """What the daily run counted for December when the package was done: the
+    labels and the fields of the rows, each with its checks for names."""
+    labels = spent_in_the_time(store.rows("answer_runs") + store.rows("name_checks"))
+    of_page = [row for row in store.rows("field_runs") if row["filings"] == PAGE_RUN]
+    fields = spent_in_the_time(of_page + store.rows("field_name_checks"))
     ok = labels + fields <= MONTHLY_BUDGET
     return ok, (
-        f"{MONTH}: {labels:.2f} dollars for the labels and {fields:.2f} for the "
-        f"fields of the rows, of at most {MONTHLY_BUDGET:.0f}"
+        f"2026-12-01 to 12-13: {labels:.2f} dollars for the labels and {fields:.2f} "
+        f"for the fields of the rows, of at most {MONTHLY_BUDGET:.0f}"
     )
 
 

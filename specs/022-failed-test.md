@@ -34,6 +34,7 @@ Added after the run by hand of 2026-12-23 (`daily-20261223T164946Z`), which ende
 Added after the run by hand of 2026-12-26, when Q asked for the complete fix ("fixe es komplett"). It changes what is stored, which "Out of scope" leaves to a spec of its own; Claude put it here and told Q so.
 
 10. `deals/seats.py`: a city of the SEC with a digit in it is not stored. The field stays empty, and the test that found it is unchanged.
+11. `fields/check.py`: the check of the budget of package 009 counts the runs up to 2026-12-13, the day that package was done, and no longer all of December. Added after the second run by hand of 2026-12-26.
 
 ## Out of scope
 

@@ -145,6 +145,12 @@ The run of 2026-12-22 did not keep the name of its failed test. On 2026-12-26 it
 - **Fixed.** The run leaves such a city empty (`deals/seats.py`). The test is unchanged.
 - **The cause of 12-22** is probably the same: that run asked the SEC for seven companies, and all seven are among the fifteen of 12-26. It is not proven.
 
+## The old budget in a check (2026-12-26)
+
+The second run by hand of 2026-12-26 (`daily-20261226T223905Z`) stored the seats and failed another test: `tests/test_fields_check.py::test_no_line_of_the_check_fails_on_the_committed_files`. Its line "13 the budget of the daily run" compared all of December, 16.59 dollars, with 15 dollars. The budget has been 20 since spec 021, which left the 15 in `fields/check.py` on purpose, as the check of the closed package 009. But the check counted the whole running month, so it had to fail once December passed 15 dollars. It now counts the runs up to 2026-12-13, the day package 009 was done. `daily.run` still holds the month to 20 dollars.
+
+A batch that is read again after a run was put back is written into `answer_runs` with its cost a second time, although it is paid once. So the 16.59 dollars hold 1.25 dollars that were not spent, and a month with put-back runs reaches its budget early. This is not changed.
+
 ## What differs from the spec
 
 - **Where the key of the cloud session is entered.** The spec says: in a form that the Claude app shows. That form stores no key for Anthropic's hosts. The key is a variable named `MONEY_MAP_API_KEY` in the settings of the cloud environment, as in package 004.

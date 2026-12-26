@@ -123,4 +123,4 @@ Every run of the run log, by the month it started in, and every check for names.
 
 | Month | Runs | Answered | Failed | Answers, dollars | Checks for names | Checks, dollars | Total, dollars |
 |---|---|---|---|---|---|---|---|
-| 2026-12 | 35 | 6542 | 15 | 7.29 | 115 | 0.01 | 7.30 |
+| 2026-12 | 38 | 7545 | 15 | 8.17 | 136 | 0.01 | 8.19 |
