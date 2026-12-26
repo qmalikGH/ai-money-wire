@@ -401,10 +401,10 @@ def test_the_fields_of_the_page_count_in_the_month_and_not_in_the_package(tmp_pa
     store = database(tmp_path)
     runs = [
         run_row("fields.answer-20261213T100000Z", "sets-test", 4.5),
-        run_row("daily-20261214T072300Z", "page", 0.25),
+        run_row("fields-20261213T123000Z", "page", 0.25),
     ]
     store.add("field_runs", runs)
-    checks = [passed("P1") | {"run": "daily-20261214T072300Z", "cost": 0.05}]
+    checks = [passed("P1") | {"run": "fields-20261213T123000Z", "cost": 0.05}]
     store.add("field_name_checks", checks)
     store.add("answer_runs", [run_row("answer-20261210T072300Z", "2026-12-09", 2.0)])
 
@@ -414,6 +414,19 @@ def test_the_fields_of_the_page_count_in_the_month_and_not_in_the_package(tmp_pa
     )
     ok, detail = check.month_within_budget(store)
     assert ok and "2.00 dollars for the labels and 0.30 for the fields" in detail
+
+
+def test_what_the_daily_run_spends_after_the_package_is_not_counted(tmp_path):
+    """The run of 2026-12-26 failed when December had cost more than 15 dollars,
+    although the budget has been 20 since spec 021."""
+    store = database(tmp_path)
+    store.add("answer_runs", [run_row("answer-20261213T072300Z", "2026-12-11", 14.0)])
+    store.add("field_runs", [run_row("fields-20261226T230229Z", "page", 6.5)])
+    assert check.month_within_budget(store)[0]
+
+    store.add("answer_runs", [run_row("answer-20261213T132300Z", "2026-12-12", 1.5)])
+    ok, detail = check.month_within_budget(store)
+    assert not ok and "15.50 dollars for the labels and 0.00" in detail
 
 
 def test_a_package_above_its_budget_fails(tmp_path):
