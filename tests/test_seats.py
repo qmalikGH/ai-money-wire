@@ -209,11 +209,25 @@ def test_an_address_abroad_may_name_its_country_in_other_fields():
     assert (found["region"], found["country"]) == ("P7", "Netherlands")
 
 
+@pytest.mark.parametrize("city", ["BEIJING 100020", "12 MAIN STREET, AUSTIN"])
+def test_a_city_with_a_digit_is_not_stored(city):
+    """It holds a postcode or a street. The rest of the seat is kept."""
+    found = seats.seat_of(
+        "cik-1",
+        answer(city=city, stateOrCountry="F4", stateOrCountryDescription="China"),
+    )
+    assert found == seat(region="F4", country="China")
+
+
 def test_an_answer_without_an_address_gives_an_empty_seat():
     assert seats.seat_of("cik-1", None) == seat()
 
 
 # Fetching and writing the seats
+
+
+# The city the stand-in for the SEC gives for each number
+CITIES = {1: "FIRST CITY", 2: "SECOND CITY", 3: "THIRD CITY"}
 
 
 class StubClient:
@@ -229,7 +243,7 @@ class StubClient:
         status = self.statuses.get(number, 200)
         if status == "ended":
             raise RunEnded("no more requests")
-        body = answer(city=f"CITY {number}", stateOrCountry="WA", zipCode="98052")
+        body = answer(city=CITIES[number], stateOrCountry="WA", zipCode="98052")
         return Response(status=status, body=body if status == 200 else None)
 
 
@@ -250,9 +264,9 @@ def test_fetch_asks_once_for_each_key_with_the_sec_number_that_has_no_seat(tmp_p
     assert [row["key"] for row in new] == ["cik-1", "cik-3"]
     assert refused is False
     assert [row["city"] for row in store.rows("company_seats")] == [
-        "CITY 1",
+        "FIRST CITY",
         "KEPT",
-        "CITY 3",
+        "THIRD CITY",
     ]
     # Run twice, it asks for nothing
     assert seats.fetch(store, StubClient(), limit=20) == ([], False)

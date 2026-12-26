@@ -141,7 +141,9 @@ The run of 2026-12-22 failed its tests and was put back. The run by hand of 12-2
 The run of 2026-12-22 did not keep the name of its failed test. On 2026-12-26 it was replayed in throwaway copies of the repository, with nine invented rows that have the same number of quotes and names as the real log of the checks for names. `page.check` passed in the real run, so only a test that asks for more than it can be the one.
 
 - **Found and fixed.** `tests/test_story_data.py::test_every_company_with_money_and_a_seat_is_on_the_map` failed in 2 of 28 replays, in both because of a deal of a few dollars. The list of the page holds billions with six digits, so an amount of 500 dollars or less is 0 there. The test added up that list and expected the company not to be on the map, while the page, rightly, showed it. The test now takes the exact dollars from the tables. The page and the data were right and did not change.
-- **Not proven.** The rows of 12-22 are gone, so whether this was the test that failed that day is not known. Since spec 022 a run names its failed test.
+- **The run by hand of 2026-12-26** (`daily-20261226T141542Z`) read 1,003 filings, found 21 new rows and failed one test, named in its note: `tests/test_seats.py::test_the_seats_of_the_repository_break_no_rule_and_hold_no_street`. The test finds a digit in the city of a seat, which would be a piece of a street. The run stores the city as the SEC writes it, and a company can write a postcode or a street there. The rows were put back, so the company is not known; of 240 invented answers of the SEC, only those with a digit in the city break the test.
+- **Fixed.** The run leaves such a city empty (`deals/seats.py`). The test is unchanged.
+- **The cause of 12-22** is probably the same: that run asked the SEC for seven companies, and all seven are among the fifteen of 12-26. It is not proven.
 
 ## What differs from the spec
 

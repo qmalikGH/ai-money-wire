@@ -31,6 +31,10 @@ Added after the run by hand of 2026-12-23 (`daily-20261223T164946Z`), which ende
 8. `daily/run.py`: before it reads a waiting batch, the run collects the batch's day if a filing of the batch is not stored as fetched. While one is not, the batch stays noted and is not read.
 9. In the tests the stand-in for the database refuses an answer or fields without their filing, as the database does, and two tests show item 8: they fail without it.
 
+Added after the run by hand of 2026-12-26, when Q asked for the complete fix ("fixe es komplett"). It changes what is stored, which "Out of scope" leaves to a spec of its own; Claude put it here and told Q so.
+
+10. `deals/seats.py`: a city of the SEC with a digit in it is not stored. The field stays empty, and the test that found it is unchanged.
+
 ## Out of scope
 
 - A fix that changes stored data, a rule of what counts as an AI deal or as one deal, a number shown on the page, or a sentence of the page. Claude then shows Q the cause and the choices, and the fix gets its own spec.
