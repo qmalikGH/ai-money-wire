@@ -81,6 +81,10 @@ def seat_of(key: str, answer: bytes | None) -> dict:
     and of many addresses abroad, as "stateOrCountry" with its name in
     "stateOrCountryDescription". For some addresses abroad it leaves those
     empty and writes "countryCode" and "country" instead.
+
+    A city with a digit in it is no plain city: it holds a postcode or a part
+    of a street, and no street is stored. The field stays empty then
+    (docs/seats.md, "Where a seat comes from").
     """
     data = json.loads(answer) if answer else {}
     address = (data.get("addresses") or {}).get("business") or {}
@@ -92,9 +96,12 @@ def seat_of(key: str, answer: bytes | None) -> dict:
                 return value
         return ""
 
+    city = field("city")
+    if any(character.isdigit() for character in city):
+        city = ""
     return {
         "key": key,
-        "city": field("city"),
+        "city": city,
         "region": field("stateOrCountry", "countryCode"),
         "country": field("stateOrCountryDescription", "country"),
         "postcode": field("zipCode"),
