@@ -38,3 +38,4 @@ daily-20261226T141542Z,hand,2026-12-19,2026-12-25,1003,1003,21,20,1,0,1045,1.627
 daily-20261226T145035Z,schedule,2026-12-19,2026-12-25,0,0,0,0,0,0,0,0,0,0,0,resting,the run before failed. A run started by hand works again
 daily-20261226T181359Z,schedule,2026-12-19,2026-12-25,0,0,0,0,0,0,0,0,0,0,0,resting,the run before failed. A run started by hand works again
 daily-20261226T223905Z,hand,2026-12-19,2026-12-25,1003,1003,21,20,1,0,1045,1.6197,1.2103,0.3129,0.0857,failed check,failed: the tests (tests/test_fields_check.py::test_no_line_of_the_check_fails_on_the_committed_files)
+daily-20261227T000142Z,hand,2026-12-20,2026-12-26,1003,1003,21,20,1,0,1045,1.6189,1.2096,0.3131,0.0855,published,

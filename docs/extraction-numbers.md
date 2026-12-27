@@ -94,11 +94,14 @@ Answered by Claude Haiku 5.5.
 | 2026-12-16 | 335 | 3 | 11 | 321 | 0 | 14 of 14 |
 | 2026-12-17 | 368 | 3 | 3 | 362 | 0 | 5 of 6 |
 | 2026-12-18 | 359 | 1 | 2 | 356 | 0 | 3 of 3 |
+| 2026-12-21 | 346 | 1 | 8 | 337 | 0 | 9 of 9 |
+| 2026-12-22 | 315 | 0 | 6 | 309 | 0 | 6 of 6 |
+| 2026-12-23 | 342 | 2 | 4 | 336 | 0 | 6 of 6 |
 
-- Tokens in: 59,774,611, 12,309 per answer
-- Tokens out, thinking included: 264,196, 54 per answer
-- Cost of these answers with the Batch API: 5.63 dollars
-- One month of the source (6,256 filings): 7.25 dollars with the Batch API, 14.51 without it
+- Tokens in: 70,073,709, 11,960 per answer
+- Tokens out, thinking included: 318,318, 54 per answer
+- Cost of these answers with the Batch API: 6.52 dollars
+- One month of the source (6,256 filings): 6.96 dollars with the Batch API, 13.92 without it
 
 ## Cost of the package
 
@@ -123,4 +126,4 @@ Every run of the run log, by the month it started in, and every check for names.
 
 | Month | Runs | Answered | Failed | Answers, dollars | Checks for names | Checks, dollars | Total, dollars |
 |---|---|---|---|---|---|---|---|
-| 2026-12 | 38 | 7545 | 15 | 8.17 | 136 | 0.01 | 8.19 |
+| 2026-12 | 41 | 8548 | 15 | 9.06 | 157 | 0.01 | 9.08 |
