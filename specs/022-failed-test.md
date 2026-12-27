@@ -1,6 +1,6 @@
 # 022 Name the test that failed, and find out why
 
-Status: approved by Q on 2026-12-23, extended by Q the same day ("Erweitern und beheben"): items 8 and 9, criteria 6 and 7
+Status: approved by Q on 2026-12-23, extended by Q the same day ("Erweitern und beheben"): items 8 and 9, criteria 6 and 7. Done on 2026-12-27, with items 10 and 11 added on 2026-12-26
 
 ## Goal
 
