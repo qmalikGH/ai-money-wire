@@ -143,13 +143,15 @@ The run of 2026-12-22 did not keep the name of its failed test. On 2026-12-26 it
 - **Found and fixed.** `tests/test_story_data.py::test_every_company_with_money_and_a_seat_is_on_the_map` failed in 2 of 28 replays, in both because of a deal of a few dollars. The list of the page holds billions with six digits, so an amount of 500 dollars or less is 0 there. The test added up that list and expected the company not to be on the map, while the page, rightly, showed it. The test now takes the exact dollars from the tables. The page and the data were right and did not change.
 - **The run by hand of 2026-12-26** (`daily-20261226T141542Z`) read 1,003 filings, found 21 new rows and failed one test, named in its note: `tests/test_seats.py::test_the_seats_of_the_repository_break_no_rule_and_hold_no_street`. The test finds a digit in the city of a seat, which would be a piece of a street. The run stores the city as the SEC writes it, and a company can write a postcode or a street there. The rows were put back, so the company is not known; of 240 invented answers of the SEC, only those with a digit in the city break the test.
 - **Fixed.** The run leaves such a city empty (`deals/seats.py`). The test is unchanged.
-- **The cause of 12-22** is probably the same: that run asked the SEC for seven companies, and all seven are among the fifteen of 12-26. It is not proven.
+- **The cause of 12-22** is the same. The run of 2026-12-27 stored one seat of the SEC without a city, that of Pasqal Holding SA (`cik-2119292`, France), and the run of 12-22 had asked the SEC for the same company. The only assumption is that its address at the SEC did not change in between.
 
 ## The old budget in a check (2026-12-26)
 
 The second run by hand of 2026-12-26 (`daily-20261226T223905Z`) stored the seats and failed another test: `tests/test_fields_check.py::test_no_line_of_the_check_fails_on_the_committed_files`. Its line "13 the budget of the daily run" compared all of December, 16.59 dollars, with 15 dollars. The budget has been 20 since spec 021, which left the 15 in `fields/check.py` on purpose, as the check of the closed package 009. But the check counted the whole running month, so it had to fail once December passed 15 dollars. It now counts the runs up to 2026-12-13, the day package 009 was done. `daily.run` still holds the month to 20 dollars.
 
 A batch that is read again after a run was put back is written into `answer_runs` with its cost a second time, although it is paid once. So the 16.59 dollars hold 1.25 dollars that were not spent, and a month with put-back runs reaches its budget early. This is not changed.
+
+The run by hand of 2026-12-27 (`daily-20261227T000142Z`) passed every test and check and ended as "published": 1,003 filings of 2026-12-21 to 12-23, 21 new rows, 20 new deals. The schedule works again.
 
 ## What differs from the spec
 
