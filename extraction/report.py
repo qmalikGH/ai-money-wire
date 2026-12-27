@@ -24,6 +24,7 @@ from extraction.files import (
     MONTHLY_BUDGET,
     answer_cost,
     checksum,
+    paid_runs,
     read_prices,
     read_rows,
     run_month,
@@ -353,17 +354,22 @@ def months_part(runs: list[dict], name_checks: list[dict]) -> list[str]:
         (
             "Every run of the run log, by the month it started in, and every check "
             f"for names. At {MONTHLY_BUDGET} dollars in a month the daily run sends "
-            "nothing more to the model (spec 008)."
+            "nothing more to the model (spec 008). A batch that was read again, "
+            "after a run was put back, is paid for once: each reading counts as a "
+            "run, and only the first one in the dollars (spec 023)."
         ),
         "",
         "| Month | Runs | Answered | Failed | Answers, dollars | Checks for names | Checks, dollars | Total, dollars |",
         "|---|---|---|---|---|---|---|---|",
     ]
+    paid = paid_runs(runs)
     months = sorted({run_month(row["run"]) for row in runs + name_checks})
     for month in months:
         of_month = [row for row in runs if run_month(row["run"]) == month]
         checks = [row for row in name_checks if run_month(row["run"]) == month]
-        answers_cost = sum(float(row["cost"]) for row in of_month)
+        answers_cost = sum(
+            float(row["cost"]) for row in paid if run_month(row["run"]) == month
+        )
         checks_cost = sum(float(row["cost"]) for row in checks)
         lines.append(
             f"| {month} | {len(of_month)} "

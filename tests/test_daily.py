@@ -35,7 +35,7 @@ from database.store import FolderStore, StoreError
 from database.tables import TABLES, table, text_row
 from deals.files import SEC_LIST_ADDRESS
 from deals.seats import SUBMISSIONS_ADDRESS
-from extraction.files import MONTHLY_BUDGET
+from extraction.files import MONTHLY_BUDGET, paid_runs
 from extraction.files import RUN_COLUMNS as ANSWER_RUN_COLUMNS
 from extraction.service import BatchService, Reply, ServiceFailed
 from fields.files import PAGE_RUN
@@ -709,6 +709,10 @@ def test_a_batch_is_read_after_the_run_that_stored_its_filings_failed(world):
     assert world.store.rows("pending_batches") == []
     # Read again, and not sent again
     assert len(world.batches.sent) == 2
+    # Both readings are in the log, and the budget counts the first (spec 023)
+    runs = world.store.rows("answer_runs")
+    assert len(runs) == 4
+    assert paid_runs(runs) == runs[:2]
 
 
 def test_a_batch_waits_while_one_of_its_filings_cannot_be_fetched(world):

@@ -149,7 +149,7 @@ The run of 2026-12-22 did not keep the name of its failed test. On 2026-12-26 it
 
 The second run by hand of 2026-12-26 (`daily-20261226T223905Z`) stored the seats and failed another test: `tests/test_fields_check.py::test_no_line_of_the_check_fails_on_the_committed_files`. Its line "13 the budget of the daily run" compared all of December, 16.59 dollars, with 15 dollars. The budget has been 20 since spec 021, which left the 15 in `fields/check.py` on purpose, as the check of the closed package 009. But the check counted the whole running month, so it had to fail once December passed 15 dollars. It now counts the runs up to 2026-12-13, the day package 009 was done. `daily.run` still holds the month to 20 dollars.
 
-A batch that is read again after a run was put back is written into `answer_runs` with its cost a second time, although it is paid once. So the 16.59 dollars hold 1.25 dollars that were not spent, and a month with put-back runs reaches its budget early. This is not changed.
+A batch that is read again after a run was put back is written into `answer_runs` with its cost a second time, although it is paid once. So the 16.59 dollars held 1.25 dollars that were not spent. Since spec 023 the budget leaves such a repeat out (`paid_runs` in `extraction/files.py`), and the log keeps it: December counted 18.20 dollars after the run of 2026-12-27 and counts 16.07 now. The column `cost` of `daily_runs` still holds the cost of the answers a run read again; no budget reads it.
 
 The run by hand of 2026-12-27 (`daily-20261227T000142Z`) passed every test and check and ended as "published": 1,003 filings of 2026-12-21 to 12-23, 21 new rows, 20 new deals. The schedule works again.
 

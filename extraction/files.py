@@ -32,6 +32,8 @@ PRICES_PATH = FOLDER.parent / "source_check" / "data" / "prices.csv"
 # Spec 008: once a month has cost this many dollars, the daily run sends
 # nothing more to the model. Spec 021 raised it from 15 to 20
 MONTHLY_BUDGET = 20
+# How the note of a run starts that read a batch an earlier run had sent
+PICKED_UP = "picked up batch"
 MEASUREMENT_SET_NAME = "answers-measurement-set.csv"
 TRIAL_NAME = "answers-trial.csv"
 
@@ -106,9 +108,29 @@ def run_month(run: str) -> str:
     return f"{stamp[:4]}-{stamp[4:6]}"
 
 
+def paid_runs(runs: list[dict]) -> list[dict]:
+    """The rows of the run log without those that read a batch again.
+
+    A run that is put back leaves the note of its batch, and the next run reads
+    the same answers again. They are paid for once, but each reading writes a
+    row with their cost. A repeat has the note PICKED_UP and the same model,
+    filings and tokens as an earlier row. A batch that is picked up for the
+    first time has no such row, and counts (spec 023).
+    """
+    paid, read = [], set()
+    for row in sorted(runs, key=lambda row: row["run"].rsplit("-", 1)[-1]):
+        columns = ("model", "filings", "tokens_in", "tokens_out")
+        batch = tuple(str(row[column]) for column in columns)
+        if not (batch in read and row["note"].startswith(PICKED_UP)):
+            paid.append(row)
+        read.add(batch)
+    return paid
+
+
 def spent_in_month(month: str, store) -> float:
-    """Dollars the runs of a month cost: the answers and the checks for names."""
-    rows = store.rows("answer_runs") + store.rows("name_checks")
+    """Dollars the runs of a month cost: the answers and the checks for names.
+    A batch that was read again counts once."""
+    rows = paid_runs(store.rows("answer_runs")) + store.rows("name_checks")
     return sum(float(row["cost"]) for row in rows if run_month(row["run"]) == month)
 
 
