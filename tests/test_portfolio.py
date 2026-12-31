@@ -116,14 +116,16 @@ def test_the_matched_filings_are_those_with_a_quote_that_was_found(data):
     assert days == sorted(days, reverse=True)
 
 
-def test_the_newest_deals_come_first_and_start_with_the_newest_day(data):
+def test_every_deal_from_filings_is_listed_once_the_newest_day_first(data):
     filings = table("filings")
     with (ROOT / "data/deal_filings.csv").open(encoding="utf-8") as file:
-        in_deals = {row["accession"] for row in csv.DictReader(file)}
+        deal_of = {row["accession"]: row["deal"] for row in csv.DictReader(file)}
+    in_deals = set(deal_of)
+    listed = [deal_of[number_of(deal["src"])] for deal in data["news"]]
+    assert sorted(listed) == sorted(set(deal_of.values()))
     days = [deal["day"] for deal in data["news"]]
     assert days == sorted(days, reverse=True)
     assert days[0] == max(filings[number]["day"] for number in in_deals)
-    assert {number_of(deal["src"]) for deal in data["news"]} <= in_deals
 
 
 def test_the_filings_read_are_those_that_the_model_answered(data):

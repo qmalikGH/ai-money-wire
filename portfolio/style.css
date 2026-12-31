@@ -786,3 +786,45 @@ a[target="_blank"]::after {
 @media(pointer:coarse) and (max-width:959px){
  .scroll-hint{display:block;font-size:12px}
 }
+
+/* The latest deals, between the headline and the map */
+#feed {
+  padding: 0 0 48px;
+  border: 0;
+}
+#feed h2 {
+  font-size: 28px;
+  letter-spacing: -0.045em;
+  margin: 0;
+}
+#feed .link {
+  padding: 10px 0;
+  margin-left: 22px;
+}
+#feed .record {
+  padding: 11px 0;
+}
+#feed p {
+  font-size: 13px;
+  max-width: none;
+  margin: 12px 0 0;
+}
+#news {
+  margin-top: 6px;
+}
+#close {
+  white-space: nowrap;
+}
+#results .record {
+  padding: 13px 20px;
+  color: var(--ink);
+}
+@media (max-width: 780px) {
+  #feed .line {
+    flex-wrap: wrap;
+    gap: 0;
+  }
+  #feed .link {
+    margin: 0 18px 0 0;
+  }
+}

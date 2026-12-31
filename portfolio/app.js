@@ -554,26 +554,36 @@ horizontal(panel, (dir, focus) => {
   if (focus) $("stages").children[i].focus({ preventScroll: true });
 });
 
-function findings(expanded) {
-  $("news").innerHTML = db.news
-    .slice(0, expanded ? undefined : 4)
-    .map(
-      (n) =>
-        '<a class="record" href="' +
-        href(n.src) +
-        '"><time>' +
-        date(n.day) +
-        "</time><b>" +
-        esc(n.title) +
-        "</b><span>" +
-        esc(n.amount) +
-        "</span></a>",
-    )
-    .join("");
-  $("more").textContent = expanded ? "Show fewer ↑" : "Show more ↓";
-  $("more").onclick = () => findings(!expanded);
-}
-findings(false);
+// The deals from filings, newest first: four under the headline, all in the panel
+const LATEST = 4;
+const newsRow = (n) =>
+  '<a class="record" target="_blank" rel="noopener" href="' +
+  href(n.src) +
+  '"><time>' +
+  date(n.day) +
+  "</time><b>" +
+  esc(n.title) +
+  "</b><span>" +
+  esc(n.amount) +
+  "</span></a>";
+$("news").innerHTML = db.news.slice(0, LATEST).map(newsRow).join("");
+$("more").textContent = "All " + db.news.length + " deals →";
+$("more").onclick = () => {
+  openPanel(
+    "Deals from SEC filings, newest first",
+    '<input id="search" type="search" aria-label="Search companies" placeholder="Search companies"><div class="dealTools"><span id="matches" aria-live="polite"></span></div><div id="results"></div>',
+  );
+  const update = () => {
+    const q = $("search").value.trim().toLowerCase();
+    const matches = db.news.filter((n) => n.title.toLowerCase().includes(q));
+    $("matches").textContent = matches.length + " of " + db.news.length;
+    $("results").innerHTML =
+      matches.map(newsRow).join("") ||
+      '<p class="result">No matching companies.</p>';
+  };
+  $("search").oninput = update;
+  update();
+};
 $("filings").onclick = () => {
   openPanel(
     "Filings with matched quotes",

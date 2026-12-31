@@ -805,14 +805,14 @@ def test_a_backlog_of_the_ledger_is_not_ranked(monkeypatch, tmp_path):
     assert company(data, "One")["pay"] == 5
 
 
-def test_the_news_are_the_newest_filings_also_those_outside_the_sums():
+def test_the_news_are_all_filings_newest_first_also_those_outside_the_sums():
     data = story(
         *(filed("One", "Old", n, day="2026-12-01") for n in range(1, 9)),
         filed("One", "New", 1, day="2026-12-09"),
         filed("One", "Largest", 3, day="2026-12-09", status="planned", stated="up to"),
         listed("Alpha", "One", 5, day="2026-12-15"),
     )
-    assert len(data["news"]) == 8
+    assert len(data["news"]) == 10
     assert data["news"][0] == {
         "day": "2026-12-09",
         "title": "One pays Largest",
@@ -1083,7 +1083,7 @@ def test_chapters_5_and_6_stand_on_the_deals_of_the_copy(data):
 
 
 def test_the_news_and_the_run_of_the_copy_come_from_the_tables(data):
-    assert len(data["news"]) <= 8
+    assert len(data["news"]) == len(COPY.rows("deals"))
     days = [row["day"] for row in data["news"]]
     assert days == sorted(days, reverse=True)
     assert days[0] == max(row["first_day"] for row in COPY.rows("deals"))

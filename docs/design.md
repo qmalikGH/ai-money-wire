@@ -6,13 +6,14 @@ The design of the page, newest first: the published start page of 2026-12-19, Ex
 
 Q published a new start page on 2026-12-19 (`portfolio/`, commit `336282a`). The workflow "Page" builds it from the committed files and writes it over the story page in what it publishes. Everything below about "the start page" describes the pages before it.
 
-From top to bottom: the question and who orders from whom, the 3D explorer (the "Explore" of the story page, in a frame), four counts, one filing with its quote, the rankings of buyers, suppliers and financing, what is left without the two largest buyers, the newest deals, and how it was built.
+From top to bottom: the question and who orders from whom, the latest deals, the 3D explorer (the "Explore" of the story page, in a frame), four counts, one filing with its quote, the rankings of buyers, suppliers and financing, what is left without the two largest buyers, and how it was built.
 
 Package 024 ([`specs/024-clean-up.md`](../specs/024-clean-up.md)), part A, brought it under the rules that hold for every design ("Rules that stay", below):
 
 - **Policy.** The page carries a Content Security Policy. It names every script and style block by its checksum, those of the explorer too, because the frame is held to the policy of the page. It allows no connection and no picture. Only the attribute `style` is open, because the bars take their width from it.
 - **Tests.** `tests/test_portfolio.py` builds the page on every push and in the daily run, and counts its orders, financing, deals from filings, matched filings, filings read and newest deals again. It expects no number of one day: on 2026-12-31 it passed with the data up to 2026-12-18 and with those up to 12-28. A build that no longer fits the story page stops with an error.
 - **In a browser.** `python -m portfolio.smoke` clicks through the page at 360, 390, 1024 and 1440 pixels, by hand. It fails on an error, on a violation of the policy and on any request. On 2026-12-31 it passed at all four widths, and it noticed three faults that were put in on purpose: a refused style, a picture from another address and a wrong checksum.
+- **Latest deals**, asked for by Q on 2026-12-31, stands right under the headline, above the 3D explorer. Before, the newest deals were section 04, far down. It shows the four newest deals from filings; "All deals" opens every one, the newest first, with a search. Within a day the largest dollar amount comes first, and amounts in other currencies and deals without an amount come last. For this the story page's data hold every deal from filings instead of the newest eight, and `page.check` counts all of them again (line "018-8 the newest deals"). The window "Newest deals" of the story page still shows eight.
 - **Links.** The foot of the page links to "All filings" and "Earlier deals". Otherwise the page looks as before: full-page pictures before and after, at 1440 and 390 pixels, differ only in the foot.
 
 Not checked: a browser other than Chromium, and a real phone.
