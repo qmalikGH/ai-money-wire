@@ -6,8 +6,8 @@ page/check_story.py counts it again from the tables with code of its own.
 
 The deals, the names, the floors and the seats come from page/details.py. A
 deal counts here when it counts in the sums
-(page.common.counts_in_sums): it is final, names who pays whom, and states
-an amount in dollars. Each such deal stands in one of three groups:
+(page.common.counts_in_sums): it is final, names who pays whom, and has
+an amount in dollars, stated or converted (spec 025). Each such deal stands in one of three groups:
 
 - Investments: the money goes into a company.
 - Orders: a customer buys computing, buildings, chips or the like.
@@ -300,7 +300,7 @@ def deals_of(store, report: Details) -> list[Deal]:
                 group=group,
                 payer=fact["payer"],
                 receiver=fact["receiver"],
-                dollars=fact["amount"],
+                dollars=fact["usd"],
                 day=fact["day"],
                 companies=tuple(report.companies_of.get(panel_id(fact), ())),
                 who=who,
@@ -730,10 +730,11 @@ class Story:
 
     def news_rows(self) -> list[dict]:
         """Every deal from filings, the newest first, also those outside the sums.
-        Of one day the largest first."""
+        Of one day the largest in dollars first, then the amounts without
+        dollars, such as megawatts, and last the deals without an amount."""
         facts = sorted(
             self.report.filing_facts,
-            key=lambda fact: (fact["day"], usd(fact)),
+            key=lambda fact: (fact["day"], usd(fact), fact["amount"] is not None),
             reverse=True,
         )
         return [
@@ -741,6 +742,7 @@ class Story:
                 "day": fact["day"],
                 "title": self.report.title(fact),
                 "amount": big_amount(fact),
+                "stated": fact["amount"] is not None,
                 "src": source_of(self.report, fact)[0],
             }
             for fact in facts

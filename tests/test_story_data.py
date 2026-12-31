@@ -57,7 +57,7 @@ class Tables:
 
 def filed(payer, receiver, billions, kind="capacity", day=DAY, **more) -> dict:
     """A final deal in a filing of the receiver, in billions of dollars."""
-    return {
+    deal = {
         "filer": receiver,
         "other_party": payer,
         "companies": f"{payer} and {receiver}",
@@ -72,6 +72,8 @@ def filed(payer, receiver, billions, kind="capacity", day=DAY, **more) -> dict:
         "from_filing": True,
         **more,
     }
+    in_dollars = deal["unit"] == "USD"
+    return {"usd": deal["amount"] if in_dollars else None, **deal}
 
 
 def listed(receiver, financiers, billions, day=DAY, **more) -> dict:
@@ -817,9 +819,32 @@ def test_the_news_are_all_filings_newest_first_also_those_outside_the_sums():
         "day": "2026-12-09",
         "title": "One pays Largest",
         "amount": "Up to $3 billion",
+        "stated": True,
         "src": "https://www.sec.gov/Archives/filing-9",
     }
     assert data["news"][1]["title"] == "One pays New"
+
+
+def test_of_one_day_dollars_come_first_then_megawatts_then_no_amount():
+    """Spec 025: an amount in another currency stands where its dollars put it."""
+    data = story(
+        filed("One", "Silent", 0, amount=None, unit="", stated=""),
+        filed("One", "Power", 0, amount=Decimal(50), unit="MW"),
+        filed("One", "Small", 1),
+        filed("One", "Won", 0, amount=Decimal(3 * 10**12), unit="KRW")
+        | {"usd": Decimal(2 * 10**9)},
+        filed("One", "Unknown", 0, amount=Decimal(10**9), unit="TWD"),
+    )
+    assert [row["title"] for row in data["news"]] == [
+        "One pays Won",
+        "One pays Small",
+        "One pays Power",
+        "One pays Unknown",
+        "One pays Silent",
+    ]
+    assert [row["stated"] for row in data["news"]] == [True] * 4 + [False]
+    # A converted deal counts like one in dollars
+    assert company(data, "Won")["rec"] == 2
 
 
 # The last run

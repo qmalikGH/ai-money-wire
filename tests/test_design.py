@@ -57,6 +57,10 @@ def fact(deal, payer, receiver, amount, kind="capacity", status="definitive", **
         "stated": "exact" if amount is not None else "",
         "amount": None if amount is None else Decimal(amount),
         "unit": more.get("unit", "USD") if amount is not None else "",
+        "usd": more.get(
+            "usd",
+            Decimal(amount) if amount and more.get("unit", "USD") == "USD" else None,
+        ),
         "payer": payer,
         "receiver": receiver,
         "address": f"#deal-{deal}",
@@ -301,7 +305,7 @@ def test_the_newest_and_the_largest_deals_are_chosen_and_ordered():
         "6",
         "5",
     ]
-    # An amount in euros is not counted with the dollars
+    # An amount in euros without a rate is not counted with the dollars
     assert [f["deal"] for f in overview.largest_deals(facts)] == [
         "10",
         "9",
@@ -312,6 +316,12 @@ def test_the_newest_and_the_largest_deals_are_chosen_and_ordered():
         "4",
         "3",
     ]
+    # With its rate it is, marked as converted (spec 025)
+    facts[-1]["usd"] = Decimal(95)
+    assert [f["deal"] for f in overview.largest_deals(facts)][:2] == ["10", "x"]
+    assert '<span class="bar-amount">≈ $95</span>' in "".join(
+        overview.largest_part(facts)
+    )
     assert overview.bar_width(Decimal(50), Decimal(100)) == "50.0"
     assert overview.bar_width(Decimal(0), Decimal(100)) == "1.0"
 

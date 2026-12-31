@@ -27,12 +27,14 @@ from test_extraction import (
 )
 from test_fields_answer import fields as fields_answer
 from test_names import FakeNames
+from test_rates import ecb
 
 from collector import collect
 from daily import check, commit, run
 from daily.files import RUN_COLUMNS
 from database.store import FolderStore, StoreError
 from database.tables import TABLES, table, text_row
+from deals import rates
 from deals.files import SEC_LIST_ADDRESS
 from deals.seats import SUBMISSIONS_ADDRESS
 from extraction.files import MONTHLY_BUDGET, paid_runs
@@ -141,6 +143,9 @@ class World:
         self.failed_checks = []
         self.rebuilds = 0
         self.started = 0
+        # The file of the ECB (spec 025), or None: it does not answer
+        self.ecb = None
+        self.rates_asked = 0
         (folder / "instructions.md").write_text(INSTRUCTIONS)
         (folder / "fields.md").write_text("Record the fields.")
         (folder / "party.md").write_text("Is this the name of a person?")
@@ -155,6 +160,7 @@ class World:
             rebuild=self.rebuild,
             checks=lambda: list(self.failed_checks),
             deals_client=lambda: self.client("deals", "deals"),
+            rates_file=self.rates_file,
             collector_cache=folder / "collector-cache",
             instructions=folder / "instructions.md",
             fields_instructions=folder / "fields.md",
@@ -163,6 +169,13 @@ class World:
             copy_folder=folder / "copy",
             pause=self.clock.sleep,
         )
+
+    def rates_file(self) -> bytes:
+        """The ECB does not answer, unless a test gives its file."""
+        self.rates_asked += 1
+        if self.ecb is None:
+            raise rates.RatesError("the ECB did not answer")
+        return self.ecb
 
     def client(self, program, package):
         return SecClient(
@@ -1483,9 +1496,60 @@ def test_after_a_refusal_in_the_run_no_seat_is_fetched(world):
     assert world.sec.requests == [SEAT_1]
 
 
-def test_a_failed_run_puts_back_the_seats_and_the_pages():
-    assert "company_seats" in run.DATA_TABLES
+def test_a_failed_run_puts_back_the_seats_the_rates_and_the_pages():
+    assert {"company_seats", "exchange_rates"} <= set(run.DATA_TABLES)
     built = run.Parts.__dataclass_fields__["built"].default
     assert run.page_build.STORY_PATH in built
     assert run.page_build.MOVED_PATH in built
     assert run.page_build.FILINGS_PATH in built
+
+
+# The exchange rates (spec 025)
+
+
+def in_won(world):
+    """The deal of the run states 1.5 billion won in place of megawatts."""
+    world.single.fields = FIELDS_A | {"amount": "1500000000", "amount_unit": "KRW"}
+
+
+def test_a_run_stores_the_rate_of_a_deal_in_another_currency_and_the_next_none(world):
+    in_won(world)
+    world.ecb = ecb({THURSDAY: {"USD": "1.1", "KRW": "1500"}})
+    assert world.run()["outcome"] == "published"
+
+    assert world.store.rows("exchange_rates") == [
+        {
+            "day": THURSDAY,
+            "currency": "KRW",
+            "rate_day": THURSDAY,
+            "per_euro": "1500",
+            "dollars_per_euro": "1.1",
+        }
+    ]
+    world.run()
+    assert world.rates_asked == 1
+
+
+def test_a_run_goes_on_when_the_ecb_does_not_answer_and_the_next_asks_again(world):
+    in_won(world)
+    row = world.run()
+    assert row["outcome"] == "published" and not world.failed_checks
+    assert row["note"] == "no exchange rates: the ECB did not answer"
+    assert world.store.rows("exchange_rates") == []
+
+    world.ecb = ecb({THURSDAY: {"USD": "1.1", "KRW": "1500"}})
+    assert world.run()["note"] == ""
+    assert len(world.store.rows("exchange_rates")) == 1
+
+
+def test_a_run_without_another_currency_does_not_ask_the_ecb(world):
+    world.run()
+    assert world.rates_asked == 0
+
+
+def test_a_failed_check_takes_the_new_rate_back(world):
+    in_won(world)
+    world.ecb = ecb({THURSDAY: {"USD": "1.1", "KRW": "1500"}})
+    world.failed_checks = ["the tests"]
+    assert world.run()["outcome"] == "failed check"
+    assert world.store.rows("exchange_rates") == []

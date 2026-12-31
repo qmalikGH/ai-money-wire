@@ -7,7 +7,10 @@ page.overview. So a mistake in the build shows here.
 """
 
 import re
+from datetime import date
 from decimal import Decimal
+
+from page.corrections import corrected
 
 PAGE_STARTS = "2026-12-01"
 
@@ -65,7 +68,78 @@ def amount_text(deal: dict) -> str:
     if deal["amount"] is None:
         return "no amount stated"
     start = "up to " if deal["up_to"] else ""
+    if deal["unit"] != "USD" and deal["usd"] is not None:
+        return start + with_dollars_in_front(deal)
     return f"{start}{deal['amount']:,} {deal['unit']}"
+
+
+# Spec 025: an amount in another currency, converted here once more
+
+
+def exchange_rates(store) -> dict[tuple[str, str], Decimal]:
+    """The dollars for one unit of a currency on a filing day."""
+    return {
+        (row["day"], row["currency"]): Decimal(row["dollars_per_euro"])
+        / Decimal(row["per_euro"])
+        for row in store.rows("exchange_rates")
+    }
+
+
+def dollars_of(amount: Decimal | None, unit: str, day: str, rates: dict):
+    """An amount in whole dollars, or None where there is no rate for it."""
+    if unit == "USD":
+        return amount
+    rate = rates.get((day, unit))
+    if amount is None or rate is None:
+        return None
+    return (amount * rate).quantize(Decimal(1))
+
+
+def said(amount: Decimal) -> str:
+    """A number with "trillion", "billion" or "million" where it is that large."""
+    for zeros, word in ((12, "trillion"), (9, "billion"), (6, "million")):
+        if amount >= 10**zeros:
+            number = f"{amount.scaleb(-zeros):,.2f}"
+            return re.sub(r"\.?0+$", "", number) + " " + word
+    return f"{amount:,}"
+
+
+def with_dollars_in_front(deal: dict) -> str:
+    """ "≈ $10 billion (13.4 trillion KRW)", the dollars in three digits."""
+    rounded = Decimal(f"{deal['usd']:.2e}").quantize(Decimal(1))
+    return f"≈ ${said(rounded)} ({said(deal['amount'])} {deal['unit']})"
+
+
+def rates_hold(store) -> tuple[bool, str]:
+    """Spec 025, criterion 3: each rate is of the filing day or of the last
+    days before it, never of a later one. An amount without a rate fails
+    nothing: the page shows it in its own currency, and the next run asks
+    again."""
+    problems = []
+    for row in store.rows("exchange_rates"):
+        name = f"{row['currency']} of {row['day']}"
+        age = date.fromisoformat(row["day"]) - date.fromisoformat(row["rate_day"])
+        if not 0 <= age.days <= 7:
+            problems.append(f"{name} has the rate of {row['rate_day']}")
+        if min(Decimal(row["per_euro"]), Decimal(row["dollars_per_euro"])) <= 0:
+            problems.append(f"{name} has no rate above 0")
+    stored = exchange_rates(store)
+    in_deals = {row["accession"]: row["day"] for row in store.rows("deal_filings")}
+    needed = {
+        (in_deals[row["accession"]], row["amount_unit"])
+        for row in corrected(store.rows("fields"))
+        if row["accession"] in in_deals
+        and row["amount"]
+        and row["amount_unit"] not in ("", "USD", "MW")
+    }
+    without = ", ".join(
+        f"{unit} of {day}" for day, unit in sorted(needed - set(stored))
+    )
+    return result(
+        problems,
+        f"{len(stored)} rates for {len(needed)} filing days and currencies, "
+        f"without a rate: {without or 'none'}",
+    )
 
 
 # The deals, as the tables give them
@@ -77,6 +151,7 @@ def filing_deals(stored: dict[str, dict], shown: dict[str, bool], store) -> list
     filings: dict[str, list[dict]] = {}
     for row in store.rows("deal_filings"):
         filings.setdefault(row["deal"], []).append(row)
+    rates = exchange_rates(store)
     deals = []
     for deal in store.rows("deals"):
         mine = sorted(filings[deal["deal"]], key=lambda r: (r["day"], r["accession"]))
@@ -112,6 +187,7 @@ def filing_deals(stored: dict[str, dict], shown: dict[str, bool], store) -> list
                 "status": get("status", "status"),
                 "amount": amount,
                 "unit": unit,
+                "usd": dollars_of(amount, unit, filing["day"], rates),
                 "up_to": up_to,
                 "payer": sides[0],
                 "receiver": sides[1],
@@ -156,6 +232,7 @@ def listed_deals(store) -> list[dict]:
                 "status": deal["status"],
                 "amount": amount,
                 "unit": "USD" if amount is not None else "",
+                "usd": amount,
                 "up_to": False,
                 "payer": payer,
                 "receiver": receiver,
@@ -167,7 +244,7 @@ def listed_deals(store) -> list[dict]:
 
 
 def in_dollars(deal: dict) -> Decimal:
-    return deal["amount"] if deal["unit"] == "USD" else Decimal(0)
+    return Decimal(0) if deal["usd"] is None else deal["usd"]
 
 
 def expected_map(deals: list[dict]) -> tuple[list[str], list[dict]]:
@@ -246,13 +323,13 @@ def tiles_match(
     "companies" are the rows of the table companies.
     """
     keys = {row["key"] for row in companies}
-    with_dollars = [deal for deal in deals if deal["unit"] == "USD"]
-    total = sum((deal["amount"] for deal in with_dollars), Decimal(0))
+    with_dollars = [deal for deal in deals if deal["usd"] is not None]
+    total = sum((deal["usd"] for deal in with_dollars), Decimal(0))
     parts = [
         f"{len(deals):,} Deals in filings since {PAGE_STARTS}",
         f'From {rows:,} filings labelled "yes" or "borderline".',
-        f"{dollars(total)} Stated in dollars in these deals",
-        f"{len(with_dollars)} of the {len(deals)} deals state an amount in dollars.",
+        f"{dollars(total)} In dollars in these deals",
+        f"{len(with_dollars)} of the {len(deals)} deals have an amount in dollars.",
         f"{filings_read:,} Filings read",
         f"{len(keys):,} Companies with one name on this site",
     ]
@@ -357,9 +434,9 @@ def largest_match(html: str, deals: list[dict]) -> tuple[bool, str]:
     """Spec 013, item 6: the eight deals with the most dollars, a filled bar for
     a final one, and the amount of each."""
     with_dollars = sorted(
-        (deal for deal in deals if deal["unit"] == "USD"), key=lambda d: d["deal"]
+        (deal for deal in deals if deal["usd"] is not None), key=lambda d: d["deal"]
     )
-    with_dollars.sort(key=lambda deal: deal["amount"], reverse=True)
+    with_dollars.sort(key=lambda deal: deal["usd"], reverse=True)
     wanted = with_dollars[:LARGEST]
     start = html.find("<h2>Largest deals in filings</h2>")
     part = html[start : html.find("</section>", start)]
@@ -372,7 +449,9 @@ def largest_match(html: str, deals: list[dict]) -> tuple[bool, str]:
         (
             deal["href"],
             deal["status"] in FINAL,
-            ("up to " if deal["up_to"] else "") + dollars(deal["amount"]),
+            ("up to " if deal["up_to"] else "")
+            + ("" if deal["unit"] == "USD" else "≈ ")
+            + dollars(deal["usd"]),
         )
         for deal in wanted
     ]

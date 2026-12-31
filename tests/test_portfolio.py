@@ -136,6 +136,12 @@ def test_the_filings_read_are_those_that_the_model_answered(data):
     assert data["proof"]["read"] == len(days)
 
 
+def test_the_page_names_the_source_of_its_exchange_rates(page):
+    """Spec 025, item 9: the ECB may be reused if it is named."""
+    link = '<a href="https://www.ecb.europa.eu/'
+    assert "reference rate of the European Central Bank</a>" in page and link in page
+
+
 # The build stops where its source changed
 
 

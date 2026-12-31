@@ -68,8 +68,9 @@ def privacy_page() -> str:
         ),
         "<h2>Links to other websites</h2>",
         (
-            "<p>The site links to the website of the SEC (sec.gov) and to GitHub "
-            "(github.com). When you follow a link, that website processes your "
+            "<p>The site links to the website of the SEC (sec.gov), to GitHub "
+            "(github.com), to the European Central Bank (ecb.europa.eu) and to the "
+            "public lists it names. When you follow a link, that website processes your "
             "data under its own privacy notice.</p>"
         ),
         "<h2>People in the filings</h2>",

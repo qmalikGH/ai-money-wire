@@ -343,6 +343,20 @@ TABLES = (
         key=("key",),
         order=("key",),
     ),
+    # The exchange rates of the amounts in other currencies (spec 025). It
+    # replaces no file
+    Table(
+        "exchange_rates",
+        ("day", "currency", "rate_day", "per_euro", "dollars_per_euro"),
+        types={
+            "day": "date",
+            "rate_day": "date",
+            "per_euro": "decimal",
+            "dollars_per_euro": "decimal",
+        },
+        key=("day", "currency"),
+        order=("day", "currency"),
+    ),
 )
 
 BY_NAME = {table.name: table for table in TABLES}

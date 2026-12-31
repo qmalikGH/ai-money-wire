@@ -48,7 +48,7 @@ def tile(number: str, what: str, source: str) -> list[str]:
 
 def tiles_part(facts: list[dict], rows: int, filings_read: int, keys: int) -> list[str]:
     """Four numbers: the deals, their dollars, the filings read, the companies."""
-    with_dollars = [fact for fact in facts if fact["unit"] == "USD"]
+    with_dollars = [fact for fact in facts if fact["usd"] is not None]
     dollars = sum((usd(fact) for fact in facts), Decimal(0))
     return [
         '<section class="tiles" aria-label="The numbers of the page">',
@@ -59,9 +59,9 @@ def tiles_part(facts: list[dict], rows: int, filings_read: int, keys: int) -> li
         ),
         *tile(
             short_dollars(dollars),
-            "Stated in dollars in these deals",
-            f"{len(with_dollars)} of the {len(facts)} deals state an amount in "
-            "dollars. Amounts in other units are not added.",
+            "In dollars in these deals",
+            f"{len(with_dollars)} of the {len(facts)} deals have an amount in "
+            "dollars. Other currencies are converted.",
         ),
         *tile(
             f"{filings_read:,}",
@@ -170,8 +170,8 @@ def newest_part(facts: list[dict]) -> list[str]:
 
 
 def largest_deals(facts: list[dict]) -> list[dict]:
-    """The deals with the most stated dollars. Equal amounts by deal."""
-    with_dollars = [fact for fact in facts if fact["unit"] == "USD"]
+    """The deals with the most dollars. Equal amounts by deal."""
+    with_dollars = [fact for fact in facts if fact["usd"] is not None]
     ordered = sorted(with_dollars, key=lambda fact: fact["deal"])
     ordered.sort(key=usd, reverse=True)
     return ordered[:LARGEST_SHOWN]
@@ -188,7 +188,7 @@ def largest_part(facts: list[dict]) -> list[str]:
         "<h2>Largest deals in filings</h2>",
         (
             f'<p class="note">The {len(largest)} deals in filings since '
-            f"{escape(PAGE_STARTS)} with the most stated dollars. A filled bar "
+            f"{escape(PAGE_STARTS)} with the most dollars. A filled bar "
             "is a final deal, an outlined bar one that is not. Its colour says "
             "the kind of deal, as on the map.</p>"
         ),
@@ -204,13 +204,14 @@ def largest_part(facts: list[dict]) -> list[str]:
             ]
         )
         start = "up to " if fact["stated"] == "up to" else ""
+        about = "" if fact["unit"] == "USD" else "≈ "
         lines.append(
             '<div class="bar-row">'
             f'<a href="{escape(fact["address"])}">{escape(fact["companies"])}</a>'
             '<div class="bar-track"><span class="bar-space">'
             f'<span class="{classes}" style="width: {bar_width(usd(fact), top)}%" '
             f'title="{escape(amount_words(fact))}"></span></span>'
-            f'<span class="bar-amount">{escape(start + short_dollars(usd(fact)))}</span>'
+            f'<span class="bar-amount">{escape(start + about + short_dollars(usd(fact)))}</span>'
             "</div></div>"
         )
     lines.append("</div>")

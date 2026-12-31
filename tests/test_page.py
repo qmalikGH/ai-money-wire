@@ -587,7 +587,7 @@ def test_the_committed_page_passes_every_check(capsys, monkeypatch):
     assert check.main() == 0
     lines = capsys.readouterr().out.splitlines()
     numbers = set("23456789") | {"007-8", "009-8", "009-11", "010-6", "011-8", "012-6"}
-    numbers |= {"013-1", "013-2", "013-3", "015-1", "015-7", "015-13"}
+    numbers |= {"013-1", "013-2", "013-3", "015-1", "015-7", "015-13", "025-3"}
     numbers |= {"016-4", "018-6", "018-8", "019-9"}
     assert {line.split()[0] for line in lines} <= numbers
     assert {line.split()[0] for line in lines} >= numbers - {"009-11"}

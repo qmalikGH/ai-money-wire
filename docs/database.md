@@ -31,7 +31,7 @@ The closed measurements of packages 001 to 013 stay files next to their document
 
 Each table has the columns of its file, a type for each column, a primary key, and foreign keys where a row names a filing or a deal. The SQL is `database/migrations/001_tables.sql`; `database/tables.py` holds the same tables for Python, and a test compares the two. Every table has Row Level Security on and no policy, so only a secret key reaches it.
 
-Spec 015 added a 19th table, `company_floors`: the floor of each company in the AI stack, under the rule in `docs/floors.md`. Its SQL is `database/migrations/002_company_floors.sql`. It replaces no file; Claude wrote it with `python -m deals.floors place`.
+Spec 015 added a 19th table, `company_floors`: the floor of each company in the AI stack, under the rule in `docs/floors.md`. Its SQL is `database/migrations/002_company_floors.sql`. It replaces no file; Claude wrote it with `python -m deals.floors place`. The same spec added `company_seats` (`003_company_seats.sql`), and spec 025 the 21st table, `exchange_rates` (`004_exchange_rates.sql`), under the rule in `docs/rates.md`.
 
 ## How the programs reach it
 

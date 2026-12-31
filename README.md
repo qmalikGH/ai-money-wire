@@ -32,6 +32,7 @@ Before the model labelled new filings, it was measured on a set of filings with 
 - [`docs/earlier.md`](docs/earlier.md): the deals from before the page starts, taken from two public lists, and how a sample of them agrees with the filings
 - [`docs/sources.md`](docs/sources.md): the forms 6-K and 10-Q, the filter that shortens them, what they cost and what the model finds in them
 - [`docs/deals.md`](docs/deals.md): which filings report the same deal, one name for each company, and Claude's reading of the merges
+- [`docs/rates.md`](docs/rates.md): how an amount in another currency becomes US dollars
 
 Each of the eight has a section "Not measured". The most important limits:
 

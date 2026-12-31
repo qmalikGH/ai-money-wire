@@ -41,7 +41,14 @@ from pathlib import Path
 
 from daily.files import PASSED
 from deals.companies import earlier_names, shown_names
-from page.check_design import FINAL, filing_deals, listed_deals, result
+from page.check_design import (
+    FINAL,
+    filing_deals,
+    listed_deals,
+    result,
+    said,
+    with_dollars_in_front,
+)
 from page.corrections import corrected
 from page.places import city_of, country_of, point_of, read_lists
 
@@ -63,7 +70,7 @@ KEYS = {
     "new.in": "name i f usd day",
     "new.out": "name f usd day seen",
     "run": "at read new last",
-    "news": "day title amount src",
+    "news": "day title amount stated src",
     "rank": "inv ord pay fund dep",
     "rank.inv": "name i f usd",
     "rank.ord": "name i f usd",
@@ -269,14 +276,19 @@ def read_companies(store, company_rows: list[dict]) -> dict[str, dict]:
     return companies
 
 
+NO_AMOUNT = "No amount stated"
+
+
 def amount_text(deal: dict) -> str:
     """The amount in words: "Up to $15.7 billion", "50 MW"."""
     amount = deal["amount"]
     if amount is None:
-        return "No amount stated"
+        return NO_AMOUNT
     start = "Up to " if deal["up_to"] else ""
     if deal["unit"] != "USD":
-        return f"{start}{amount:,} {deal['unit']}"
+        if deal["usd"] is None:
+            return f"{start}{said(amount)} {deal['unit']}"
+        return start + with_dollars_in_front(deal)
     for size, word in ((10**9, "billion"), (10**6, "million")):
         if amount >= size:
             number = f"{amount / size:,.2f}".rstrip("0").rstrip(".")
@@ -296,7 +308,7 @@ def deal_in_story(deal: dict, names: dict[str, str], **more) -> dict:
     - links: the addresses to which the page may link
     - limit: "up to", "at least" or ""
     """
-    in_dollars = deal["unit"] == "USD"
+    in_dollars = deal["usd"] is not None
     kind = deal["kind"].replace("_", " ")
     is_final = deal["status"].replace("_", " ") in FINAL
     return {
@@ -307,7 +319,7 @@ def deal_in_story(deal: dict, names: dict[str, str], **more) -> dict:
         "group": EXCEPTIONS.get(deal["deal"]) or GROUP_OF.get(kind),
         "payer": names.get(deal["payer"]),
         "receiver": names.get(deal["receiver"]),
-        "usd": deal["amount"] / 10**9 if in_dollars else None,
+        "usd": deal["usd"] / 10**9 if in_dollars else None,
         "counts": bool(is_final and deal["payer"] and in_dollars),
         **more,
     }
@@ -1325,7 +1337,7 @@ def news_match(data: dict, tables: Tables) -> tuple[bool, str]:
     filings = [deal for deal in tables.deals if deal["source"] == FILING]
 
     def age(deal: dict) -> tuple:
-        return deal["day"], deal["usd"] or 0
+        return deal["day"], deal["usd"] or 0, deal["amount"] != NO_AMOUNT
 
     newest = sorted(filings, key=age, reverse=True)
     problems, on_page = [], []
@@ -1338,6 +1350,8 @@ def news_match(data: dict, tables: Tables) -> tuple[bool, str]:
         on_page.append(deal)
         for field in ("day", "title", "amount"):
             problems += compare(f"{key}, {field}", row[field], deal[field])
+        stated = deal["amount"] != NO_AMOUNT
+        problems += compare(f"{key}, stated", row["stated"], stated)
     # Compared by day and dollars, so that equals may stand for each other
     once = len({deal["id"] for deal in on_page}) == len(on_page)
     if not once or list(map(age, on_page)) != list(map(age, newest)):

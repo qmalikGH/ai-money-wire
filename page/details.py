@@ -9,7 +9,7 @@ from decimal import Decimal
 
 from deals.companies import earlier_names
 from deals.floors import floor_of
-from page.map import company_names
+from page.map import company_names, converted, in_words
 from page.places import read_lists
 from page.stack import UNPLACED, floor_list, seat_points
 
@@ -22,13 +22,16 @@ def panel_id(fact: dict) -> str:
 
 
 def big_amount(fact: dict) -> str:
-    """The amount of a deal as the page shows it: $1.5 billion."""
+    """The amount of a deal as the page shows it: "$1.5 billion", or "≈ $10
+    billion (13.4 trillion KRW)" for one in another currency."""
     if fact["amount"] is None:
         return "No amount stated"
     start = "Up to " if fact["stated"] == "up to" else ""
     amount = fact["amount"]
     if fact["unit"] != "USD":
-        return f"{start}{amount:,} {fact['unit']}"
+        if fact["usd"] is None:
+            return f"{start}{in_words(amount)} {fact['unit']}"
+        return start + converted(amount, fact["unit"], fact["usd"])
     for size_of, unit in ((Decimal(10) ** 9, "billion"), (Decimal(10) ** 6, "million")):
         if amount >= size_of:
             digits = f"{amount / size_of:,.2f}".rstrip("0").rstrip(".")

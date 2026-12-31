@@ -1,6 +1,6 @@
 # 025 Amounts in dollars
 
-Status: approved by Q on 2026-12-31, with all six decisions as recommended
+Status: approved by Q on 2026-12-31, with all six decisions as recommended. Built and not merged yet. Two things differ from the text: the rule stands in `docs/rates.md` and not in `docs/fields.md`, because the instructions to the model hold that file word for word, so a change to it would change what the model is asked; and the table also names the day of the rate, so that a rate that was not found is never replaced by an old one unnoticed
 
 ## Goal
 
