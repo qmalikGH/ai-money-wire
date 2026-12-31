@@ -1,16 +1,31 @@
-"""Generate a standalone portfolio preview from the repository snapshot."""
+"""Builds the published start page from the committed files (spec 024).
+
+Usage:
+    python -m portfolio.build page/site/index.html
+
+The workflow "Page" writes it over page/site/index.html in what it publishes,
+never in the repository. The data and the 3D explorer come from the story page,
+page/site/index.html and page/site/story.js, so these files must stay. The
+labels, quotes and matched filings come from the tables in data/.
+
+The page carries a Content Security Policy: it runs only its own scripts, each
+named by its checksum, and connects to no address.
+"""
 
 import base64
 import csv
+import hashlib
 import json
 import re
 import sys
 from pathlib import Path
 
-from explorer import adapt
+from portfolio.explorer import adapt
 
 HERE = Path(__file__).resolve().parent
 SITE = HERE.parent / "page/site"
+# A script or a style block of a page: its attributes and what stands in it
+BLOCK = r"<{tag}([^>]*)>(.*?)</{tag}>"
 
 
 def rows(table):
@@ -20,6 +35,30 @@ def rows(table):
 
 def encode(raw):
     return base64.b64encode(raw).decode()
+
+
+def checksums(html, tag):
+    """The checksum of every script or style block, as a policy names it. The
+    blocks of data hold JSON, which no browser runs."""
+    return " ".join(
+        "'sha256-" + encode(hashlib.sha256(text.encode()).digest()) + "'"
+        for kind, text in re.findall(BLOCK.format(tag=tag), html, re.DOTALL)
+        if "application/json" not in kind
+    )
+
+
+def policy(page, explorer):
+    """What the start page may run and load. The explorer stands in a frame of
+    the page and is held to the same policy, so its blocks are named too. The
+    bars take their width from the attribute "style", which alone needs
+    'unsafe-inline'."""
+    return (
+        "default-src 'none'; "
+        f"script-src {checksums(page, 'script')} {checksums(explorer, 'script')}; "
+        f"style-src {checksums(page, 'style')} {checksums(explorer, 'style')}; "
+        "style-src-attr 'unsafe-inline'; font-src data:; "
+        "base-uri https://qmalikgh.github.io; form-action 'none'"
+    )
 
 
 def build():
@@ -87,7 +126,7 @@ def build():
         "DATA": json.dumps(data).replace("<", r"\u003c"),
     }.items():
         page = page.replace("{{" + tag + "}}", value)
-    return page
+    return page.replace("{{POLICY}}", policy(page, source))
 
 
 if __name__ == "__main__":

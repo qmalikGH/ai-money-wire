@@ -1,4 +1,9 @@
-"""The start page: who pays for the AI boom, in six chapters and a free part (spec 018).
+"""The story page: who pays for the AI boom, in six chapters and a free part (spec 018).
+
+It was the start page until 2026-12-19. Since then the published start page is
+built by portfolio/build.py, which takes its data and its 3D explorer from the
+page written here and from page/site/story.js, and stands in its place on the
+web. So both files must stay (spec 024), though no visitor sees this page.
 
 page.build writes it into page/site/index.html. Its look, its motion, its
 sentences and the order of its chapters are those of the prototype that Q
@@ -221,6 +226,11 @@ def story_page(data: dict) -> str:
     """The whole page. "data" is what page.story_data makes of the store."""
     lines = [
         "<!DOCTYPE html>",
+        # Said in the file itself, since it looks like the start page (spec 024)
+        (
+            "<!-- Not the published start page, but its source: portfolio/build.py "
+            "reads the data and the explorer from here -->"
+        ),
         '<html lang="en">',
         "<head>",
         '<meta charset="utf-8">',
