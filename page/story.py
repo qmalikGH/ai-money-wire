@@ -16,21 +16,21 @@ stands in the HTML that is written here, only in the block of JSON, in which
 "<" is written as \\u003c.
 
 The script sends nothing and stores nothing in the browser: a Content Security
-Policy in the page tells the browser so. It is stricter than that of the
-report: the page has no helper and no connection, which only the map of the
-report needs. It may load one font, Inter, from the site itself
+Policy in the page tells the browser so. The page has no helper and no
+connection. It may load one font, Inter, from the site itself
 (page/vendor.csv).
 
 The markup and the style are those of the prototype, rule by rule and in its
 order, because later rules win over earlier ones. What was added to it is
 marked: the legal notice and the privacy notice under "Legal", the link to the
-report, the text for a visitor without a script, and the one font file.
+report, the text for a visitor without a script, and the one font file. The
+report is gone since spec 024; its link leads to the small page at its address,
+and the published start page does not carry it (portfolio/explorer.py).
 """
 
 from html import escape
 
-from page.dashboard import json_block
-from page.details import style_hash
+from page.common import json_block, style_hash
 from page.frame import (
     FILINGS_PAGE,
     LEGAL_PAGE,

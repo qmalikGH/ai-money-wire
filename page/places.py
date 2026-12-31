@@ -3,7 +3,7 @@
     python -m page.places make FOLDER   writes the reduced lists into page/geo/
                                         from the files downloaded into FOLDER
 
-The rule is docs/seats.md. The three lists are in the public domain, and each
+The rule is docs/seats.md. The two lists are in the public domain, and each
 was downloaded once:
 
 - page/geo/zip_points.csv: the inner point of each ZIP Code Tabulation Area of
@@ -11,8 +11,6 @@ was downloaded once:
   2024_Gaz_zcta_national.txt
 - page/geo/places.csv: the populated places of Natural Earth 5.1.2 at 1:10
   million, ne_10m_populated_places_simple.geojson, the largest first
-- page/geo/land.json: the land of Natural Earth 5.1.2 at 1:110 million,
-  ne_110m_land.geojson, without Antarctica
 
 Every latitude and longitude is rounded to 0.01 degree, about a kilometre. On
 the map one unit is about 0.55 degree, so the rounding cannot be seen.
@@ -39,12 +37,10 @@ from pathlib import Path
 GEO_FOLDER = Path(__file__).parent / "geo"
 ZIP_POINTS = GEO_FOLDER / "zip_points.csv"
 PLACES = GEO_FOLDER / "places.csv"
-LAND = GEO_FOLDER / "land.json"
 
 # The downloaded files, by their names at the Census Bureau and Natural Earth
 CENSUS_FILE = "2024_Gaz_zcta_national.txt"
 PLACES_FILE = "ne_10m_populated_places_simple.geojson"
-LAND_FILE = "ne_110m_land.geojson"
 
 # The United States as Natural Earth names them, and as the page writes them
 UNITED_STATES = "United States of America"
@@ -106,21 +102,8 @@ def place_rows(geojson: dict) -> list[tuple[str, str, float, float]]:
     ]
 
 
-def land_rings(geojson: dict) -> list[list[list[float]]]:
-    """Every ring of the land as longitude and latitude, without Antarctica.
-    A ring inside another, such as the Caspian Sea, is a hole in it."""
-    rings = []
-    for land in geojson["features"]:
-        outer = land["geometry"]["coordinates"][0]
-        if max(lat for _, lat in outer) < -60:
-            continue
-        for ring in land["geometry"]["coordinates"]:
-            rings.append([[rounded(lon), rounded(lat)] for lon, lat in ring])
-    return rings
-
-
 def make(folder: Path) -> None:
-    """Writes the three reduced lists into page/geo/."""
+    """Writes the two reduced lists into page/geo/."""
     GEO_FOLDER.mkdir(exist_ok=True)
     census = (folder / CENSUS_FILE).read_text(encoding="utf-8")
     with ZIP_POINTS.open("w", newline="", encoding="utf-8") as file:
@@ -132,10 +115,6 @@ def make(folder: Path) -> None:
         writer = csv.writer(file, lineterminator="\n")
         writer.writerow(["name", "country", "lat", "lon"])
         writer.writerows(place_rows(places))
-    land = json.loads((folder / LAND_FILE).read_text(encoding="utf-8"))
-    LAND.write_text(
-        json.dumps(land_rings(land), separators=(",", ":")) + "\n", encoding="utf-8"
-    )
 
 
 # From a seat to a point
@@ -233,7 +212,7 @@ def main(argv: list[str]) -> int:
         print(__doc__.split("\n\n")[0], file=sys.stderr)
         return 2
     make(Path(argv[2]))
-    for path in (ZIP_POINTS, PLACES, LAND):
+    for path in (ZIP_POINTS, PLACES):
         print(f"{path}: {path.stat().st_size} bytes")
     return 0
 

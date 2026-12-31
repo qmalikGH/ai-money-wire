@@ -18,7 +18,7 @@ import pytest
 from test_extraction import COPY
 
 from page import build, check_story, story_data
-from page.dashboard import company_sums
+from page.common import counts_in_sums
 from page.details import Details
 from page.map import earlier_facts
 from page.story_data import story_data as data_of
@@ -158,7 +158,7 @@ def report_of(deals, floors, seats, fields) -> tuple[Tables, Details]:
         }
         for fact in filings
     ]
-    return store, Details(store, filings + earlier_facts(store), groups, {})
+    return store, Details(store, filings + earlier_facts(store), groups)
 
 
 # The measurements that the intro and chapter 7 name, as page.build gives them
@@ -940,7 +940,7 @@ def test_the_squares_of_land_lie_in_their_countries():
 def report() -> Details:
     read = build.page_data(COPY)
     facts = read["facts"] + earlier_facts(COPY)
-    return Details(COPY, facts, read["groups"], build.measured_of(read))
+    return Details(COPY, facts, read["groups"])
 
 
 @pytest.fixture(scope="module")
@@ -988,14 +988,14 @@ def ranked_sums(data: dict) -> dict[str, dict[str, float]]:
 
 
 def test_the_total_is_the_sum_of_the_investments_and_orders(report, data):
-    """Since spec 019 a deal that counts in the report but is not ranked, such
+    """Since spec 019 a deal that counts in the sums but is not ranked, such
     as a guarantee, adds nothing to the total or to a company."""
     sums = ranked_sums(data)
     for side in ("receives", "pays"):
         total = sum(entry[side] for entry in sums.values())
         assert data["total"] == pytest.approx(total, abs=0.001)
-    in_report = company_sums(report.facts)
-    assert data["total"] < sum(e["receives"] for e in in_report.values()) / 10**9
+    counted = sum(fact["amount"] for fact in report.facts if counts_in_sums(fact))
+    assert data["total"] < counted / 10**9
     for row in data["companies"]:
         assert row["rec"] == pytest.approx(sums[row["name"]]["receives"], abs=0.0011)
         assert row["pay"] == pytest.approx(sums[row["name"]]["pays"], abs=0.0011)

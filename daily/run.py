@@ -210,7 +210,7 @@ class Parts:
     built: tuple[Path, ...] = (
         report.NUMBERS_PATH,
         page_build.STORY_PATH,
-        page_build.DASHBOARD_PATH,
+        page_build.MOVED_PATH,
         page_build.FILINGS_PATH,
         page_build.PRIVACY_PATH,
         page_build.EARLIER_PATH,

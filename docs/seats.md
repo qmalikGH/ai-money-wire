@@ -1,6 +1,6 @@
 # The seats of the companies
 
-The rule that gives each company of the data its seat and puts the seat on the map (spec 015, "In scope", 8). On the map of the start page, the report, each company stands at its seat. Until 2026-12-14 the start screen of spec 015 drew each floor of the AI stack as a map of the world (`docs/floors.md`). The seats are the table `company_seats` in the database, copied to `data/company_seats.csv`.
+The rule that gives each company of the data its seat and puts the seat on the map (spec 015, "In scope", 8). On the world map of the start page each company stands at its seat. The seats are the table `company_seats` in the database, copied to `data/company_seats.csv`.
 
 ## Where a seat comes from
 
@@ -11,17 +11,16 @@ A seat is the city of a company's head office.
 
 Claude gave the 47 seats of 2026-12-14 from what is publicly known about each company and checked them with a web search on the same day. The search changed four of them: Lambda stands in San Jose, Crusoe in Denver, Aligned Data Centers in Plano and Reflection AI in Brooklyn.
 
-A company that has no row yet is not on the map, and its detail says so. This is the case for a new company of the daily run until its seat is fetched or Claude gives it, and for a company whose head office Claude could not find.
+A company that has no row yet is not on the map. This is the case for a new company of the daily run until its seat is fetched or Claude gives it, and for a company whose head office Claude could not find.
 
 ## From a seat to a point
 
-Three public lists turn a seat into a point on the map. Reduced copies of them are committed in `page/geo/`, written by `python -m page.places make FOLDER` from the downloaded files. The page loads nothing from another address.
+Two public lists turn a seat into a point on the map. Reduced copies of them are committed in `page/geo/`, written by `python -m page.places make FOLDER` from the downloaded files. The page loads nothing from another address.
 
 | File | What it holds | Source |
 |---|---|---|
 | `page/geo/zip_points.csv` | The inner point of each ZIP Code Tabulation Area of the United States, about 33,800 | The Census Bureau's Gazetteer file of 2024, `2024_Gaz_zcta_national.txt` |
 | `page/geo/places.csv` | 7,342 populated places of the world, the largest first | Natural Earth 5.1.2, `ne_10m_populated_places_simple.geojson` |
-| `page/geo/land.json` | The coast lines of the land, without Antarctica | Natural Earth 5.1.2, `ne_110m_land.geojson` |
 
 The files of the Census Bureau are works of the United States government, and Natural Earth puts its data in the public domain. Every latitude and longitude is rounded to 0.01 degree, about a kilometre, which the map cannot show.
 
@@ -72,6 +71,6 @@ For these 17 companies, Claude found no public source that names the city of the
 
 ## How the seats are checked
 
-- `python -m page.check`, line "015-13 the seats": every row keeps the rule (`problems_of()` in `deals/seats.py`), the detail of each company on the start page names its seat and where it comes from, or says that it is not on the map. A company without a row fails nothing, so that a new company does not stop the daily run. The line says how many companies with the SEC's number have no seat yet: criterion 13 of spec 015 holds when it says 0.
+- `python -m page.check`, line "015-13 the seats": every row keeps the rule (`problems_of()` in `deals/seats.py`). A company without a row fails nothing, so that a new company does not stop the daily run. The line says how many companies with the SEC's number have no seat yet: criterion 13 of spec 015 holds when it says 0.
 - `tests/test_seats.py`: the lists, the chain of `point_of()`, the reading of the SEC's answer, the fetch with its limit and its stop at a refusal, and the seats of the repository.
-- `tests/test_dashboard.py`: every point lies on the map, a company without a point is not on it, and the detail of each company names its seat and where it comes from.
+- `tests/test_details.py`: every company whose seat has a point in the lists has it in the data of the page, and no other company has one. `python -m page.check` counts the companies on the map again (`page/check_story.py`).

@@ -99,7 +99,7 @@ One typeface, Inter, with tight letter spacing in large sizes. The font comes fr
 - Nine towers in a row on a wide screen, five on a phone; the rest is one line of text that opens a list.
 - The sentence stands where no tower is tall.
 - The intro explains, as the chapters do not (spec 020). Under the question and its sentence come three short lines, each with its swatch: what a filing is, which of them report a deal, and when a deal counts, with the six layers and their colours. Its picture stands right of them on a wide window and below them on a phone. Its tiles lie in one row for each filing day, the oldest at the back; the first day is written beside its row, the last one with its filings ("16 Dec: 335 filings") and framed.
-- Explore is the free part after the story. It is the only place with a side card, a legend of the layers, a switch "Receives | Pays", and on its maps the two buttons "+" and "−". The card ends with the link "All deals" to the report.
+- Explore is the free part after the story. It is the only place with a side card, a legend of the layers, a switch "Receives | Pays", and on its maps the two buttons "+" and "−". The card ends with the link "All deals", which led to the report until it was removed (spec 024).
 
 ## Elevation & Depth
 

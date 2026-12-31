@@ -95,28 +95,14 @@ def test_the_places_of_natural_earth_come_largest_first():
     ]
 
 
-def test_the_land_leaves_out_antarctica_and_keeps_a_hole():
-    def land(*rings):
-        return {"geometry": {"type": "Polygon", "coordinates": list(rings)}}
-
-    outer = [[0.0, 0.0], [10.0, 0.0], [10.0, 10.0], [0.0, 0.0]]
-    hole = [[2.0, 2.0], [3.0, 2.0], [3.0, 3.0], [2.0, 2.0]]
-    antarctica = [[0.0, -70.0], [10.0, -80.0], [20.0, -70.0], [0.0, -70.0]]
-    geojson = {"features": [land(outer, hole), land(antarctica)]}
-    assert places.land_rings(geojson) == [outer, hole]
-
-
 def test_the_committed_lists_are_those_the_program_writes(tmp_path):
-    """The three files of page/geo/ hold what they should: every ZIP area of
-    the Census file once, the places with a country, and rings of land."""
+    """The two files of page/geo/ hold what they should: every ZIP area of
+    the Census file once, and the places with a country."""
     lists = places.read_lists()
     assert len(lists.zips) > 33000
     assert all(len(code) == 5 and code.isdigit() for code in lists.zips)
     assert len(lists.prefixes) == len({code[:3] for code in lists.zips})
     assert len(lists.places) > 7000
-    rings = json.loads(places.LAND.read_text())
-    assert len(rings) > 100
-    assert all(lat >= -60 for ring in rings for _, lat in ring if ring[0][1] > -60)
 
 
 # From a seat to a point

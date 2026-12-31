@@ -113,7 +113,7 @@ On a phone:
 
 ### Open
 
-- The report "All deals" keeps its own rules: it still adds backlogs, guarantees, takeovers and leases into its sums. It sees the corrections, which it reads through the same fields.
+- The report "All deals", removed in package 024, kept its own rules: it still adds backlogs, guarantees, takeovers and leases into its sums. It sees the corrections, which it reads through the same fields.
 - Of the $1.61 trillion, $7.9 bn come from the filings that this project read; the largest deals of its filings are a lease, takeovers and Oracle's sum of several customers, none of which counts.
 - The questions of package 018 that change the picture stay open (below, "The story page of package 018", "Open").
 - Safari and Firefox are not checked.
@@ -126,7 +126,7 @@ Package 019 changed what the total counts, the towers, Explore and the top of th
 
 | File | What it does |
 |---|---|
-| `page/story_data.py` | Builds the data of the page from the tables: the deals that count in the sums of the report, their groups, the rankings, the newcomers, the rounds of chapter 5, the orders of chapter 6, the numbers inside the sentences, the companies with their seats, the layers and countries, and the land of the map in Explore |
+| `page/story_data.py` | Builds the data of the page from the tables: the deals that count in the sums (`page/common.py`), their groups, the rankings, the newcomers, the rounds of chapter 5, the orders of chapter 6, the numbers inside the sentences, the companies with their seats, the layers and countries, and the land of the map in Explore |
 | `page/story.py` | Writes the page: its markup, its style with the font, its policy, and the data as one block of JSON |
 | `page/site/story.js` | Draws the page on one canvas and writes the words around it, in the browser |
 | `page/check_story.py` | Counts every number of the data again from the tables, with code of its own; `python -m page.check` prints its lines as "018-8" |
@@ -136,7 +136,7 @@ Package 019 changed what the total counts, the towers, Explore and the top of th
 
 ### The rules of the groups
 
-A deal counts when it counts in the sums of the report: it is final, names who pays whom, and states dollars. Each stands in one group:
+A deal counts when it is final, names who pays whom, and states dollars. Each stands in one group:
 
 - **Investments**: equity, compute equity, debt, project finance, JV. Cash for the company.
 - **Orders**: cloud services, capacity, capacity lease, chip purchase, hardware, other.
@@ -157,7 +157,7 @@ The drawing, the motion, the sentences and the rules are the prototype's. What c
 - The rankings, the sums and the numbers inside the sentences come with the data, so that `page.check` can count them again; the script only draws and words them.
 - Chapter 5 could freeze the browser when it was reached from chapter 2, 4 or 6: the time stamp of a frame could lie before the click, the camera's progress became negative, and so did the scale, and the loop that draws the storeys of a tower never ended. The progress is now never below 0. On a first visit with reduced motion, the names of the layers on the ground could stay in the font of the device: the ground is drawn again once the font is there.
 - "Legal" beside "Sources" opens the links to the legal notice and the privacy notice and the line "Nothing here is investment advice." On narrow windows the word "Checked" before the time of the last run is left out, so that the top fits: below 700 pixels, and between 1181 and 1340 and between 1600 and 1699 pixels, where the prototype's top already touched the steps on some days.
-- Explore's card ends with the link "All deals" to the report.
+- Explore's card ends with the link "All deals", to the report until package 024.
 - A company that receives or pays less than half a million dollars no longer reads "receives $0" or "none": it reads "less than $1 m", and its partner pays "for all of it" or "the largest part". The prototype stopped with an error at these companies.
 - Days that the prototype did not know: no newcomer, a company without a floor in a ranking (in grey, without a place in the city, and "not placed on a layer yet" where its layer would stand), a deal without a confirmed kind, a round that names more payers than the sentence ("and others"), fewer than nine towers. None of them stops the page.
 - The script makes every element with `createElement` and `textContent`, and sets positions through `element.style`; the page has no `style` attribute, and its policy allows only its own script, its own style block and its own font. Its buttons belong to no form: `page.check` allows a button only on a page with a script and without any of the attributes that send a form.
@@ -213,6 +213,8 @@ On a phone:
 
 ## The detailed map of package 016
 
+Removed with the report in package 024 (below, "The report of 2026-12-14").
+
 On 2026-12-15 Q asked for a more detailed map without Mapbox, on the first page of the report. The page "Map" now comes first and opens with the page; "Money" is the second. MapLibre GL JS draws OpenStreetMap from a map file that the site serves itself, in the colours of look B, with borders, states, large roads and the names of places, and each company with a seat as one circle at it, larger for more dollars received. Lines appear only for a selection, as before. Without WebGL the flat map of dots below stays. What was built, measured and checked, and the licences: [`docs/map.md`](map.md). The package has a spec, [`specs/016-detailed-map.md`](../specs/016-detailed-map.md), because it brings a library into the page and changes its policy and its privacy notice.
 
 The map, New York close up, and Oracle selected:
@@ -231,13 +233,15 @@ On a phone, and without WebGL:
 
 ## The report of 2026-12-14
 
+The report and its detailed map were removed in package 024: the published start page did not link to them, and their files took 49 of the 70 MB of the repository. They are in the Git history, last at commit `37adb5b`. At the old address, `report.html`, stands a small page with links to the start page and to "All filings". The parts below describe the report as it was; "Rules that stay" still holds.
+
 On 2026-12-14 Q set spec 015 aside for the design of the page: "Ignoriere die Spec komplett. Beachtet ihr nicht. Es sei denn, es geht um irgendwelche sicherheitskritischen Sachen." He had seen two previews outside the repository, a globe and a first dashboard, and asked for a report like one of Power BI: pages instead of one long page, a flat map instead of a globe, clear words for "filing", "list" and "deal", and an answer to the question which company receives the most money in all. The report is built by `page/dashboard.py`, with its script `page/site/dashboard.js`, written by hand. On the same evening Q decided that it becomes the start page, `page/site/index.html`, and that the explorer of spec 015 goes. The page of all filings, the start page until then, is `page/site/filings.html`, unchanged; the header of every page links to its sections. The details of each floor, company and deal, which the explorer had shown in its panel, are `page/details.py`, and the report opens them in a drawer.
 
 ### Rules that stay
 
 These hold for every design, with or without a spec. They come from `CLAUDE.md` or protect privacy and security:
 
-- The page loads nothing from another server and sends nothing. Its Content Security Policy allows only the scripts of the site and its own style block. The report also connects to the site's own address, for the parts of the map and the letters of its names (since package 016); its scripts are its own and the two of the map library in `page/site/vendor/`. The story page also loads its font from the site (since package 018), and connects to nothing. The published start page holds its scripts and its font inside, each script named by its checksum (since package 024); `tests/test_portfolio.py` checks that. `page/vendor.csv` pins every file from outside by its checksum: the library, the map and the font. `python -m page.check` checks the policies, the scripts the pages run, the checksums and the words of their own scripts.
+- The page loads nothing from another server and sends nothing. Its Content Security Policy allows only the scripts of the site and its own style block. The story page also loads its font from the site (since package 018), and connects to nothing. The published start page holds its scripts and its font inside, each script named by its checksum (since package 024); `tests/test_portfolio.py` checks that. `page/vendor.csv` pins the font and its licence by their checksums. `python -m page.check` checks the policies, the scripts the pages run, the checksums and the words of their own scripts.
 - No name or contact detail of a person, no secret, no full text of a filing.
 - Every deal links to its source: a filing at the SEC, or the list it was copied from.
 - Every number can be recomputed from the files in `data/`, and a test does it.

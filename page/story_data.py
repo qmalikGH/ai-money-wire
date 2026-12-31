@@ -4,9 +4,9 @@ story_data() returns one dict with everything the page shows. page/story.py
 writes it into the page as JSON, the script page/site/story.js draws it, and
 page/check_story.py counts it again from the tables with code of its own.
 
-The deals, the names, the floors and the seats come from the report
-(page/details.py). A deal counts here when it counts in the sums of the report
-(page.dashboard.counts_in_sums): it is final, names who pays whom, and states
+The deals, the names, the floors and the seats come from page/details.py. A
+deal counts here when it counts in the sums
+(page.common.counts_in_sums): it is final, names who pays whom, and states
 an amount in dollars. Each such deal stands in one of three groups:
 
 - Investments: the money goes into a company.
@@ -33,7 +33,7 @@ from functools import cache
 from daily.files import PASSED
 from earlier.files import LEDGER_PATH, LICENCE_ADDRESS, LISTS
 from earlier.merge import read_copy
-from page.dashboard import counts_in_sums, crossings
+from page.common import counts_in_sums, crossings
 from page.details import Details, big_amount, panel_id
 from page.map import usd
 from page.places import (

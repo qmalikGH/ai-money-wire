@@ -1,6 +1,6 @@
 # 024 Clean up after the new start page
 
-Status: approved by Q on 2026-12-31, with all seven decisions as recommended
+Status: approved by Q on 2026-12-31, with all seven decisions as recommended. Part A is on `main` since 2026-12-31 (pull request 26). Part B is built and not merged yet; open are criteria 12 and 13, which follow the merge
 
 ## Goal
 
