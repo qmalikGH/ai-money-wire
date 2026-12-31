@@ -17,7 +17,8 @@ script and fetches nothing: lines, boxes, text and links only.
 The facts of a deal in filings come from the newest of its filings whose
 fields are stored. A field that the page does not show (spec 009) counts as
 not given. The deals, the names and the earlier deals are tables of a store
-(spec 014).
+(spec 014). An amount in another currency has its dollars too, at the rate of
+the day on which its filing was filed (spec 025, deals/rates.py).
 """
 
 import math
@@ -25,6 +26,7 @@ from decimal import Decimal
 from html import escape
 
 from deals.companies import earlier_names, shown_names
+from deals.rates import in_dollars, stored_rates
 from earlier.report import plain
 from page.frame import EARLIER_PAGE
 
@@ -94,6 +96,7 @@ def deal_facts(fields: dict[str, dict], shown: tuple[str, ...], store) -> list[d
     filings: dict[str, list[dict]] = {}
     for row in store.rows("deal_filings"):
         filings.setdefault(row["deal"], []).append(row)
+    rates = stored_rates(store)
     facts = []
     for deal in store.rows("deals"):
         rows = sorted(filings[deal["deal"]], key=lambda r: (r["day"], r["accession"]))
@@ -130,6 +133,7 @@ def deal_facts(fields: dict[str, dict], shown: tuple[str, ...], store) -> list[d
                 "stated": stated if amount is not None else "",
                 "amount": amount,
                 "unit": unit,
+                "usd": in_dollars(amount, unit, filing["day"], rates),
                 "payer": payer,
                 "receiver": receiver,
                 "address": f"#deal-{deal['deal']}",
@@ -174,6 +178,7 @@ def earlier_facts(store) -> list[dict]:
                 "stated": "exact" if amount is not None else "",
                 "amount": amount,
                 "unit": "USD" if amount is not None else "",
+                "usd": amount,
                 "payer": payer,
                 "receiver": receiver,
                 "address": f"{EARLIER_PAGE}#deal-{deal['deal']}",
@@ -184,8 +189,8 @@ def earlier_facts(store) -> list[dict]:
 
 
 def usd(fact: dict) -> Decimal:
-    """The stated amount of a deal in dollars, or 0 for none or another unit."""
-    return fact["amount"] if fact["unit"] == "USD" else Decimal(0)
+    """The amount of a deal in dollars, stated or converted, or 0 without one."""
+    return fact["usd"] if fact["usd"] is not None else Decimal(0)
 
 
 # The map
@@ -258,11 +263,36 @@ def short_dollars(amount: Decimal) -> str:
     return f"${amount:,.0f}"
 
 
+def in_words(amount: Decimal, places: int = 2) -> str:
+    """A number as people say it: "13.4 trillion", "450.8 million", "50"."""
+    for size, word in ((10**12, "trillion"), (10**9, "billion"), (10**6, "million")):
+        if amount >= size:
+            digits = f"{amount / size:,.{places}f}".rstrip("0").rstrip(".")
+            return f"{digits} {word}"
+    return f"{amount:,}"
+
+
+def three_digits(amount: Decimal) -> Decimal:
+    """An amount rounded to three digits: 149631 becomes 150000. A converted
+    amount is no more exact than that."""
+    return round(amount, 2 - amount.adjusted()) if amount else amount
+
+
+def converted(amount: Decimal, unit: str, dollars: Decimal) -> str:
+    """An amount in another currency with its dollars in front, such as
+    "≈ $10 billion (13.4 trillion KRW)" (spec 025)."""
+    rounded = three_digits(dollars)
+    text = in_words(rounded) if rounded >= 10**6 else f"{rounded:,.0f}"
+    return f"≈ ${text} ({in_words(amount)} {unit})"
+
+
 def amount_words(fact: dict) -> str:
     """The amount of a deal as it stands, for example "up to 220,000,000 USD"."""
     if fact["amount"] is None:
         return "no amount stated"
     start = "up to " if fact["stated"] == "up to" else ""
+    if fact["unit"] != "USD" and fact["usd"] is not None:
+        return start + converted(fact["amount"], fact["unit"], fact["usd"])
     return f"{start}{fact['amount']:,} {fact['unit']}"
 
 

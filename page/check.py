@@ -28,6 +28,7 @@ import hashlib
 import re
 import sys
 from collections import Counter
+from decimal import Decimal
 from html.parser import HTMLParser
 from pathlib import Path
 
@@ -50,7 +51,13 @@ from page.build import (
     read_answers,
     read_filings,
 )
-from page.check_design import design_results
+from page.check_design import (
+    design_results,
+    dollars_of,
+    exchange_rates,
+    rates_hold,
+    with_dollars_in_front,
+)
 from page.check_story import story_results
 from page.corrections import corrected
 from page.earlier import read_names
@@ -1057,7 +1064,7 @@ def stored_fields(store) -> dict[str, dict]:
 
 
 def expected_deal(
-    stored: dict | None, filing: dict, shown: list[bool]
+    stored: dict | None, filing: dict, shown: list[bool], rates: dict | None = None
 ) -> tuple[str, list[str]]:
     """The text of the cell "Deal" of one row, and the addresses its quotes link to.
 
@@ -1084,6 +1091,11 @@ def expected_deal(
         number = f"{int(whole):,}" + (f".{rest}" if rest else "")
         up_to = "up to " if stored["amount_stated"] == "up to" else ""
         amount = f"{up_to}{number} {stored['amount_unit']}"
+        value, unit = Decimal(stored["amount"]), stored["amount_unit"]
+        dollars = dollars_of(value, unit, filing["day"], rates or {})
+        if unit != "USD" and dollars is not None:
+            deal = {"amount": value, "unit": unit, "usd": dollars}
+            amount = up_to + with_dollars_in_front(deal)
     values = [stored["other_party"], who_pays, stored["kind"], amount, stored["status"]]
     folder = SEC_FOLDER.format(
         cik=filing["cik"], folder=filing["accession"].replace("-", "")
@@ -1109,13 +1121,16 @@ def fields_match(
     stored: dict[str, dict],
     filings: dict[str, dict],
     shown: list[bool],
+    rates: dict | None = None,
 ) -> tuple[bool, str]:
     """Each row shows the fields that passed, each with its quote, and no other."""
     problems = []
     with_fields = 0
     for number, (row, wanted) in enumerate(zip(page_rows, expected), start=1):
         accession = wanted["accession"]
-        text, links = expected_deal(stored.get(accession), filings[accession], shown)
+        text, links = expected_deal(
+            stored.get(accession), filings[accession], shown, rates
+        )
         with_fields += accession in stored
         if len(row) != 7:
             problems.append(f"row {number} has no cell for the fields")
@@ -1272,7 +1287,9 @@ def fields_results(
         ("009-8 the model of the fields", model_line),
         (
             "009-8 the fields of each row",
-            fields_match(page_rows, expected, stored, filings, shown),
+            fields_match(
+                page_rows, expected, stored, filings, shown, exchange_rates(store)
+            ),
         ),
         (
             "009-8 the accuracy of each field",
@@ -1641,6 +1658,7 @@ def checked(store) -> list[tuple[str, tuple[bool, str]]]:
             "015-13 the seats",
             seats_match(store, SEATS_PATH.read_text()),
         ),
+        ("025-3 the exchange rates", rates_hold(store)),
         *design_results(
             page,
             FILINGS_PATH.read_text(),

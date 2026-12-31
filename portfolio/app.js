@@ -554,7 +554,8 @@ horizontal(panel, (dir, focus) => {
   if (focus) $("stages").children[i].focus({ preventScroll: true });
 });
 
-// The deals from filings, newest first: four under the headline, all in the panel
+// The deals from filings, newest first: the newest four with an amount under the headline,
+// all in the panel
 const LATEST = 4;
 const newsRow = (n) =>
   '<a class="record" target="_blank" rel="noopener" href="' +
@@ -566,22 +567,29 @@ const newsRow = (n) =>
   "</b><span>" +
   esc(n.amount) +
   "</span></a>";
-$("news").innerHTML = db.news.slice(0, LATEST).map(newsRow).join("");
+$("news").innerHTML = db.news
+  .filter((n) => n.stated)
+  .slice(0, LATEST)
+  .map(newsRow)
+  .join("");
 $("more").textContent = "All " + db.news.length + " deals →";
 $("more").onclick = () => {
   openPanel(
     "Deals from SEC filings, newest first",
-    '<input id="search" type="search" aria-label="Search companies" placeholder="Search companies"><div class="dealTools"><span id="matches" aria-live="polite"></span></div><div id="results"></div>',
+    '<input id="search" type="search" aria-label="Search companies" placeholder="Search companies"><div class="dealTools"><label><input type="checkbox" id="stated"> Only with an amount</label><span id="matches" aria-live="polite"></span></div><div id="results"></div>',
   );
   const update = () => {
     const q = $("search").value.trim().toLowerCase();
-    const matches = db.news.filter((n) => n.title.toLowerCase().includes(q));
+    const stated = $("stated").checked;
+    const matches = db.news.filter(
+      (n) => (n.stated || !stated) && n.title.toLowerCase().includes(q),
+    );
     $("matches").textContent = matches.length + " of " + db.news.length;
     $("results").innerHTML =
       matches.map(newsRow).join("") ||
       '<p class="result">No matching companies.</p>';
   };
-  $("search").oninput = update;
+  $("search").oninput = $("stated").onchange = update;
   update();
 };
 $("filings").onclick = () => {

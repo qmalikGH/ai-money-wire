@@ -1,6 +1,6 @@
 # 024 Clean up after the new start page
 
-Status: approved by Q on 2026-12-31, with all seven decisions as recommended. Part A is on `main` since 2026-12-31 (pull request 26). Part B is built and not merged yet; open are criteria 12 and 13, which follow the merge
+Status: approved by Q on 2026-12-31, with all seven decisions as recommended. Part A is on `main` since 2026-12-31 (pull request 26). Part B is on `main` since 2026-12-31 (pull request 28), and the published pages are the built ones. Open: the next scheduled run (criterion 12), and the old branches (criterion 13), which GitHub did not let a cloud session delete, so Q deletes them
 
 ## Goal
 

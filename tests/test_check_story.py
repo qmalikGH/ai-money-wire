@@ -232,7 +232,9 @@ def link(payer, receiver, usd, who=None):
 
 
 def news(day, title, amount, filing):
-    return {"day": day, "title": title, "amount": amount, "src": index_of(filing)}
+    stated = amount != "No amount stated"
+    row = {"day": day, "title": title, "amount": amount, "stated": stated}
+    return row | {"src": index_of(filing)}
 
 
 def page_of_the_world() -> dict:
@@ -416,7 +418,7 @@ def page_of_the_world() -> dict:
         "run": {"at": "2026-12-16 18:13", "read": 2, "new": 0, "last": "2026-12-15"},
         "news": [
             news("2026-12-15", "Grey and a party not named", "No amount stated", "7"),
-            news("2026-12-14", "Lab B pays Cloud One", "5,000,000 EUR", "6"),
+            news("2026-12-14", "Lab B pays Cloud One", "5 million EUR", "6"),
             news("2026-12-14", "Lab A pays Hall", "50 MW", "9"),
             news("2026-12-08", "Lab B pays Hall", "$1.2 billion", "8"),
             news("2026-12-07", "Bank pays Cloud One", "$1.5 billion", "5"),
@@ -680,6 +682,7 @@ CHANGES = [
         "run.last: the page says '2026-12-16', counted '2026-12-15'",
     ),
     ("news.7.amount", "$5 billion", "the newest deals", "counted 'Up to $5 billion'"),
+    ("news.1.stated", False, "the newest deals", "stated: the page says False"),
 ]
 
 
@@ -873,6 +876,7 @@ def test_a_deal_of_0_dollars_puts_no_company_on_the_map(store):
     data["news"].insert(
         -1,
         {"day": "2026-12-03", "title": "Grey pays Idle", "amount": "$0"}
+        | {"stated": True}
         | {"src": f"https://www.sec.gov/Archives/edgar/data/{index}"},
     )
 
@@ -1040,7 +1044,8 @@ def test_the_payers_of_a_list_are_its_names_without_brackets_and_amounts():
 def test_an_amount_is_written_as_the_report_writes_it():
     def text(amount, unit="USD", up_to=False):
         amount = None if amount is None else Decimal(amount)
-        row = {"amount": amount, "unit": unit, "up_to": up_to}
+        usd = amount if unit == "USD" else None
+        row = {"amount": amount, "unit": unit, "usd": usd, "up_to": up_to}
         return check_story.amount_text(row)
 
     assert text("15700000000", up_to=True) == "Up to $15.7 billion"

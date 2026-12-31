@@ -48,6 +48,9 @@ What a run does:
    Then it fetches the seat of each company with the SEC's number that has
    none yet (spec 015, In scope 8): one request each, at most 20, and none
    after a refusal in this run or while the rows wait for their deals.
+   Then it fetches the exchange rates that a deal in another currency needs
+   and the table does not hold (spec 025): one file of the European Central
+   Bank. Without an answer the run goes on, and the next one asks again.
 5. It adds its row to the table daily_runs.
    A run that found nothing new, while the newest filing day it knows is
    more than five days old, ends as "no filing day" (spec 009). It shows as
@@ -57,9 +60,8 @@ What a run does:
 7. If one of them fails, or if the program meets an error it does not
    handle, it puts the tables it changed and the files it built back as they
    were before the run: the filings, the days listed, the answers, the
-   fields, the companies, the deals and the seats, the numbers file and the
-   pages. The
-   logs stay, because the requests were sent and the money was spent.
+   fields, the companies, the deals, the seats and the exchange rates, the
+   numbers file and the pages. The logs stay, because the requests were sent and the money was spent.
 8. It frees the lock and writes the copy in data/ again, so that the copy
    matches the database after the run.
 
@@ -102,7 +104,7 @@ from daily.files import (
 )
 from database.export import COPY_FOLDER, export
 from database.store import StoreError, open_store
-from deals import seats
+from deals import rates, seats
 from deals.files import sec_client as deals_sec_client
 from deals.group import ListMissing, fetch_sec_list, update
 from extraction import report
@@ -178,6 +180,7 @@ DATA_TABLES = (
     "deals",
     "deal_filings",
     "company_seats",
+    "exchange_rates",
 )
 
 
@@ -202,6 +205,8 @@ class Parts:
     checks: Callable[[], list[str]]
     # For the SEC's list of companies, when a new name needs it (spec 012)
     deals_client: Callable[[], SecClient]
+    # The file of exchange rates of the ECB (spec 025)
+    rates_file: Callable[[], bytes] = rates.download
     collector_cache: Path = COLLECTOR_CACHE_FOLDER
     instructions: Path = INSTRUCTIONS_PATH
     fields_instructions: Path = FIELDS_INSTRUCTIONS_PATH
@@ -711,7 +716,8 @@ def run_holding_the_lock(
             outcome, note = ask_for_fields(now, parts)
         deals, deal_requests, wait = put_into_deals(parts, note.startswith(REFUSED))
         seat_requests = find_seats(parts, note.startswith(REFUSED) or bool(wait))
-        note = ". ".join(part for part in (note, wait) if part)
+        _, no_rate = rates.fetch(parts.store, now, parts.rates_file)
+        note = ". ".join(part for part in (note, wait, no_rate) if part)
         done = counts(sizes_before, shown_before, parts)
         with_fields = done.pop("fields")
         done["sec_requests"] += deal_requests + seat_requests

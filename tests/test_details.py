@@ -19,7 +19,13 @@ from page.map import earlier_facts
 
 
 def fact(
-    deal="1", status="definitive", payer="a", receiver="b", amount="5", unit="USD"
+    deal="1",
+    status="definitive",
+    payer="a",
+    receiver="b",
+    amount="5",
+    unit="USD",
+    usd="5",
 ):
     return {
         "deal": deal,
@@ -28,6 +34,7 @@ def fact(
         "receiver": receiver,
         "amount": Decimal(amount) if amount is not None else None,
         "unit": unit,
+        "usd": Decimal(usd) if usd is not None else None,
     }
 
 
@@ -43,8 +50,10 @@ def test_a_deal_counts_in_the_sums_only_when_final_with_both_sides_and_dollars()
     assert not common.counts_in_sums(fact(status="planned"))
     assert not common.counts_in_sums(fact(status="not binding"))
     assert not common.counts_in_sums(fact(payer=None, receiver=None))
-    assert not common.counts_in_sums(fact(amount=None, unit=""))
-    assert not common.counts_in_sums(fact(unit="EUR"))
+    assert not common.counts_in_sums(fact(amount=None, unit="", usd=None))
+    # Another currency counts once it has its dollars (spec 025)
+    assert not common.counts_in_sums(fact(unit="EUR", usd=None))
+    assert common.counts_in_sums(fact(unit="EUR", usd="6"))
 
 
 def test_a_line_of_latitude_crosses_a_ring_in_pairs():
@@ -56,8 +65,6 @@ def test_a_line_of_latitude_crosses_a_ring_in_pairs():
 def test_the_amount_reads_as_people_say_it():
     amount = {"amount": Decimal(51300000000), "unit": "USD", "stated": "up to"}
     assert details.big_amount(amount) == "Up to $51.3 billion"
-    amount = {"amount": Decimal(450800000), "unit": "EUR", "stated": "exact"}
-    assert details.big_amount(amount) == "450,800,000 EUR"
     assert details.big_amount({"amount": None}) == "No amount stated"
 
 

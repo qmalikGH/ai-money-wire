@@ -34,6 +34,7 @@ from pathlib import Path
 from collector.files import read_rows
 from daily.files import BY_SCHEDULE, PASSED
 from database.store import StoreError, open_store
+from deals.rates import in_dollars, stored_rates
 from earlier.files import CHECKS_PATH as EARLIER_CHECKS
 from earlier.files import PAGE_STARTS
 from earlier.report import read_csv
@@ -62,6 +63,7 @@ from page.earlier import earlier_page
 from page.frame import (
     DEALS_RESULTS,
     EARLIER_PAGE,
+    ECB,
     FIELDS_MEANING,
     FIELDS_NUMBERS,
     FIELDS_RESULTS,
@@ -73,6 +75,7 @@ from page.frame import (
     NUMBERS,
     PERSON_NUMBERS,
     PERSON_RESULTS,
+    RATES_RULE,
     REPORT_PAGE,
     RULE,
     SOURCES_RESULTS,
@@ -82,7 +85,13 @@ from page.frame import (
     header_part,
     link,
 )
-from page.map import build_map, company_names, deal_facts, earlier_facts
+from page.map import (
+    build_map,
+    company_names,
+    converted,
+    deal_facts,
+    earlier_facts,
+)
 from page.moved import moved_page
 from page.privacy import privacy_page
 from page.story import story_page
@@ -170,13 +179,20 @@ def read_deals(store) -> tuple[dict, dict]:
 # What the page shows
 
 
-def amount_text(stored: dict) -> str:
-    """The amount as a visitor reads it, for example "up to 220,000,000 USD"."""
+def amount_text(stored: dict, day: str = "", rates=None) -> str:
+    """The amount as a visitor reads it, for example "up to 220,000,000 USD".
+
+    An amount in another currency has its dollars in front, at the rate of the
+    filing day (spec 025).
+    """
     if stored["amount_stated"] == AMOUNT_NONE:
         return "none stated"
-    number = f"{Decimal(stored['amount']):,}"
+    amount, unit = Decimal(stored["amount"]), stored["amount_unit"]
     start = "up to " if stored["amount_stated"] == "up to" else ""
-    return f"{start}{number} {stored['amount_unit']}"
+    dollars = in_dollars(amount, unit, day, rates or {})
+    if unit != "USD" and dollars is not None:
+        return start + converted(amount, unit, dollars)
+    return f"{start}{amount:,} {unit}"
 
 
 def who_pays_text(stored: dict, company: str, other_party: str) -> str:
@@ -190,7 +206,9 @@ def who_pays_text(stored: dict, company: str, other_party: str) -> str:
     return NOT_STATED
 
 
-def field_lines(stored: dict, filing: dict, shown: tuple[str, ...]) -> list[dict]:
+def field_lines(
+    stored: dict, filing: dict, shown: tuple[str, ...], rates=None
+) -> list[dict]:
     """One line for each field that the page shows: its name, value, quote and link.
 
     A field whose value was not stored says "not confirmed" and has no quote.
@@ -203,7 +221,9 @@ def field_lines(stored: dict, filing: dict, shown: tuple[str, ...]) -> list[dict
         "other_party": stored["other_party"],
         "who_pays": who_pays_text(stored, filing["company"], other_party),
         "kind": stored["kind"],
-        "amount": amount_text(stored) if stored["amount_stated"] else "",
+        "amount": amount_text(stored, filing["day"], rates)
+        if stored["amount_stated"]
+        else "",
         "status": stored["status"],
     }
     lines = []
@@ -308,6 +328,7 @@ def table_rows(
     person: dict[str, str] | None = None,
     fields: dict[str, dict] | None = None,
     shown: tuple[str, ...] = (),
+    rates: dict | None = None,
 ) -> list[dict]:
     """The answers "yes" and "borderline" whose quote was found word for word.
 
@@ -341,7 +362,7 @@ def table_rows(
                     filing["cik"], accession, answer["document"]
                 ),
                 "filing_address": index_page_address(filing["cik"], accession),
-                "fields": field_lines(fields[accession], filing, shown)
+                "fields": field_lines(fields[accession], filing, shown, rates)
                 if accession in fields
                 else None,
             }
@@ -743,6 +764,13 @@ def fields_part(numbers: dict, in_part: int) -> list[str]:
             "stored yet.</p>"
         ),
         (
+            "<p>An amount in another currency stands with its dollars in front, "
+            "marked “≈”. A program converts it at the "
+            f"{link(ECB, 'reference rate of the European Central Bank')} of the "
+            "filing day "
+            f"({link(RATES_RULE, 'how an amount is converted')}).</p>"
+        ),
+        (
             f"<p>To measure them, the model recorded the fields of {rows} filings "
             "whose fields Claude had recorded by hand before: that is the "
             "reference. Some of them are rows of this page. "
@@ -950,7 +978,14 @@ def page_data(
         "fields": fields,
         "facts": deal_facts(fields, shown, store),
         "groups": deal_groups(
-            table_rows(answers, filings, check["labels"], fields, shown),
+            table_rows(
+                answers,
+                filings,
+                check["labels"],
+                fields,
+                shown,
+                stored_rates(store),
+            ),
             *read_deals(store),
         ),
         "missed": missed_deals(answers, filings, Path(fields_folder)),

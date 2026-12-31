@@ -2,6 +2,7 @@
 
 These functions stood in page/dashboard.py and page/details.py, the programs
 of the report of 2026-12-14, until the report was removed (spec 024, part B).
+Since spec 025 a deal in another currency counts with its dollars.
 """
 
 import base64
@@ -12,14 +13,14 @@ from page.map import is_final
 
 
 def counts_in_sums(fact: dict) -> bool:
-    """A deal counts in the sums when it is final, names who pays whom, and
-    states an amount in dollars. An amount "up to" counts in full."""
+    """A deal counts in the sums when it is final, names who pays whom, and has
+    an amount in dollars, stated or converted from another currency (spec
+    025). An amount "up to" counts in full."""
     return (
         is_final(fact["status"])
         and fact["payer"] is not None
         and fact["receiver"] is not None
-        and fact["amount"] is not None
-        and fact["unit"] == "USD"
+        and fact["usd"] is not None
     )
 
 

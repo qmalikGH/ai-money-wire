@@ -144,8 +144,14 @@ def try_page(page):
 
     # The newest deals and the filings
     assert page.locator("#news .record").count() == 4
+    assert "No amount stated" not in page.inner_text("#news")
     page.click("#more")
     assert page.locator("#results .record").count() == len(data["news"])
+    page.check("#stated")
+    stated = [deal for deal in data["news"] if deal["stated"]]
+    assert page.locator("#results .record").count() == len(stated)
+    assert "No amount stated" not in page.inner_text("#results")
+    page.uncheck("#stated")
     page.fill("#search", data["news"][-1]["title"])
     assert 0 < page.locator("#results .record").count() < len(data["news"])
     page.click("#close")

@@ -25,6 +25,13 @@ PERSON_NUMBERS = f"{REPOSITORY}/blob/main/docs/fresh-sample-numbers.md"
 FIELDS_MEANING = f"{REPOSITORY}/blob/main/docs/fields.md"
 FIELDS_RESULTS = f"{REPOSITORY}/blob/main/docs/fields-and-quality.md"
 FIELDS_NUMBERS = f"{REPOSITORY}/blob/main/docs/fields-numbers.md"
+# How an amount in another currency becomes dollars, and the source of the
+# rates (spec 025)
+RATES_RULE = f"{REPOSITORY}/blob/main/docs/rates.md"
+ECB = (
+    "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/"
+    "euro_reference_exchange_rates/html/index.en.html"
+)
 # The filter of the 10-Q, and what the 6-K and the 10-Q added (spec 011)
 FILTER = f"{REPOSITORY}/blob/main/sources/filter.py"
 SOURCES_RESULTS = f"{REPOSITORY}/blob/main/docs/sources.md"
