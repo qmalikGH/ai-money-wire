@@ -1,6 +1,6 @@
 # 024 Clean up after the new start page
 
-Status: draft
+Status: approved by Q on 2026-12-31, with all seven decisions as recommended
 
 ## Goal
 
