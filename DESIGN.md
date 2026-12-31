@@ -61,7 +61,7 @@ components:
 
 # AI Money Wire: how it looks and moves
 
-This file is ours. It describes the start page that Q approved as a prototype on 2026-12-16 (spec 018) and the code that draws it: `page/story.py` writes the page and its style, `page/story_data.py` its data, and `page/site/story.js` draws it. Where this file and the code differ, the code is right: say so and correct this file. The report of the earlier start page, `page/site/report.html`, keeps its own look (`docs/design.md`).
+This file is ours. It describes the story page, the start page from 2026-12-17 to 12-19. Since then a visitor sees the start page of `portfolio/`, which shows the "Explore" of this page in a frame, with colours and changes of its own (`portfolio/explorer.py`); so the code described here stays in use. Q approved the story page as a prototype on 2026-12-16 (spec 018). The file describes it and the code that draws it: `page/story.py` writes the page and its style, `page/story_data.py` its data, and `page/site/story.js` draws it. Where this file and the code differ, the code is right: say so and correct this file. The report of the earlier start page, `page/site/report.html`, keeps its own look (`docs/design.md`).
 
 ## Overview
 

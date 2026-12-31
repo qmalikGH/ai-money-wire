@@ -1,6 +1,6 @@
 # 023 Count a batch once in the budget
 
-Status: approved by Q on 2026-12-27, with both decisions as recommended
+Status: done, on `main` since 2026-12-31 (pull request 25); approved by Q on 2026-12-27, with both decisions as recommended
 
 ## Goal
 
