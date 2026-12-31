@@ -1,6 +1,6 @@
 # 025 Amounts in dollars
 
-Status: draft
+Status: approved by Q on 2026-12-31, with all six decisions as recommended
 
 ## Goal
 
