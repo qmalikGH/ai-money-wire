@@ -1487,5 +1487,5 @@ def test_a_failed_run_puts_back_the_seats_and_the_pages():
     assert "company_seats" in run.DATA_TABLES
     built = run.Parts.__dataclass_fields__["built"].default
     assert run.page_build.STORY_PATH in built
-    assert run.page_build.DASHBOARD_PATH in built
+    assert run.page_build.MOVED_PATH in built
     assert run.page_build.FILINGS_PATH in built

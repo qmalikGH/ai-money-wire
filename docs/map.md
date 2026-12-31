@@ -1,5 +1,7 @@
 # The detailed map: results of package 016
 
+**This map was removed in package 024** ([`specs/024-clean-up.md`](../specs/024-clean-up.md)), with the report it belonged to. The published start page has its own world map and did not link to the report, and the map took most of the 49 MB that both used. The files are in the Git history, last at commit `37adb5b`. This document stays as the record of package 016.
+
 Spec: [`specs/016-detailed-map.md`](../specs/016-detailed-map.md). Built on 2026-12-15.
 
 The start page opens on the page "Map". MapLibre GL JS draws a map of the world from OpenStreetMap data that the site serves itself, and the companies stand at their head offices. The visitor's browser asks no other server for anything.
