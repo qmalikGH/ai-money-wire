@@ -1,6 +1,6 @@
 # 025 Amounts in dollars
 
-Status: approved by Q on 2026-12-31, with all six decisions as recommended. Built and not merged yet. Two things differ from the text: the rule stands in `docs/rates.md` and not in `docs/fields.md`, because the instructions to the model hold that file word for word, so a change to it would change what the model is asked; and the table also names the day of the rate, so that a rate that was not found is never replaced by an old one unnoticed
+Status: approved by Q on 2026-12-31, with all six decisions as recommended. Done, on `main` since 2026-12-31 (pull request 29). Since the correction of XMax and kt cloud on the same day, the converted amounts add no deal to the sums (In scope 6 names that one). Two things differ from the text: the rule stands in `docs/rates.md` and not in `docs/fields.md`, because the instructions to the model hold that file word for word, so a change to it would change what the model is asked; and the table also names the day of the rate, so that a rate that was not found is never replaced by an old one unnoticed
 
 ## Goal
 
