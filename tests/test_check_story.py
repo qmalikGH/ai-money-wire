@@ -423,6 +423,7 @@ def page_of_the_world() -> dict:
             news("2026-12-06", "Cloud One pays Tiny", "$300 million", "4"),
             news("2026-12-05", "Chipco pays Grey", "$500 million", "3"),
             news("2026-12-04", "Fund pays Cloud One", "Up to $5 billion", "lease"),
+            news("2026-12-01", "Grey pays Chipco", "$2 billion", "1"),
         ],
         "sources": copy.deepcopy(check_story.SOURCES),
         "rank": {
@@ -867,6 +868,12 @@ def test_a_deal_of_0_dollars_puts_no_company_on_the_map(store):
         data["list"][7]
         | {"g": "takeover", "to": "Idle", "r": -1, "usd": 0, "day": "2026-12-03"}
         | {"src": f"https://www.sec.gov/Archives/edgar/data/{index}"}
+    )
+    # Among the newest deals it stands before the one of 2026-12-01
+    data["news"].insert(
+        -1,
+        {"day": "2026-12-03", "title": "Grey pays Idle", "amount": "$0"}
+        | {"src": f"https://www.sec.gov/Archives/edgar/data/{index}"},
     )
 
     assert failed(html_of(data), store) == {}

@@ -139,7 +139,6 @@ LARGE = 1
 TOWERS = 9
 # Chapter 5 shows at most three companies beside each of the two payers
 BESIDE_A_PAYER = 3
-NEWEST = 8
 # The sentence of chapter 6 calls less than this, in billions, no orders left
 NOTHING_LEFT = Decimal("0.05")
 
@@ -1321,14 +1320,14 @@ def run_matches(data: dict, tables: Tables) -> tuple[bool, str]:
 
 
 def news_match(data: dict, tables: Tables) -> tuple[bool, str]:
-    """The eight newest deals in filings, also those that are not final, each
-    with a link to its filing."""
+    """Every deal in filings, the newest first, also those that are not final,
+    each with a link to its filing."""
     filings = [deal for deal in tables.deals if deal["source"] == FILING]
 
     def age(deal: dict) -> tuple:
         return deal["day"], deal["usd"] or 0
 
-    newest = sorted(filings, key=age, reverse=True)[:NEWEST]
+    newest = sorted(filings, key=age, reverse=True)
     problems, on_page = [], []
     for row in data["news"]:
         key = f"news, {row['title']}, {row['day']}"

@@ -2755,7 +2755,8 @@ function writeHeader() {
     const when = el('small', null, day(l.day));
     return el('li', null, when, sourceLink(l.src, l.title), el('b', null, lowerFirst(l.amount)));
   };
-  const items = data.news.map(item);
+  // The data hold every deal from filings, the newest first. The window shows eight
+  const items = data.news.slice(0, 8).map(item);
   fill($('newest'), items);
 }
 writeHeader();

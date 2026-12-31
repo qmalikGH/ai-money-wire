@@ -8,7 +8,7 @@
 <body id="top">
 <header><nav class="wrap">
 <a href="#top" class="brand"><svg viewBox="0 0 42 32" width="38" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="5" d="M2 7H12C21 7 21 25 30 25H40M2 16H11C21 16 21 7 30 7H40M2 25H11C21 25 21 16 30 16H40"/></svg>AI Money Wire</a>
-<div class="links"><a href="#market">Market</a><a href="#scenario">Dependencies</a><a href="#feed">SEC tracker</a><a href="#method">Method</a></div>
+<div class="links"><a href="#feed">Latest deals</a><a href="#market">Market</a><a href="#scenario">Dependencies</a><a href="#method">Method</a></div>
 <a class="code" href="https://github.com/qmalikGH/ai-money-wire">GitHub</a></nav></header>
 <main>
 <section class="hero wrap">
@@ -20,6 +20,10 @@
 <div id="flow"></div>
 <figcaption id="caption"></figcaption></figure>
 </section>
+<section class="wrap" id="feed">
+<div class="line"><h2>Latest deals</h2><div><button class="link" id="more"></button><button class="link" id="filings">Browse matched filings →</button></div></div>
+<div id="news"></div>
+<p>From SEC filings, newest first. Includes borderline cases and agreements that are not final. Open a row to read the filing.</p></section>
 <div class="wrap" id="explorer">
 <div class="line"><small>3D Explorer &nbsp; / &nbsp; Orders and financing</small></div>
 <iframe id="cityframe" title="3D company explorer" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"></iframe>
@@ -52,9 +56,7 @@
 </div>
 <p class="scenario-note">The five largest suppliers stay in the same order. Only recorded orders are subtracted. This is not a revenue forecast.</p>
 </section></div>
-<section class="wrap" id="feed"><small>04 &nbsp; / &nbsp; SEC tracker</small><h2>Latest findings</h2><p>Recent candidates from the pipeline, including borderline cases and agreements without a disclosed price. Open a row to inspect the filing.</p>
-<div id="news"></div><button id="more" class="link">Show more ↓</button> &nbsp; <button class="link" id="filings">Browse matched filings →</button></section>
-<section class="wrap" id="method"><small>05 &nbsp; / &nbsp; How I built it</small><h2>From SEC filings to a searchable dataset</h2>
+<section class="wrap" id="method"><small>04 &nbsp; / &nbsp; How I built it</small><h2>From SEC filings to a searchable dataset</h2>
 <div class="steps">
 <div><b>01 &nbsp; Collect</b><p>Twice a day, GitHub Actions runs a Python collector for 8-K, 6-K and 10-Q filings and amendments.</p></div>
 <div><b>02 &nbsp; Extract</b><p>One model flags AI agreements. A second extracts the parties, amount, payer, type and status with supporting quotes.</p></div>

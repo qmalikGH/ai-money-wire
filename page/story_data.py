@@ -119,8 +119,6 @@ NEW_MONTHS = 6
 # chapter 5 shows at most this many backers of each
 LABS = 2
 BACKERS = 3
-# How many of the newest deals from filings the page lists
-NEWS = 8
 
 # The words for an amount that is a limit, as the ledger marks it
 BOUNDS = {"up_to": "up to", "at_least": "at least"}
@@ -731,8 +729,8 @@ class Story:
         }
 
     def news_rows(self) -> list[dict]:
-        """The newest deals from filings, also those outside the sums. Of one
-        day the largest first."""
+        """Every deal from filings, the newest first, also those outside the sums.
+        Of one day the largest first."""
         facts = sorted(
             self.report.filing_facts,
             key=lambda fact: (fact["day"], usd(fact)),
@@ -745,7 +743,7 @@ class Story:
                 "amount": big_amount(fact),
                 "src": source_of(self.report, fact)[0],
             }
-            for fact in facts[:NEWS]
+            for fact in facts
         ]
 
     # The data of the page: the rankings

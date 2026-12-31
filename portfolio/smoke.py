@@ -38,6 +38,11 @@ def largest(deals, side):
 
 def try_explorer(page, deals, filed_orders):
     frame = page.frame_locator("#cityframe")
+    # The explorer draws once it is on the screen, as for a visitor who scrolls
+    # to it. Before that its canvas has the size a browser gives every canvas
+    page.locator("#cityframe").evaluate("frame => frame.scrollIntoView()")
+    canvas = frame.locator("canvas").element_handle()
+    canvas.owner_frame().wait_for_function("node => node.width !== 300", arg=canvas)
 
     def pressed(button):
         return frame.locator(button).get_attribute("aria-pressed") == "true"
@@ -138,8 +143,12 @@ def try_page(page):
     assert without_labs in page.inner_text("#left")
 
     # The newest deals and the filings
+    assert page.locator("#news .record").count() == 4
     page.click("#more")
-    assert page.locator(".record").count() == len(data["news"])
+    assert page.locator("#results .record").count() == len(data["news"])
+    page.fill("#search", data["news"][-1]["title"])
+    assert 0 < page.locator("#results .record").count() < len(data["news"])
+    page.click("#close")
     page.click("#filings")
     assert page.locator(".result").count() == data["matched"]
     page.select_option("#classification", "borderline")
