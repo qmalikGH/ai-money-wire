@@ -39,3 +39,11 @@ daily-20261226T145035Z,schedule,2026-12-19,2026-12-25,0,0,0,0,0,0,0,0,0,0,0,rest
 daily-20261226T181359Z,schedule,2026-12-19,2026-12-25,0,0,0,0,0,0,0,0,0,0,0,resting,the run before failed. A run started by hand works again
 daily-20261226T223905Z,hand,2026-12-19,2026-12-25,1003,1003,21,20,1,0,1045,1.6197,1.2103,0.3129,0.0857,failed check,failed: the tests (tests/test_fields_check.py::test_no_line_of_the_check_fails_on_the_committed_files)
 daily-20261227T000142Z,hand,2026-12-20,2026-12-26,1003,1003,21,20,1,0,1045,1.6189,1.2096,0.3131,0.0855,published,
+daily-20261227T143943Z,schedule,2026-12-20,2026-12-26,0,0,0,0,0,0,1,0,0,0,0,nothing new,
+daily-20261227T183138Z,schedule,2026-12-20,2026-12-26,0,0,0,0,0,0,1,0,0,0,0,nothing new,
+daily-20261228T175507Z,schedule,2026-12-21,2026-12-27,0,0,0,0,0,0,1,0,0,0,0,nothing new,
+daily-20261228T232624Z,schedule,2026-12-21,2026-12-27,0,0,0,0,0,0,1,0,0,0,0,nothing new,
+daily-20261229T155042Z,schedule,2026-12-22,2026-12-28,302,302,8,7,1,0,311,0.3932,0.2409,0.1481,0.0003,published,
+daily-20261229T205242Z,schedule,2026-12-22,2026-12-28,0,0,0,0,0,0,1,0,0,0,0,nothing new,
+daily-20261230T151657Z,schedule,2026-12-23,2026-12-29,0,0,0,0,0,0,1,0,0,0,0,nothing new,
+daily-20261230T201939Z,schedule,2026-12-23,2026-12-29,0,0,0,0,0,0,1,0,0,0,0,nothing new,
