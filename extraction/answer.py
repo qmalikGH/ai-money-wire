@@ -60,6 +60,7 @@ from extraction.files import (
     DATA_FOLDER,
     INSTRUCTIONS_PATH,
     MODELS,
+    PICKED_UP,
     answer_cost,
     answers_path,
     checksum,
@@ -475,7 +476,7 @@ def answer_run(
             )
         batch_id, sent_accessions = sent["batch"], sent["accessions"]
         in_part = set(sent.get("in_part", []))
-        note = f"picked up batch {batch_id}"
+        note = f"{PICKED_UP} {batch_id}"
     else:
         requests = {}
         in_part = set()

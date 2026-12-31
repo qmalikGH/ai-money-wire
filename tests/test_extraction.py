@@ -18,10 +18,13 @@ from database.store import FolderStore
 from extraction import answer, check, report, service
 from extraction.files import (
     ANSWER_COLUMNS,
+    RUN_COLUMNS,
     answer_cost,
     answers_path,
     checksum,
+    paid_runs,
     read_rows,
+    spent_in_month,
     write_rows,
 )
 from extraction.service import Reply, ServiceFailed
@@ -1130,3 +1133,64 @@ def test_only_an_answer_refused_as_not_valid_is_marked_as_too_long():
     ]
     # The answer program asks for it again, in part
     assert not answer.is_settled(rows[0])
+
+
+# A batch counts once in the budget (spec 023)
+
+
+def log_row(run: str, note: str, tokens_in: int = 1000, cost: float = 0.5) -> dict:
+    return dict.fromkeys(RUN_COLUMNS, 0) | {
+        "run": f"answer-{run}",
+        "filings": "2026-12-21",
+        "model": "haiku",
+        "tokens_in": tokens_in,
+        "tokens_out": 100,
+        "cost": cost,
+        "note": note,
+    }
+
+
+SENT = log_row("20261222T100000Z", "all answered")
+READ_AGAIN = log_row("20261226T100000Z", "picked up batch b1")
+
+
+def test_a_batch_that_is_read_again_counts_once(tmp_path):
+    third = READ_AGAIN | {"run": "answer-20261227T100000Z"}
+    assert paid_runs([SENT, READ_AGAIN, third]) == [SENT]
+    # Whatever order the store gives the rows in
+    assert paid_runs([third, READ_AGAIN, SENT]) == [SENT]
+
+    store = database(tmp_path)
+    store.add("answer_runs", [SENT, READ_AGAIN, third])
+    assert spent_in_month("2026-12", store) == 0.5
+
+
+def test_a_batch_that_is_picked_up_for_the_first_time_counts():
+    """The run that sent it did not wait for its end, and logged no tokens."""
+    waited = log_row("20261222T100000Z", "the answers did not come", 0, 0)
+    assert paid_runs([waited, READ_AGAIN]) == [waited, READ_AGAIN]
+
+
+def test_only_the_same_batch_is_a_repeat():
+    for other in (
+        READ_AGAIN | {"tokens_in": 1001},
+        READ_AGAIN | {"filings": "2026-12-22"},
+        READ_AGAIN | {"model": "sonnet"},
+        # Asked again and paid again: no batch was picked up
+        READ_AGAIN | {"note": "all answered"},
+    ):
+        assert paid_runs([SENT, other]) == [SENT, other], other
+
+
+def test_a_batch_read_again_in_the_next_month_counts_in_the_first(tmp_path):
+    store = database(tmp_path)
+    january = READ_AGAIN | {"run": "answer-20270101T100000Z"}
+    store.add("answer_runs", [SENT, january])
+    assert spent_in_month("2026-12", store) == 0.5
+    assert spent_in_month("2027-01", store) == 0
+
+
+def test_the_table_of_the_months_counts_the_dollars_of_the_budget():
+    lines = report.months_part([SENT, READ_AGAIN], [])
+    row = next(line for line in lines if line.startswith("| 2026-12 "))
+    assert row.split(" | ")[1] == "2" and row.endswith("0.50 |")
