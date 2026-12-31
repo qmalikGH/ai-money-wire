@@ -7,7 +7,9 @@
 # in a public repository, because GitHub Pages of a private repository needs a
 # paid plan. In a private repository its jobs are skipped.
 #
-# The portfolio home is built from the committed story and CSV exports.
+# The start page is built by portfolio/build.py (spec 024) from the committed
+# story page and the tables in data/, and is written over page/site/index.html
+# in what is published. The tests of the workflow "Checks" build it too.
 name: Page
 
 on:
@@ -38,7 +40,7 @@ jobs:
           python-version: "3.14"
 
       - name: Build the portfolio home from the current snapshot
-        run: python portfolio/build.py page/site/index.html
+        run: python -m portfolio.build page/site/index.html
 
       - name: Write the page of the legal notice, or stop if the secret is empty
         env:

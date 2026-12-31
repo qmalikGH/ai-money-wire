@@ -1,6 +1,21 @@
 # Design of the page
 
-The design of the page, newest first: Explore, its maps and the intro of package 020, the intro, the proof and the review of package 019, the story page of package 018, the detailed map of package 016, the report of 2026-12-14, then the results of package 013.
+The design of the page, newest first: the published start page of 2026-12-19, Explore, its maps and the intro of package 020, the intro, the proof and the review of package 019, the story page of package 018, the detailed map of package 016, the report of 2026-12-14, then the results of package 013.
+
+## The published start page of 2026-12-19
+
+Q published a new start page on 2026-12-19 (`portfolio/`, commit `336282a`). The workflow "Page" builds it from the committed files and writes it over the story page in what it publishes. Everything below about "the start page" describes the pages before it.
+
+From top to bottom: the question and who orders from whom, the 3D explorer (the "Explore" of the story page, in a frame), four counts, one filing with its quote, the rankings of buyers, suppliers and financing, what is left without the two largest buyers, the newest deals, and how it was built.
+
+Package 024 ([`specs/024-clean-up.md`](../specs/024-clean-up.md)), part A, brought it under the rules that hold for every design ("Rules that stay", below):
+
+- **Policy.** The page carries a Content Security Policy. It names every script and style block by its checksum, those of the explorer too, because the frame is held to the policy of the page. It allows no connection and no picture. Only the attribute `style` is open, because the bars take their width from it.
+- **Tests.** `tests/test_portfolio.py` builds the page on every push and in the daily run, and counts its orders, financing, deals from filings, matched filings, filings read and newest deals again. It expects no number of one day: on 2026-12-31 it passed with the data up to 2026-12-18 and with those up to 12-28. A build that no longer fits the story page stops with an error.
+- **In a browser.** `python -m portfolio.smoke` clicks through the page at 360, 390, 1024 and 1440 pixels, by hand. It fails on an error, on a violation of the policy and on any request. On 2026-12-31 it passed at all four widths, and it noticed three faults that were put in on purpose: a refused style, a picture from another address and a wrong checksum.
+- **Links.** The foot of the page links to "All filings" and "Earlier deals". Otherwise the page looks as before: full-page pictures before and after, at 1440 and 390 pixels, differ only in the foot.
+
+Not checked: a browser other than Chromium, and a real phone.
 
 ## Explore, its maps and the intro of package 020
 
@@ -221,7 +236,7 @@ On 2026-12-14 Q set spec 015 aside for the design of the page: "Ignoriere die Sp
 
 These hold for every design, with or without a spec. They come from `CLAUDE.md` or protect privacy and security:
 
-- The page loads nothing from another server and sends nothing. Its Content Security Policy allows only the scripts of the site and its own style block. The report also connects to the site's own address, for the parts of the map and the letters of its names (since package 016); its scripts are its own and the two of the map library in `page/site/vendor/`. The start page also loads its font from the site (since package 018), and connects to nothing. `page/vendor.csv` pins every file from outside by its checksum: the library, the map and the font. `python -m page.check` checks the policies, the scripts the pages run, the checksums and the words of their own scripts.
+- The page loads nothing from another server and sends nothing. Its Content Security Policy allows only the scripts of the site and its own style block. The report also connects to the site's own address, for the parts of the map and the letters of its names (since package 016); its scripts are its own and the two of the map library in `page/site/vendor/`. The story page also loads its font from the site (since package 018), and connects to nothing. The published start page holds its scripts and its font inside, each script named by its checksum (since package 024); `tests/test_portfolio.py` checks that. `page/vendor.csv` pins every file from outside by its checksum: the library, the map and the font. `python -m page.check` checks the policies, the scripts the pages run, the checksums and the words of their own scripts.
 - No name or contact detail of a person, no secret, no full text of a filing.
 - Every deal links to its source: a filing at the SEC, or the list it was copied from.
 - Every number can be recomputed from the files in `data/`, and a test does it.
