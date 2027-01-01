@@ -99,7 +99,7 @@ deal,companies,filings,first_day,last_day
 0001493152-26-057575,OneMeta Inc. and Avaya LLC,1,2026-12-21,2026-12-21
 0001493152-26-057579,"MANGOCEUTICALS, INC. and ACON-HOLDING INC.",1,2026-12-21,2026-12-21
 0001193125-26-506108,SURF AIR MOBILITY INC. and OneSky Flight LLC,1,2026-12-22,2026-12-22
-0001213900-26-131651,"Quanome Technologies, Inc. and a party not named",1,2026-12-22,2026-12-22
+0001213900-26-131651,"Quanome Technologies, Inc. and a party not named",2,2026-12-22,2026-12-31
 0001213900-26-131670,Change Agents Corporation. and Amazon,1,2026-12-22,2026-12-22
 0001213900-26-131969,"WhiteFiber, Inc. and Stonepeak Credit",1,2026-12-22,2026-12-22
 0001493152-26-057781,Future Money Acquisition Corp and Lumina AI Group Inc.,1,2026-12-22,2026-12-22
@@ -131,3 +131,5 @@ deal,companies,filings,first_day,last_day
 0001493152-26-058708,"Stark Focus Group, Inc. and SharonAI Holdings Inc.",1,2026-12-30,2026-12-30
 0001493152-26-058904,"Stark Focus Group, Inc. and SharonAI Holdings Inc.",1,2026-12-30,2026-12-30
 0001628280-26-081495,"BullFrog AI Holdings, Inc. and a Top 15 global pharma",1,2026-12-30,2026-12-30
+0000072903-26-000195,XCEL ENERGY INC and a hyperscaler,1,2026-12-31,2026-12-31
+0001213900-26-134622,Digi Power X and our tenant,1,2026-12-31,2026-12-31
