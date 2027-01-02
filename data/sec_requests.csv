@@ -12855,3 +12855,5 @@ collect-20270101T155437Z,2027-01-01T15:59:46.605+00:00,www.sec.gov,https://www.s
 daily-20270101T160318Z,2027-01-01T16:03:18.483+00:00,www.sec.gov,https://www.sec.gov/files/company_tickers.json,200,717196,7ab29fe08674c7a1d7f23b2dfe4c5ef214dfb4a8a797e4dabee6429c0a15260f
 daily-20270101T160321Z,2027-01-01T16:03:21.912+00:00,data.sec.gov,https://data.sec.gov/submissions/CIK0000072903.json,200,152586,70b164c99e512d8c08bfc7c543e1ecd74a12f80765fbf02dab4f4c1b49246a83
 collect-20270101T205633Z,2027-01-01T20:56:38.289+00:00,www.sec.gov,https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/index.json,200,48974,d2ca97e7ada5ec238d88ac6132ffa193118d3c39316e53a2fcfd59d099c1a22c
+collect-20270102T143901Z,2027-01-02T14:39:05.733+00:00,www.sec.gov,https://www.sec.gov/Archives/edgar/daily-index/2026/QTR4/index.json,200,48974,d2ca97e7ada5ec238d88ac6132ffa193118d3c39316e53a2fcfd59d099c1a22c
+collect-20270102T144001Z,2027-01-02T14:40:05.030+00:00,www.sec.gov,https://www.sec.gov/Archives/edgar/daily-index/2027/QTR1/index.json,200,80,3f03f6a11f8e791f5d80d030d0c772592af9907e046eacc08fc160644c1bf02d

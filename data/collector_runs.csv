@@ -168,3 +168,6 @@ collect-20270101T155437Z,2026-12-31,268,263,0,269,all fetched
 collect-20270101T205633Z,2026-12-25,0,0,0,1,"the SEC has no daily index for this day: no filing day, or not out yet"
 collect-20270101T205649Z,2026-12-26,0,0,0,0,"the SEC has no daily index for this day: no filing day, or not out yet"
 collect-20270101T205703Z,2026-12-27,0,0,0,0,"the SEC has no daily index for this day: no filing day, or not out yet"
+collect-20270102T143901Z,2026-12-26,0,0,0,1,"the SEC has no daily index for this day: no filing day, or not out yet"
+collect-20270102T143917Z,2026-12-27,0,0,0,0,"the SEC has no daily index for this day: no filing day, or not out yet"
+collect-20270102T144001Z,2027-01-01,0,0,0,1,"the SEC has no daily index for this day: no filing day, or not out yet"
